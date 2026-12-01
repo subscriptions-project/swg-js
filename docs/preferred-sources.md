@@ -54,7 +54,7 @@ To get a callback when the client is ready, use `self.PREFERRED_SOURCE`:
 
 ### Auto-initialization
 
-By default, `publisher.js` initializes any `[google-add-preferred-source-btn]` elements present on the page once the document is ready. If no matching elements exist on the page, initialization returns without rendering buttons or initiating network requests.
+By default, `publisher.js` initializes any `[google-favorites-btn]` or `[google-add-preferred-source-btn]` elements present on the page once the document is ready. If no matching elements exist on the page, initialization returns without rendering buttons or initiating network requests.
 
 ### Manual initialization
 
@@ -68,25 +68,26 @@ The ES module build (`publisher.mjs`) does not auto-initialize. In manual mode, 
 
 ## Declarative button
 
-Place a `[google-add-preferred-source-btn]` element where the button renders:
+Place a `[google-favorites-btn]` (or legacy `[google-add-preferred-source-btn]`) element where the button renders:
 
 ```html
-<div google-add-preferred-source-btn data-lang="en" data-theme="light"></div>
+<div google-favorites-btn data-lang="en" data-theme="light"></div>
 ```
 
 Configurable attributes:
 
-- `google-add-preferred-source-btn`: Marks the element for button rendering.
+- `google-favorites-btn` (or `google-add-preferred-source-btn`): Marks the element for button rendering.
 - `data-lang`: Sets the button and dialog language using a BCP-47 language tag (defaults to `init({lang})`, `navigator.language`, `<html lang>`, or `'en'`).
 - `data-theme`: Sets the theme to `'light'` (default), `'dark'`, or `'auto'`.
+- `data-label`: Sets the button label variant to `'default'` (default), `'source'`, or `'creator'` (defaults to `init({label})`). Unrecognized values use `'default'`.
 
 ## APIs
 
 The [PreferredSourceApi](../src/api/preferred-source.ts) provides two methods:
 
-- `init(options?)`: Merges default `lang` and `theme` options and initializes any uninitialized `[google-add-preferred-source-btn]` elements currently in the DOM.
+- `init(options?)`: Merges default `lang`, `theme`, and `label` options and initializes any uninitialized `[google-favorites-btn]` or `[google-add-preferred-source-btn]` elements currently in the DOM.
   ```js
-  preferredSource.init({lang: 'en', theme: 'light'});
+  preferredSource.init({lang: 'en', theme: 'light', label: 'default'});
   ```
 - `addPreferredSource()`: Starts the Preferred Sources flow directly.
   ```js

@@ -18,6 +18,7 @@ import {AddPreferredSourceButton} from './add-preferred-source-button';
 import {AddPreferredSourceStatus, AnalyticsEvent} from '../proto/api_messages';
 import {ClientEventManager} from '../runtime/client-event-manager';
 import {GOOGLE_G_LOGO_IMAGE_DATA} from '../utils/assets';
+import {I18N_STRINGS} from '../i18n/strings';
 import {resolveDoc} from '../model/doc';
 
 describes.realWin('AddPreferredSourceButton', (env) => {
@@ -69,11 +70,9 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const shadow = button.getShadowRoot();
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
     expect(buttonEl).to.not.be.null;
-    expect(buttonEl.textContent).to.include('Add to Preferred Sources');
-    expect(buttonEl.getAttribute('title')).to.equal('Add to Preferred Sources');
-    expect(buttonEl.getAttribute('aria-label')).to.equal(
-      'Add to Preferred Sources'
-    );
+    expect(buttonEl.textContent).to.include('Add to favorites');
+    expect(buttonEl.getAttribute('title')).to.equal('Add to favorites');
+    expect(buttonEl.getAttribute('aria-label')).to.equal('Add to favorites');
 
     const logoEl = shadow.querySelector('.publisher-logo');
     expect(logoEl).to.not.be.null;
@@ -167,7 +166,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
 
     const shadow = button.getShadowRoot();
     const textEl = shadow.querySelector('.publisher-btn-text');
-    expect(textEl.textContent).to.equal('Añadir a fuentes preferidas');
+    expect(textEl.textContent).to.equal('Añadir a favoritos');
   });
 
   it('should ignore untrusted synthetic click events', async () => {
@@ -275,13 +274,9 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const textEl = shadow.querySelector('.publisher-btn-text');
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
 
-    expect(textEl.textContent).to.equal('Added to Preferred Sources');
-    expect(buttonEl.getAttribute('title')).to.equal(
-      'Added to Preferred Sources'
-    );
-    expect(buttonEl.getAttribute('aria-label')).to.equal(
-      'Added to Preferred Sources'
-    );
+    expect(textEl.textContent).to.equal('Added to favorites');
+    expect(buttonEl.getAttribute('title')).to.equal('Added to favorites');
+    expect(buttonEl.getAttribute('aria-label')).to.equal('Added to favorites');
     expect(buttonEl.getAttribute('aria-disabled')).to.equal('true');
     expect(buttonEl.hasAttribute('soft-disabled')).to.be.true;
 
@@ -305,13 +300,9 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const textEl = shadow.querySelector('.publisher-btn-text');
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
 
-    expect(textEl.textContent).to.equal('Added to Preferred Sources');
-    expect(buttonEl.getAttribute('title')).to.equal(
-      'Added to Preferred Sources'
-    );
-    expect(buttonEl.getAttribute('aria-label')).to.equal(
-      'Added to Preferred Sources'
-    );
+    expect(textEl.textContent).to.equal('Added to favorites');
+    expect(buttonEl.getAttribute('title')).to.equal('Added to favorites');
+    expect(buttonEl.getAttribute('aria-label')).to.equal('Added to favorites');
     expect(buttonEl.getAttribute('aria-disabled')).to.equal('true');
     expect(buttonEl.hasAttribute('soft-disabled')).to.be.true;
 
@@ -352,13 +343,9 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const textEl = shadow.querySelector('.publisher-btn-text');
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
 
-    expect(textEl.textContent).to.equal('Added to Preferred Sources');
-    expect(buttonEl.getAttribute('title')).to.equal(
-      'Added to Preferred Sources'
-    );
-    expect(buttonEl.getAttribute('aria-label')).to.equal(
-      'Added to Preferred Sources'
-    );
+    expect(textEl.textContent).to.equal('Added to favorites');
+    expect(buttonEl.getAttribute('title')).to.equal('Added to favorites');
+    expect(buttonEl.getAttribute('aria-label')).to.equal('Added to favorites');
     expect(buttonEl.getAttribute('aria-disabled')).to.equal('true');
     expect(buttonEl.hasAttribute('soft-disabled')).to.be.true;
   });
@@ -375,11 +362,9 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const textEl = shadow.querySelector('.publisher-btn-text');
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
 
-    expect(textEl.textContent).to.equal('Add to Preferred Sources');
-    expect(buttonEl.getAttribute('title')).to.equal('Add to Preferred Sources');
-    expect(buttonEl.getAttribute('aria-label')).to.equal(
-      'Add to Preferred Sources'
-    );
+    expect(textEl.textContent).to.equal('Add to favorites');
+    expect(buttonEl.getAttribute('title')).to.equal('Add to favorites');
+    expect(buttonEl.getAttribute('aria-label')).to.equal('Add to favorites');
     expect(buttonEl.hasAttribute('aria-disabled')).to.be.false;
     expect(buttonEl.hasAttribute('soft-disabled')).to.be.false;
   });
@@ -392,5 +377,177 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     expect(() => {
       button.attach(sandbox.spy());
     }).to.not.throw();
+  });
+
+  describe('Favorites rebrand', () => {
+    function getTexts(button) {
+      const shadow = button.getShadowRoot();
+      const buttonEl = shadow.querySelector('publisher-md-outlined-button');
+      return {
+        text: shadow.querySelector('.publisher-btn-text').textContent,
+        title: buttonEl.getAttribute('title'),
+        ariaLabel: buttonEl.getAttribute('aria-label'),
+      };
+    }
+
+    function expectTexts(button, expected) {
+      expect(getTexts(button)).to.deep.equal({
+        text: expected,
+        title: expected,
+        ariaLabel: expected,
+      });
+    }
+
+    function expectSoftDisabled(button, disabled) {
+      const buttonEl = button
+        .getShadowRoot()
+        .querySelector('publisher-md-outlined-button');
+      expect(buttonEl.getAttribute('aria-disabled')).to.equal(
+        disabled ? 'true' : null
+      );
+      expect(buttonEl.hasAttribute('soft-disabled')).to.equal(disabled);
+    }
+
+    it('defines canonical US English Favorites strings', () => {
+      expect(I18N_STRINGS.ADD_TO_FAVORITES_BUTTON.en).to.equal(
+        'Add to favorites'
+      );
+      expect(I18N_STRINGS.ADD_SOURCE_TO_FAVORITES_BUTTON.en).to.equal(
+        'Add source to favorites'
+      );
+      expect(I18N_STRINGS.ADD_CREATOR_TO_FAVORITES_BUTTON.en).to.equal(
+        'Add creator to favorites'
+      );
+      expect(I18N_STRINGS.ADDED_TO_FAVORITES_BUTTON.en).to.equal(
+        'Added to favorites'
+      );
+    });
+
+    const LABEL_TEXTS = [
+      [undefined, 'Add to favorites'],
+      ['default', 'Add to favorites'],
+      ['source', 'Add source to favorites'],
+      ['creator', 'Add creator to favorites'],
+    ];
+
+    for (const [label, expected] of LABEL_TEXTS) {
+      it(`renders "${expected}" on attach for label=${label}`, () => {
+        const button = new AddPreferredSourceButton(deps, container, {
+          lang: 'en',
+          label,
+        });
+        button.attach(sandbox.spy());
+        expectTexts(button, expected);
+        expectSoftDisabled(button, false);
+      });
+
+      it(`keeps "${expected}" and soft-disables on INELIGIBLE for label=${label}`, () => {
+        const button = new AddPreferredSourceButton(deps, container, {
+          lang: 'en',
+          label,
+        });
+        button.attach(sandbox.spy());
+        button.updateStatus(
+          AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_INELIGIBLE
+        );
+        expectTexts(button, expected);
+        expectSoftDisabled(button, true);
+      });
+
+      for (const status of [
+        AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_ALREADY_ADDED,
+        AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS,
+      ]) {
+        it(`renders "Added to favorites" on status ${status} for label=${label}`, () => {
+          const button = new AddPreferredSourceButton(deps, container, {
+            lang: 'en',
+            label,
+          });
+          button.attach(sandbox.spy());
+          button.updateStatus(status);
+          expectTexts(button, 'Added to favorites');
+          expectSoftDisabled(button, true);
+        });
+      }
+    }
+
+    it('leaves the button unchanged on UNSPECIFIED status', () => {
+      const button = new AddPreferredSourceButton(deps, container, {
+        lang: 'en',
+        label: 'source',
+      });
+      button.attach(sandbox.spy());
+      button.updateStatus(
+        AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_UNSPECIFIED
+      );
+      expectTexts(button, 'Add source to favorites');
+      expectSoftDisabled(button, false);
+    });
+
+    it('applies a pre-attach ALREADY_ADDED status with Favorites copy', () => {
+      const button = new AddPreferredSourceButton(deps, container);
+      button.updateStatus(
+        AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_ALREADY_ADDED
+      );
+      button.attach(sandbox.spy());
+      expectTexts(button, 'Added to favorites');
+      expectSoftDisabled(button, true);
+    });
+
+    it('renders localized Favorites copy for de, es, fr, and en-GB', () => {
+      const deButton = new AddPreferredSourceButton(deps, container, {
+        lang: 'de',
+        label: 'default',
+      });
+      deButton.attach(sandbox.spy());
+      expectTexts(deButton, I18N_STRINGS.ADD_TO_FAVORITES_BUTTON.de);
+
+      const esContainer = doc.createElement('div');
+      doc.body.appendChild(esContainer);
+      const esButton = new AddPreferredSourceButton(deps, esContainer, {
+        lang: 'es',
+        label: 'source',
+      });
+      esButton.attach(sandbox.spy());
+      expectTexts(esButton, I18N_STRINGS.ADD_SOURCE_TO_FAVORITES_BUTTON.es);
+      esContainer.remove();
+
+      const frContainer = doc.createElement('div');
+      doc.body.appendChild(frContainer);
+      const frButton = new AddPreferredSourceButton(deps, frContainer, {
+        lang: 'fr',
+        label: 'creator',
+      });
+      frButton.attach(sandbox.spy());
+      expectTexts(frButton, I18N_STRINGS.ADD_CREATOR_TO_FAVORITES_BUTTON.fr);
+      frContainer.remove();
+
+      const gbContainer = doc.createElement('div');
+      doc.body.appendChild(gbContainer);
+      const gbButton = new AddPreferredSourceButton(deps, gbContainer, {
+        lang: 'en-GB',
+      });
+      gbButton.attach(sandbox.spy());
+      expectTexts(gbButton, 'Add to favourites');
+      gbButton.updateStatus(
+        AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
+      );
+      expectTexts(gbButton, 'Added to favourites');
+      gbContainer.remove();
+    });
+
+    it('falls back to canonical English for unsupported languages', () => {
+      for (const lang of ['xx', 'xx-YY']) {
+        const langContainer = doc.createElement('div');
+        doc.body.appendChild(langContainer);
+        const button = new AddPreferredSourceButton(deps, langContainer, {
+          lang,
+          label: 'creator',
+        });
+        button.attach(sandbox.spy());
+        expectTexts(button, 'Add creator to favorites');
+        langContainer.remove();
+      }
+    });
   });
 });

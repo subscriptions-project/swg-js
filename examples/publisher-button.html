@@ -214,7 +214,7 @@
 <body>
   <div class="container">
     <header>
-      <h1>Preferred Sources Button</h1>
+      <h1>Favorites Button</h1>
     </header>
 
     <!-- SECTION 1: INLINE FLOW & FIT-CONTENT PARTICIPATION -->
@@ -233,81 +233,105 @@
           </div>
           <div class="action-group">
             <button class="publisher-action-btn" type="button">Follow Author</button>
-            <div google-add-preferred-source-btn data-lang="en"></div>
+            <div google-favorites-btn data-lang="en"></div>
             <button class="publisher-action-btn" type="button">Share</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- SECTION 2: MULTILINGUAL INTRINSIC AUTO-SIZING -->
+    <!-- SECTION 2: LABEL VARIANTS -->
     <div class="demo-section">
-      <h2>2. Dynamic Multilingual Intrinsic Sizing</h2>
+      <h2>2. Label Variants (data-label)</h2>
+
+      <div class="constrained-grid">
+        <div class="constrained-row">
+          <div class="constrained-label">Default (data-label="default")</div>
+          <div google-favorites-btn data-lang="en" data-label="default"></div>
+        </div>
+        <div class="constrained-row">
+          <div class="constrained-label">Source (data-label="source")</div>
+          <div google-favorites-btn data-lang="en" data-label="source"></div>
+        </div>
+        <div class="constrained-row">
+          <div class="constrained-label">Creator (data-label="creator")</div>
+          <div google-favorites-btn data-lang="en" data-label="creator"></div>
+        </div>
+        <div class="constrained-row">
+          <div class="constrained-label">Legacy attribute</div>
+          <div google-add-preferred-source-btn data-lang="en"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 3: MULTILINGUAL INTRINSIC AUTO-SIZING -->
+    <div class="demo-section">
+      <h2>3. Dynamic Multilingual Intrinsic Sizing</h2>
 
       <div class="multilingual-grid">
         <div class="lang-row">
           <div class="lang-label">English (en)</div>
-          <div google-add-preferred-source-btn data-lang="en"></div>
+          <div google-favorites-btn data-lang="en"></div>
         </div>
         <div class="lang-row">
           <div class="lang-label">Spanish (es)</div>
-          <div google-add-preferred-source-btn data-lang="es"></div>
+          <div google-favorites-btn data-lang="es"></div>
         </div>
         <div class="lang-row">
           <div class="lang-label">German (de)</div>
-          <div google-add-preferred-source-btn data-lang="de"></div>
+          <div google-favorites-btn data-lang="de"></div>
         </div>
         <div class="lang-row">
           <div class="lang-label">French (fr)</div>
-          <div google-add-preferred-source-btn data-lang="fr"></div>
+          <div google-favorites-btn data-lang="fr"></div>
         </div>
         <div class="lang-row">
           <div class="lang-label">Japanese (ja)</div>
-          <div google-add-preferred-source-btn data-lang="ja"></div>
+          <div google-favorites-btn data-lang="ja"></div>
         </div>
         <div class="lang-row">
           <div class="lang-label">Simplified Chinese (zh-cn)</div>
-          <div google-add-preferred-source-btn data-lang="zh-cn"></div>
+          <div google-favorites-btn data-lang="zh-cn"></div>
         </div>
       </div>
     </div>
 
-    <!-- SECTION 3: THEMES -->
+    <!-- SECTION 4: THEMES -->
     <div class="demo-section">
-      <h2>3. Theme Configurations (Light, Dark, & OS-Adaptive)</h2>
+      <h2>4. Theme Configurations (Light, Dark, & OS-Adaptive)</h2>
 
       <div class="themes-grid">
         <div class="theme-card">
           <h3>Light Theme (data-theme="light")</h3>
-          <div google-add-preferred-source-btn data-lang="en" data-theme="light"></div>
+          <div google-favorites-btn data-lang="en" data-theme="light"></div>
         </div>
         <div class="theme-card dark-preview">
           <h3>Dark Theme (data-theme="dark")</h3>
-          <div google-add-preferred-source-btn data-lang="en" data-theme="dark"></div>
+          <div google-favorites-btn data-lang="en" data-theme="dark"></div>
         </div>
         <div class="theme-card">
           <h3>OS-Adaptive (data-theme="auto")</h3>
-          <div google-add-preferred-source-btn data-lang="en" data-theme="auto"></div>
+          <div google-favorites-btn data-lang="en" data-theme="auto"></div>
         </div>
       </div>
     </div>
 
-    <!-- SECTION 4: CONSTRAINED SIZES -->
+    <!-- SECTION 5: CONSTRAINED SIZES -->
     <div class="demo-section">
-      <h2>4. Constrained Sizes</h2>
+      <h2>5. Constrained Sizes</h2>
 
       <div class="constrained-grid">
         <div class="constrained-row">
           <div class="constrained-label">Unconstrained</div>
-          <div google-add-preferred-source-btn data-lang="en"></div>
+          <div google-favorites-btn data-lang="en"></div>
         </div>
         <div class="constrained-row">
           <div class="constrained-label">Width: 180px</div>
-          <div style="width: 180px;" google-add-preferred-source-btn data-lang="en"></div>
+          <div style="width: 180px;" google-favorites-btn data-lang="en"></div>
         </div>
         <div class="constrained-row">
           <div class="constrained-label">Width: 140px (Floor)</div>
-          <div style="width: 140px;" google-add-preferred-source-btn data-lang="en"></div>
+          <div style="width: 140px;" google-favorites-btn data-lang="en"></div>
         </div>
       </div>
     </div>
