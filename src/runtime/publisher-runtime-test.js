@@ -297,6 +297,43 @@ describes.realWin('installPublisherRuntime', (env) => {
     button.remove();
   });
 
+  describe('Favorites label rendering', () => {
+    beforeEach(() => {
+      sandbox.stub(ActivityPorts.prototype, 'openIframe').resolves({
+        on: sandbox.stub(),
+        whenReady: () => Promise.resolve(),
+        execute: sandbox.spy(),
+      });
+    });
+
+    function renderButtonText(dataLabel, initOptions) {
+      const button = win.document.createElement('div');
+      button.setAttribute('google-favorites-btn', '');
+      button.setAttribute('data-lang', 'en');
+      button.setAttribute('data-label', dataLabel);
+      win.document.body.appendChild(button);
+      win.PREFERRED_SOURCE = undefined;
+      installPublisherRuntime(win, {autoStart: false}).init(initOptions);
+      const text = button.shadowRoot.querySelector(
+        '.publisher-btn-text'
+      ).textContent;
+      button.remove();
+      return text;
+    }
+
+    it('renders the resolved label from data-label', () => {
+      expect(renderButtonText('Creator', {label: 'source'})).to.equal(
+        'Add creator to favorites'
+      );
+    });
+
+    it('renders the init label when data-label is blank', () => {
+      expect(renderButtonText(' ', {label: 'source'})).to.equal(
+        'Add source to favorites'
+      );
+    });
+  });
+
   it('should return defensive fallback dummy object if PREFERRED_SOURCE is initialized without an api property', () => {
     win.PREFERRED_SOURCE = {};
     const api = installPublisherRuntime(win);
@@ -444,6 +481,24 @@ describes.realWin('installPublisherRuntime', (env) => {
       expect(button.querySelector('iframe')).to.not.be.null;
     });
 
+    it('should initialize [google-favorites-btn] elements once', () => {
+      const button = win.document.createElement('div');
+      button.setAttribute('google-favorites-btn', '');
+      button.setAttribute('data-theme', 'dark');
+      button.setAttribute('data-lang', 'es');
+      button.setAttribute('data-label', 'creator');
+      win.document.body.appendChild(button);
+
+      api.init();
+      api.init();
+
+      expect(button.getAttribute('data-initialized')).to.equal('true');
+      expect(button.querySelectorAll('iframe').length).to.equal(1);
+      expect(capturedButtonOptions.theme).to.equal('dark');
+      expect(capturedButtonOptions.lang).to.equal('es');
+      expect(capturedButtonOptions.label).to.equal('creator');
+    });
+
     it('should parse data-theme and data-lang from button element', () => {
       const button = win.document.createElement('div');
       button.setAttribute('google-add-preferred-source-btn', '');
@@ -470,6 +525,76 @@ describes.realWin('installPublisherRuntime', (env) => {
       expect(capturedButtonOptions).to.not.be.undefined;
       expect(capturedButtonOptions.theme).to.equal('light');
       expect(capturedButtonOptions.lang).to.equal('fr');
+    });
+
+    describe('label resolution', () => {
+      function initButtonWithLabel(dataLabel, initOptions) {
+        const button = win.document.createElement('div');
+        button.setAttribute('google-add-preferred-source-btn', '');
+        if (dataLabel !== undefined) {
+          button.setAttribute('data-label', dataLabel);
+        }
+        win.document.body.appendChild(button);
+        api.init(initOptions);
+        return capturedButtonOptions.label;
+      }
+
+      it('defaults to "default" without data-label or init label', () => {
+        expect(initButtonWithLabel(undefined, undefined)).to.equal('default');
+      });
+
+      for (const label of ['default', 'source', 'creator']) {
+        it(`uses data-label="${label}"`, () => {
+          expect(initButtonWithLabel(label, undefined)).to.equal(label);
+        });
+
+        it(`uses init({label: '${label}'}) without data-label`, () => {
+          expect(initButtonWithLabel(undefined, {label})).to.equal(label);
+        });
+      }
+
+      it('prioritizes non-empty data-label over init label', () => {
+        expect(initButtonWithLabel('creator', {label: 'source'})).to.equal(
+          'creator'
+        );
+      });
+
+      it('normalizes data-label case and whitespace', () => {
+        expect(initButtonWithLabel('  SoUrCe \n', undefined)).to.equal(
+          'source'
+        );
+      });
+
+      it('normalizes init label case and whitespace', () => {
+        expect(initButtonWithLabel(undefined, {label: ' CREATOR '})).to.equal(
+          'creator'
+        );
+      });
+
+      for (const empty of ['', '   ']) {
+        it(`falls through empty data-label "${empty}" to init label`, () => {
+          expect(initButtonWithLabel(empty, {label: 'creator'})).to.equal(
+            'creator'
+          );
+        });
+      }
+
+      it('falls back to "default" for an unknown data-label even when init label is set', () => {
+        expect(initButtonWithLabel('publisher', {label: 'source'})).to.equal(
+          'default'
+        );
+      });
+
+      it('falls back to "default" for an unknown init label', () => {
+        expect(initButtonWithLabel(undefined, {label: 'unknown'})).to.equal(
+          'default'
+        );
+      });
+
+      it('keeps the init label for buttons initialized by later init calls', () => {
+        initButtonWithLabel(undefined, {label: 'source'});
+        expect(initButtonWithLabel(undefined, undefined)).to.equal('source');
+      });
     });
 
     it('should call updateStatus on injected buttons if currentStatus_ is already defined', () => {
@@ -1010,6 +1135,34 @@ describes.realWin('installPublisherRuntime', (env) => {
       const toastInstance = toastOpenStub.getCall(0).thisValue;
       expect(toastInstance.src_).to.include('confirmationType=2');
       expect(toastInstance.src_).to.include('hl=es');
+      expect(toastInstance.src_).to.include('theme=dark');
+    });
+
+    it('falls back to [google-favorites-btn] data-lang and data-theme on redirect return', async () => {
+      const button = win.document.createElement('div');
+      button.setAttribute('google-favorites-btn', '');
+      button.setAttribute('data-lang', 'fr');
+      button.setAttribute('data-theme', 'dark');
+      win.document.body.appendChild(button);
+
+      await installWithRedirect({
+        requestId: 'addPreferredSource',
+        origin: 'https://news.google.com',
+        code: 'ok',
+        data: [
+          'AddPreferredSourceResponse',
+          AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS,
+          'TestSite',
+        ],
+      });
+
+      expect(updateStatusStub).to.have.been.calledWith(
+        AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
+      );
+      expect(toastOpenStub).to.have.been.calledOnce;
+      const toastInstance = toastOpenStub.getCall(0).thisValue;
+      expect(toastInstance.src_).to.include('confirmationType=3');
+      expect(toastInstance.src_).to.include('hl=fr');
       expect(toastInstance.src_).to.include('theme=dark');
     });
 

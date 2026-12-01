@@ -7,12 +7,17 @@
     body {
       font-family: Arial, sans-serif;
       padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
     }
   </style>
-  <script src="/redirect-to/publisher.js"></script>
+  <script async src="/examples/sample-pub/redirect-to/publisher.js"></script>
 </head>
 <body>
   <h1>Publisher Button Example</h1>
-  <div google-add-preferred-source-btn></div>
+  <div google-favorites-btn></div>
+  <div google-favorites-btn data-label="source"></div>
+  <div google-favorites-btn data-label="creator"></div>
 </body>
 </html>

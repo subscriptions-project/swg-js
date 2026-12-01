@@ -33,6 +33,7 @@ import {Doc, resolveDoc} from '../model/doc';
 import {PageConfig} from '../model/page-config';
 import {
   PreferredSourceApi,
+  PreferredSourceButtonLabel,
   PreferredSourceButtonOptions,
 } from '../api/preferred-source';
 import {Toast} from '../ui/toast';
@@ -186,6 +187,13 @@ export class PublisherRuntime implements Deps {
     return 'light';
   }
 
+  private resolveLabel_(override: string | null): PreferredSourceButtonLabel {
+    const label =
+      override?.trim().toLowerCase() ||
+      this.options_.label?.trim().toLowerCase();
+    return label === 'source' || label === 'creator' ? label : 'default';
+  }
+
   // --- Public API Methods ---
 
   /**
@@ -206,7 +214,7 @@ export class PublisherRuntime implements Deps {
 
     const document = this.win_.document;
     const buttons = document.querySelectorAll(
-      '[google-add-preferred-source-btn]:not([data-initialized])'
+      '[google-add-preferred-source-btn]:not([data-initialized]), [google-favorites-btn]:not([data-initialized])'
     );
     if (buttons.length === 0) {
       return;
@@ -221,6 +229,7 @@ export class PublisherRuntime implements Deps {
       const buttonComponent = new AddPreferredSourceButton(this, button, {
         theme,
         lang,
+        label: this.resolveLabel_(button.getAttribute('data-label')),
       });
       this.buttons_.push(buttonComponent);
       if (this.currentStatus_ !== undefined) {
@@ -329,7 +338,7 @@ export class PublisherRuntime implements Deps {
       // so manual `init({lang, theme})` calls deferred there won't apply here.
       await this.doc_.whenReady();
       const buttonEl = this.win_.document.querySelector(
-        '[google-add-preferred-source-btn]'
+        '[google-add-preferred-source-btn], [google-favorites-btn]'
       );
       toastOptions = {
         language: buttonEl?.getAttribute('data-lang'),
