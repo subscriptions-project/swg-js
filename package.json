@@ -117,6 +117,9 @@
     "vite": "7.3.7",
     "watchify": "4.0.0"
   },
+  "overrides": {
+    "serialize-javascript": "^7.0.3"
+  },
   "cloud-repo-tools": {
     "requiresKeyFile": true,
     "requiresProjectId": true
