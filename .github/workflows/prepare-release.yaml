@@ -1,18 +1,7 @@
 name: Prepare Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      draft:
-        description: 'Create as a draft release instead of publishing a pre-release (useful for dry runs)'
-        type: boolean
-        required: false
-        default: false
-      version:
-        description: 'Optional version tag override (e.g. 1.0.173). Defaults to incrementing the latest release tag.'
-        type: string
-        required: false
-        default: ''
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -30,15 +19,6 @@ jobs:
       pull-requests: read
 
     steps:
-      - name: Verify branch
-        env:
-          INPUT_DRAFT: ${{ inputs.draft }}
-        run: |
-          if [[ "${GITHUB_REF}" != "refs/heads/main" && "${INPUT_DRAFT}" != "true" ]]; then
-            echo "::error::Non-draft releases can only be prepared from the main branch."
-            exit 1
-          fi
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history and tags are required for `git log <last-tag>...` in
@@ -54,17 +34,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --omit optional
 
-      - name: Prepare GitHub pre-release
+      - name: Prepare draft GitHub release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          INPUT_DRAFT: ${{ inputs.draft }}
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          args=()
-          if [[ "${INPUT_DRAFT}" == "true" ]]; then
-            args+=(--draft)
-          fi
-          if [[ -n "${INPUT_VERSION}" ]]; then
-            args+=(--swgVersion="${INPUT_VERSION}")
-          fi
-          npx gulp publish ${args[@]+"${args[@]}"}
+        run: npx gulp publish --draft
