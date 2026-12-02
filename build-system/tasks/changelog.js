@@ -198,13 +198,11 @@ function buildChangelogAndIncrementVersion(release) {
 
   let changelog = `## Version: ${version}\n\n`;
 
-  const githubRepo =
-    process.env.GITHUB_REPOSITORY || 'subscriptions-project/swg-js';
   changelog +=
     '## Previous release: ' +
     `[${release.tag}]` +
     '(' +
-    `https://github.com/${githubRepo}/releases/tag/${release.tag}` +
+    `https://github.com/subscriptions-project/swg-js/releases/tag/${release.tag}` +
     ')\n\n';
 
   // Append all titles.

@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           # Full history and tags are required for `git log <last-tag>...` in
           # build-system/tasks/changelog.js.
           fetch-depth: 0

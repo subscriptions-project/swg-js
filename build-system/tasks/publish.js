@@ -51,7 +51,7 @@ async function publishRelease(release) {
     method: 'POST',
     json: {
       tag_name: release.version, // eslint-disable-line
-      target_commitish: process.env.GITHUB_REF_NAME || 'main', // eslint-disable-line
+      target_commitish: 'main', // eslint-disable-line
       name: `SwG Release ${release.version}`,
       body: release.changelog,
       prerelease: true,

@@ -22,9 +22,7 @@ const request = promisify(requestWithCallback);
 
 const GITHUB_ACCESS_TOKEN =
   process.env.GITHUB_ACCESS_TOKEN || process.env.GITHUB_TOKEN;
-const GITHUB_REPO =
-  process.env.GITHUB_REPOSITORY || 'subscriptions-project/swg-js';
-const GITHUB_BASE = `https://api.github.com/repos/${GITHUB_REPO}`;
+const GITHUB_BASE = 'https://api.github.com/repos/subscriptions-project/swg-js';
 
 /**
  * @param {!{path: string, qs: Object, json: Object, method?: string}} req
