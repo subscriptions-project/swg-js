@@ -58,7 +58,7 @@
     "express": "5.3.0",
     "fancy-log": "2.0.0",
     "fs-extra": "11.4.1",
-    "glob": "13.0.6",
+    "glob": "14.0.6",
     "globals": "17.14.0",
     "gulp": "5.0.1",
     "gulp-eslint-if-fixed": "1.0.0",
