@@ -53,7 +53,8 @@ async function changelog() {
     logger(blue('\n' + release.changelog));
     return release;
   } catch (err) {
-    return errHandler(err);
+    errHandler(err);
+    throw err;
   }
 }
 
@@ -77,9 +78,9 @@ async function getLastGithubRelease() {
   }
 
   if (!tag) {
-    if (!process.env.GITHUB_ACCESS_TOKEN) {
+    if (!process.env.GITHUB_ACCESS_TOKEN && !process.env.GITHUB_TOKEN) {
       throw new Error(
-        'Please add your GitHub personal access token as an environment variable named `GITHUB_ACCESS_TOKEN`. For more details, see https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token'
+        'Please add your GitHub personal access token as an environment variable named `GITHUB_ACCESS_TOKEN` (or `GITHUB_TOKEN`). For more details, see https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token'
       );
     }
 
@@ -197,11 +198,13 @@ function buildChangelogAndIncrementVersion(release) {
 
   let changelog = `## Version: ${version}\n\n`;
 
+  const githubRepo =
+    process.env.GITHUB_REPOSITORY || 'subscriptions-project/swg-js';
   changelog +=
     '## Previous release: ' +
     `[${release.tag}]` +
     '(' +
-    `https://github.com/subscriptions-project/swg-js/releases/tag/${release.tag}` +
+    `https://github.com/${githubRepo}/releases/tag/${release.tag}` +
     ')\n\n';
 
   // Append all titles.

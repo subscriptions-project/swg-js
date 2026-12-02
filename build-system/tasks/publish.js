@@ -22,20 +22,22 @@
 
 const args = require('./args');
 const changelog = require('./changelog').changelog;
+const fs = require('node:fs');
 const githubRequest = require('./github').githubRequest;
 const logger = require('fancy-log');
 
-const {red} = require('ansi-colors');
+const {green, red} = require('ansi-colors');
 
 /**
  * @return {!Promise}
  */
 async function publish() {
+  const release = await changelog();
   try {
-    const release = await changelog();
     await publishRelease(release);
   } catch (err) {
     errHandler(err);
+    throw err;
   }
 }
 
@@ -43,18 +45,43 @@ async function publish() {
  * @param {import('./changelog').ReleaseMetadata} release
  */
 async function publishRelease(release) {
-  await githubRequest({
+  const draft = args.draft === true || args.draft === 'true';
+  const created = await githubRequest({
     path: '/releases',
     method: 'POST',
     json: {
       tag_name: release.version, // eslint-disable-line
-      target_commitish: 'main', // eslint-disable-line
+      target_commitish: process.env.GITHUB_REF_NAME || 'main', // eslint-disable-line
       name: `SwG Release ${release.version}`,
       body: release.changelog,
       prerelease: true,
-      draft: args.draft || false,
+      draft,
     },
   });
+
+  const releaseUrl = created && created['html_url'];
+  logger(
+    green(
+      `Created ${draft ? 'draft ' : ''}pre-release ${release.version}` +
+        (releaseUrl ? `: ${releaseUrl}` : '')
+    )
+  );
+
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const summaryLines = [
+      `## SwG Release \`${release.version}\``,
+      '',
+      `- **Tag:** \`${release.version}\``,
+      `- **Status:** ${draft ? 'Draft pre-release' : 'Pre-release'}`,
+    ];
+    if (releaseUrl) {
+      summaryLines.push(
+        `- **GitHub Release:** [SwG Release ${release.version}](${releaseUrl})`
+      );
+    }
+    summaryLines.push('', '---', '', release.changelog, '');
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryLines.join('\n'));
+  }
 }
 
 function errHandler(err) {
