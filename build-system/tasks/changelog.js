@@ -53,7 +53,8 @@ async function changelog() {
     logger(blue('\n' + release.changelog));
     return release;
   } catch (err) {
-    return errHandler(err);
+    errHandler(err);
+    throw err;
   }
 }
 
@@ -77,9 +78,9 @@ async function getLastGithubRelease() {
   }
 
   if (!tag) {
-    if (!process.env.GITHUB_ACCESS_TOKEN) {
+    if (!process.env.GITHUB_ACCESS_TOKEN && !process.env.GITHUB_TOKEN) {
       throw new Error(
-        'Please add your GitHub personal access token as an environment variable named `GITHUB_ACCESS_TOKEN`. For more details, see https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token'
+        'Please add your GitHub personal access token as an environment variable named `GITHUB_ACCESS_TOKEN` (or `GITHUB_TOKEN`). For more details, see https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token'
       );
     }
 
