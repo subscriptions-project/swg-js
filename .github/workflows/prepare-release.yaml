@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: npm ci --omit optional
 
-      - name: Prepare draft GitHub release
+      - name: Prepare GitHub pre-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx gulp publish --draft
+        run: npx gulp publish
