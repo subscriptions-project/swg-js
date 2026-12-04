@@ -29,7 +29,7 @@
     "web-activities": "1.24.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.13",
+    "@babel/core": "7.29.16",
     "@babel/preset-env": "7.29.14",
     "@nightwatch/vrt": "3.5.2",
     "@rollup/plugin-commonjs": "25.0.8",
