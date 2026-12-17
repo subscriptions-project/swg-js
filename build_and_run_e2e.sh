@@ -8,11 +8,8 @@ npx vite build -- --target=publisher &
 wait
 
 # Run E2E tests and report failures.
-status=0
 if [[ "$1" == "update-screenshots" ]]; then
-    npx gulp e2e --update-screenshots || ((status++))
+    npx playwright test --update-snapshots
 else
-    npx gulp e2e || ((status++))
+    npx playwright test "$@"
 fi
-
-exit $status
