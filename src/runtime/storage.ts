@@ -14,10 +14,8 @@
  * limitations under the License.
  */
 
-import {ExperimentFlags} from './experiment-flags';
 import {PageConfig} from '../model/page-config';
 import {StorageKeysWithoutPublicationIdSuffix} from '../utils/constants';
-import {isExperimentOn} from './experiments';
 
 const PREFIX = 'subscribe.google.com';
 const TWO_WEEKS = 2 * 7 * 24 * 60 * 60 * 1000;
@@ -82,29 +80,13 @@ export class Storage {
     value: string,
     useLocalStorage = false
   ): Promise<void> {
-    // The old version of storage key without publication identifier.
-    // To be deprecated in favor of the new version of key.
     const oldKey = this.getStorageKeyWithoutPublicationId_(baseKey);
-    // The new version of storage key with publication identifier.
     const newKey = this.getStorageKeyMaybeWithPublicationId_(baseKey);
-    const valueWithNewKey = await this.getInternal_(newKey, useLocalStorage);
-
-    // If a value for the new key already exists, we use the new key even if the
-    // experiment is deactivated in the current session.
-    if (
-      valueWithNewKey !== null ||
-      isExperimentOn(
-        this.win_,
-        ExperimentFlags.ENABLE_PUBLICATION_ID_SUFFIX_FOR_STORAGE_KEY
-      )
-    ) {
-      // Remove value stored in the old key for transition from control to
-      // experiment treatment.
+    if (oldKey !== newKey) {
+      // Remove any legacy value stored under the old key without publication ID.
       await this.removeInternal_(oldKey, useLocalStorage);
-      return this.setInternal_(newKey, value, useLocalStorage);
-    } else {
-      return this.setInternal_(oldKey, value, useLocalStorage);
     }
+    return this.setInternal_(newKey, value, useLocalStorage);
   }
 
   private setInternal_(
@@ -129,25 +111,8 @@ export class Storage {
   }
 
   async remove(baseKey: string, useLocalStorage = false): Promise<void> {
-    // The old version of storage key without publication identifier.
-    // To be deprecated in favor of the new version of key.
-    const oldKey = this.getStorageKeyWithoutPublicationId_(baseKey);
-    // The new version of storage key with publication identifier.
     const newKey = this.getStorageKeyMaybeWithPublicationId_(baseKey);
-    const valueWithNewKey = await this.getInternal_(newKey, useLocalStorage);
-
-    // If a value for the new key already exists, we use the new key even if the
-    // experiment is deactivated in the current session.
-    if (
-      valueWithNewKey !== null ||
-      isExperimentOn(
-        this.win_,
-        ExperimentFlags.ENABLE_PUBLICATION_ID_SUFFIX_FOR_STORAGE_KEY
-      )
-    ) {
-      return this.removeInternal_(newKey, useLocalStorage);
-    }
-    return this.removeInternal_(oldKey, useLocalStorage);
+    return this.removeInternal_(newKey, useLocalStorage);
   }
 
   private removeInternal_(

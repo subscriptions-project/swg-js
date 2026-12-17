@@ -73,6 +73,7 @@ describes.realWin('AnalyticsService', (env) => {
       location: {
         search: '?utm_source=scenic&utm_medium=email&utm_campaign=campaign',
       },
+      addEventListener: () => {},
     });
 
     sandbox

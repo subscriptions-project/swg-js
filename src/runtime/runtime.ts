@@ -40,7 +40,7 @@ import {
   Subscriptions,
 } from '../api/subscriptions';
 import {AnalyticsService} from './analytics-service';
-import {ArticleExperimentFlags, ExperimentFlags} from './experiment-flags';
+import {ArticleExperimentFlags} from './experiment-flags';
 import {AvailableIntervention} from '../api/available-intervention';
 import {ButtonApi} from './button-api';
 import {Callbacks} from './callbacks';
@@ -108,10 +108,10 @@ import {debugLog} from '../utils/log';
 import {getLanguageCodeFromElement} from '../utils/i18n';
 import {injectStyleSheet} from '../utils/dom';
 import {isBoolean} from '../utils/types';
-import {isExperimentOn, setExperiment} from './experiments';
 import {isSecure} from '../utils/url';
 import {processGisCredentialInternal} from './gis/gis-utils';
 import {queryStringHasFreshGaaParams} from './extended-access';
+import {setExperiment} from './experiments';
 import {showcaseEventToAnalyticsEvents} from './event-type-mapping';
 import {warn} from '../utils/log';
 
@@ -779,8 +779,7 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     });
 
     this.gisInteropManager_ =
-      !!this.config_.gisInterop ||
-      isExperimentOn(this.win_, ExperimentFlags.ENABLE_GIS_INTEROP)
+      this.config_.gisInterop !== false
         ? new GisInteropManager(
             this.doc_,
             this.storage_,

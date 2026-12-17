@@ -43,7 +43,6 @@ import {DeferredAccountFlow} from './deferred-account-flow';
 import {DialogManager} from '../components/dialog-manager';
 import {Entitlement, Entitlements} from '../api/entitlements';
 import {Event} from '../api/logger-api';
-import {ExperimentFlags} from './experiment-flags';
 import {GisInteropManager} from './gis/gis-interop-manager';
 import {GlobalDoc} from '../model/doc';
 import {JsError} from './jserror';
@@ -66,11 +65,7 @@ import {WaitForSubscriptionLookupApi} from './wait-for-subscription-lookup-api';
 import {XhrFetcher} from './fetcher';
 import {analyticsEventToGoogleAnalyticsEvent} from './event-type-mapping';
 import {createElement} from '../utils/dom';
-import {
-  isExperimentOn,
-  setExperiment,
-  setExperimentsStringForTesting,
-} from './experiments';
+import {isExperimentOn, setExperimentsStringForTesting} from './experiments';
 import {parseUrl} from '../utils/url';
 import {tick} from '../../test/tick';
 
@@ -369,10 +364,12 @@ describes.realWin('Runtime', (env) => {
       expect(analytics.readyForLogging_).to.be.true;
     });
 
-    it('should return undefined for gisInteropManager', async () => {
+    it('should return GisInteropManager by default', async () => {
       runtime.init('pub2');
       const configuredRuntime = await runtime.configured_(true);
-      expect(configuredRuntime.gisInteropManager()).to.be.undefined;
+      expect(configuredRuntime.gisInteropManager()).to.be.instanceOf(
+        GisInteropManager
+      );
     });
 
     it('sets paySwgVersion from config', async () => {
@@ -1120,9 +1117,8 @@ describes.realWin('ConfiguredRuntime', (env) => {
     );
   });
 
-  it('should instantiate GisInteropManager when experiment is on', () => {
+  it('should instantiate GisInteropManager by default', () => {
     sandbox.spy(win, 'addEventListener');
-    setExperimentsStringForTesting(ExperimentFlags.ENABLE_GIS_INTEROP);
     new ConfiguredRuntime(win, config);
 
     expect(win.addEventListener).to.have.been.calledWith(
@@ -1200,6 +1196,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
     beforeEach(() => {
       win = Object.assign({}, env.win, {
         ga: () => {},
+        addEventListener: () => {},
       });
       winMock = sandbox.mock(win);
       configPromise = new Promise((resolve, reject) => {
@@ -1637,12 +1634,6 @@ describes.realWin('ConfiguredRuntime', (env) => {
 
       describe('getEntitlements', () => {
         it('starts entitlements flow and fetches client config', async () => {
-          setExperiment(
-            win,
-            ExperimentFlags.POPULATE_CLIENT_CONFIG_CLASSIC,
-            true
-          );
-
           const entitlements = new Entitlements(
             'service',
             'raw',

@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-import {ExperimentFlags} from './experiment-flags';
 import {PageConfig} from '../model/page-config';
 import {Storage, pruneTimestamps} from './storage';
 import {StorageKeysWithoutPublicationIdSuffix} from '../utils/constants';
-import {setExperimentsStringForTesting} from '../runtime/experiments';
 
 class WebStorageStub {
   getItem(unusedKey) {}
@@ -45,7 +43,6 @@ describes.realWin('Storage', (env) => {
     pageConfig = new PageConfig(productId);
 
     storage = new Storage(win, pageConfig);
-    setExperimentsStringForTesting('');
   });
 
   describe('Session storage', () => {
@@ -88,15 +85,12 @@ describes.realWin('Storage', (env) => {
     });
 
     describe('no value for new key', () => {
-      beforeEach(() => {
+      it('should return fresh value from old key fallback', async () => {
         sessionStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey:pubId')
           .returns(null)
           .once();
-      });
-
-      it('should return fresh value from the storage', async () => {
         sessionStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
@@ -109,6 +103,11 @@ describes.realWin('Storage', (env) => {
       it('should return null value if not in the storage', async () => {
         sessionStorageMock
           .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
+        sessionStorageMock
+          .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
           .returns(null)
           .once();
@@ -116,7 +115,12 @@ describes.realWin('Storage', (env) => {
         expect(await storage.get('baseKey')).to.be.null;
       });
 
-      it('should return cached value from the storage', async () => {
+      it('should return cached value from old key fallback', async () => {
+        sessionStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
         sessionStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
@@ -127,10 +131,37 @@ describes.realWin('Storage', (env) => {
         expect(await storage.get('baseKey')).to.equal('one');
       });
 
-      it('should set a value', async () => {
+      it('should return null value if storage fails', async () => {
+        sessionStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
+        sessionStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .throws(new Error('intentional'))
+          .once();
+
+        expect(await storage.get('baseKey')).to.be.null;
+      });
+
+      it('should set a value using new key and remove old key', async () => {
+        sessionStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
         sessionStorageMock
           .expects('setItem')
-          .withExactArgs('subscribe.google.com:baseKey', 'one')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+        sessionStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .once();
+        sessionStorageMock
+          .expects('setItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId', 'one')
           .once();
         await storage.set('baseKey', 'one');
 
@@ -139,8 +170,12 @@ describes.realWin('Storage', (env) => {
 
       it('should set a value with failing storage', async () => {
         sessionStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .once();
+        sessionStorageMock
           .expects('setItem')
-          .withExactArgs('subscribe.google.com:baseKey', 'one')
+          .withExactArgs('subscribe.google.com:baseKey:pubId', 'one')
           .throws(new Error('intentional'))
           .once();
         await storage.set('baseKey', 'one');
@@ -148,29 +183,33 @@ describes.realWin('Storage', (env) => {
         expect(await storage.get('baseKey')).to.equal('one');
       });
 
-      it('should remove a value', async () => {
+      it('should remove a value using new key', async () => {
+        sessionStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .once();
+        sessionStorageMock
+          .expects('setItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId', 'one')
+          .once();
         await storage.set('baseKey', 'one');
+
+        sessionStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .once();
+        await storage.remove('baseKey');
+
+        sessionStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
         sessionStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
           .returns(null)
           .once();
-        sessionStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .once();
-        await storage.remove('baseKey');
-
-        expect(await storage.get('baseKey')).to.be.null;
-      });
-
-      it('should return null value if storage fails', async () => {
-        sessionStorageMock
-          .expects('getItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .throws(new Error('intentional'))
-          .once();
-
         expect(await storage.get('baseKey')).to.be.null;
       });
 
@@ -178,108 +217,19 @@ describes.realWin('Storage', (env) => {
         sessionStorageMock
           .expects('removeItem')
           .withExactArgs('subscribe.google.com:baseKey')
-          .throws(new Error('intentional'))
           .once();
         sessionStorageMock
-          .expects('getItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .returns(null)
+          .expects('setItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId', 'one')
+          .once();
+        sessionStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .throws(new Error('intentional'))
           .once();
         await storage.set('baseKey', 'one');
         await storage.remove('baseKey');
 
-        expect(await storage.get('baseKey')).to.be.null;
-      });
-    });
-
-    describe('with value present for new key', () => {
-      beforeEach(() => {
-        sessionStorageMock
-          .expects('getItem')
-          .withExactArgs('subscribe.google.com:baseKey:pubId')
-          .returns('originalValue_newKey')
-          .once();
-      });
-
-      it('should return value using new key', async () => {
-        sessionStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-
-        expect(await storage.get('baseKey')).to.equal('originalValue_newKey');
-      });
-
-      it('should return cached value from the storage', async () => {
-        sessionStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-
-        expect(await storage.get('baseKey')).to.equal('originalValue_newKey');
-        expect(await storage.get('baseKey')).to.equal('originalValue_newKey');
-      });
-
-      it('should set a value using new key', async () => {
-        // Old key should no longer be used to access storage.
-        sessionStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-        sessionStorageMock
-          .expects('setItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-
-        // Internal implementation of storage.set should clear storage value with old key if present.
-        sessionStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .once();
-        sessionStorageMock
-          .expects('setItem')
-          .withExactArgs(
-            'subscribe.google.com:baseKey:pubId',
-            'newValue_newKey'
-          )
-          .once();
-
-        await storage.set('baseKey', 'newValue_newKey');
-
-        expect(await storage.get('baseKey')).to.equal('newValue_newKey');
-      });
-
-      it('should remove a value using new key', async () => {
-        sessionStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey:pubId')
-          .once();
-
-        await storage.remove('baseKey');
-
-        sessionStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey:pubId')
-          .returns(null)
-          .once();
-        sessionStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .returns(null)
-          .once();
-
-        expect(await storage.get('baseKey')).to.be.null;
-      });
-    });
-
-    describe('no value for new key but experiment enabled', () => {
-      beforeEach(() => {
-        setExperimentsStringForTesting(
-          ExperimentFlags.ENABLE_PUBLICATION_ID_SUFFIX_FOR_STORAGE_KEY
-        );
-      });
-
-      it('should return null value if not in the storage', async () => {
         sessionStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey:pubId')
@@ -290,63 +240,6 @@ describes.realWin('Storage', (env) => {
           .withExactArgs('subscribe.google.com:baseKey')
           .returns(null)
           .once();
-
-        expect(await storage.get('baseKey')).to.be.null;
-      });
-
-      it('should set a value using new key', async () => {
-        sessionStorageMock
-          .expects('getItem')
-          .withExactArgs('subscribe.google.com:baseKey:pubId')
-          .returns(null)
-          .once();
-        // Old key should no longer be used to access storage.
-        sessionStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-        sessionStorageMock
-          .expects('setItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-
-        // Internal implementation of storage.set should clear storage value with old key if present.
-        sessionStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .once();
-        sessionStorageMock
-          .expects('setItem')
-          .withExactArgs(
-            'subscribe.google.com:baseKey:pubId',
-            'newValue_newKey'
-          )
-          .once();
-
-        await storage.set('baseKey', 'newValue_newKey');
-
-        expect(await storage.get('baseKey')).to.equal('newValue_newKey');
-      });
-
-      it('should remove a value using new key', async () => {
-        sessionStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey:pubId')
-          .once();
-
-        await storage.remove('baseKey');
-
-        sessionStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey:pubId')
-          .returns(null)
-          .once();
-        sessionStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .returns(null)
-          .once();
-
         expect(await storage.get('baseKey')).to.be.null;
       });
 
@@ -370,6 +263,106 @@ describes.realWin('Storage', (env) => {
             StorageKeysWithoutPublicationIdSuffix.PPS_TAXONOMIES
           )
         ).to.be.null;
+
+        sessionStorageMock
+          .expects('removeItem')
+          .withArgs(
+            `subscribe.google.com:${StorageKeysWithoutPublicationIdSuffix.PPS_TAXONOMIES}`
+          )
+          .never();
+        sessionStorageMock
+          .expects('setItem')
+          .withExactArgs(
+            `subscribe.google.com:${StorageKeysWithoutPublicationIdSuffix.PPS_TAXONOMIES}`,
+            'tax'
+          )
+          .once();
+        await storage.set(
+          StorageKeysWithoutPublicationIdSuffix.PPS_TAXONOMIES,
+          'tax'
+        );
+      });
+    });
+
+    describe('with value present for new key', () => {
+      it('should return value using new key', async () => {
+        sessionStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns('originalValue_newKey')
+          .once();
+        sessionStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+
+        expect(await storage.get('baseKey')).to.equal('originalValue_newKey');
+      });
+
+      it('should return cached value from the storage', async () => {
+        sessionStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns('originalValue_newKey')
+          .once();
+        sessionStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+
+        expect(await storage.get('baseKey')).to.equal('originalValue_newKey');
+        expect(await storage.get('baseKey')).to.equal('originalValue_newKey');
+      });
+
+      it('should set a value using new key', async () => {
+        // Old key should no longer be used to access storage.
+        sessionStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+        sessionStorageMock
+          .expects('setItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+
+        // Internal implementation of storage.set should clear storage value with old key if present.
+        sessionStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .once();
+        sessionStorageMock
+          .expects('setItem')
+          .withExactArgs(
+            'subscribe.google.com:baseKey:pubId',
+            'newValue_newKey'
+          )
+          .once();
+
+        await storage.set('baseKey', 'newValue_newKey');
+
+        expect(await storage.get('baseKey')).to.equal('newValue_newKey');
+      });
+
+      it('should remove a value using new key', async () => {
+        sessionStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .once();
+
+        await storage.remove('baseKey');
+
+        sessionStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
+        sessionStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .returns(null)
+          .once();
+
+        expect(await storage.get('baseKey')).to.be.null;
       });
     });
   });
@@ -418,15 +411,12 @@ describes.realWin('Storage', (env) => {
     });
 
     describe('no value for new key', () => {
-      beforeEach(() => {
+      it('should return fresh value from old key fallback', async () => {
         localStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey:pubId')
           .returns(null)
           .once();
-      });
-
-      it('should return fresh value from the storage', async () => {
         localStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
@@ -441,6 +431,11 @@ describes.realWin('Storage', (env) => {
       it('should return null value if not in the storage', async () => {
         localStorageMock
           .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
+        localStorageMock
+          .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
           .returns(null)
           .once();
@@ -449,7 +444,12 @@ describes.realWin('Storage', (env) => {
           .null;
       });
 
-      it('should return cached value from the storage', async () => {
+      it('should return cached value from old key fallback', async () => {
+        localStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
         localStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
@@ -467,6 +467,11 @@ describes.realWin('Storage', (env) => {
       it('should return null value if storage fails', async () => {
         localStorageMock
           .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
+        localStorageMock
+          .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
           .throws(new Error('intentional'))
           .once();
@@ -475,10 +480,22 @@ describes.realWin('Storage', (env) => {
           .null;
       });
 
-      it('should set a value', async () => {
+      it('should set a value using new key and remove old key', async () => {
+        localStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
         localStorageMock
           .expects('setItem')
-          .withExactArgs('subscribe.google.com:baseKey', 'one')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+        localStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .once();
+        localStorageMock
+          .expects('setItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId', 'one')
           .once();
         await storage.set('baseKey', 'one', /* useLocalStorage */ true);
 
@@ -489,8 +506,12 @@ describes.realWin('Storage', (env) => {
 
       it('should set a value with failing storage', async () => {
         localStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .once();
+        localStorageMock
           .expects('setItem')
-          .withExactArgs('subscribe.google.com:baseKey', 'one')
+          .withExactArgs('subscribe.google.com:baseKey:pubId', 'one')
           .throws(new Error('intentional'))
           .once();
         await storage.set('baseKey', 'one', /* useLocalStorage */ true);
@@ -500,19 +521,33 @@ describes.realWin('Storage', (env) => {
         ).to.equal('one');
       });
 
-      it('should remove a value', async () => {
+      it('should remove a value using new key', async () => {
+        localStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .once();
+        localStorageMock
+          .expects('setItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId', 'one')
+          .once();
         await storage.set('baseKey', 'one', /* useLocalStorage */ true);
+
+        localStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .once();
+        await storage.remove('baseKey', /* useLocalStorage */ true);
+
+        localStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
         localStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey')
           .returns(null)
           .once();
-        localStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .once();
-        await storage.remove('baseKey', /* useLocalStorage */ true);
-
         expect(await storage.get('baseKey', /* useLocalStorage */ true)).to.be
           .null;
       });
@@ -521,122 +556,19 @@ describes.realWin('Storage', (env) => {
         localStorageMock
           .expects('removeItem')
           .withExactArgs('subscribe.google.com:baseKey')
-          .throws(new Error('intentional'))
           .once();
         localStorageMock
-          .expects('getItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .returns(null)
+          .expects('setItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId', 'one')
+          .once();
+        localStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .throws(new Error('intentional'))
           .once();
         await storage.set('baseKey', 'one', /* useLocalStorage */ true);
         await storage.remove('baseKey', /* useLocalStorage */ true);
 
-        expect(await storage.get('baseKey', /* useLocalStorage */ true)).to.be
-          .null;
-      });
-    });
-
-    describe('with value present for new key', () => {
-      beforeEach(() => {
-        localStorageMock
-          .expects('getItem')
-          .withExactArgs('subscribe.google.com:baseKey:pubId')
-          .returns('originalValue_newKey')
-          .once();
-      });
-
-      it('should return value using new key', async () => {
-        localStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-
-        expect(
-          await storage.get('baseKey', /* useLocalStorage */ true)
-        ).to.equal('originalValue_newKey');
-      });
-
-      it('should return cached value from the storage', async () => {
-        localStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-
-        expect(
-          await storage.get('baseKey', /* useLocalStorage */ true)
-        ).to.equal('originalValue_newKey');
-        expect(
-          await storage.get('baseKey', /* useLocalStorage */ true)
-        ).to.equal('originalValue_newKey');
-      });
-
-      it('should set a value using new key', async () => {
-        // Old key should no longer be used to access storage.
-        localStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-        localStorageMock
-          .expects('setItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-
-        // Internal implementation of storage.set should clear storage value with old key if present.
-        localStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .once();
-        localStorageMock
-          .expects('setItem')
-          .withExactArgs(
-            'subscribe.google.com:baseKey:pubId',
-            'newValue_newKey'
-          )
-          .once();
-
-        await storage.set(
-          'baseKey',
-          'newValue_newKey',
-          /* useLocalStorage */ true
-        );
-
-        expect(
-          await storage.get('baseKey', /* useLocalStorage */ true)
-        ).to.equal('newValue_newKey');
-      });
-
-      it('should remove a value using new key', async () => {
-        localStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey:pubId')
-          .once();
-
-        await storage.remove('baseKey', /* useLocalStorage */ true);
-
-        localStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey:pubId')
-          .returns(null)
-          .once();
-        localStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .returns(null)
-          .once();
-
-        expect(await storage.get('baseKey', /* useLocalStorage */ true)).to.be
-          .null;
-      });
-    });
-
-    describe('no value for new key but experiment enabled', () => {
-      beforeEach(() => {
-        setExperimentsStringForTesting(
-          ExperimentFlags.ENABLE_PUBLICATION_ID_SUFFIX_FOR_STORAGE_KEY
-        );
-      });
-
-      it('should return null value if not in the storage', async () => {
         localStorageMock
           .expects('getItem')
           .withExactArgs('subscribe.google.com:baseKey:pubId')
@@ -647,70 +579,6 @@ describes.realWin('Storage', (env) => {
           .withExactArgs('subscribe.google.com:baseKey')
           .returns(null)
           .once();
-
-        expect(await storage.get('baseKey', /* useLocalStorage */ true)).to.be
-          .null;
-      });
-
-      it('should set a value using new key', async () => {
-        localStorageMock
-          .expects('getItem')
-          .withExactArgs('subscribe.google.com:baseKey:pubId')
-          .returns(null)
-          .once();
-        // Old key should no longer be used to access storage.
-        localStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-        localStorageMock
-          .expects('setItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .never();
-
-        // Internal implementation of storage.set should clear storage value with old key if present.
-        localStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey')
-          .once();
-        localStorageMock
-          .expects('setItem')
-          .withExactArgs(
-            'subscribe.google.com:baseKey:pubId',
-            'newValue_newKey'
-          )
-          .once();
-
-        await storage.set(
-          'baseKey',
-          'newValue_newKey',
-          /* useLocalStorage */ true
-        );
-
-        expect(
-          await storage.get('baseKey', /* useLocalStorage */ true)
-        ).to.equal('newValue_newKey');
-      });
-
-      it('should remove a value using new key', async () => {
-        localStorageMock
-          .expects('removeItem')
-          .withExactArgs('subscribe.google.com:baseKey:pubId')
-          .once();
-
-        await storage.remove('baseKey', /* useLocalStorage */ true);
-
-        localStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey:pubId')
-          .returns(null)
-          .once();
-        localStorageMock
-          .expects('getItem')
-          .withArgs('subscribe.google.com:baseKey')
-          .returns(null)
-          .once();
-
         expect(await storage.get('baseKey', /* useLocalStorage */ true)).to.be
           .null;
       });
@@ -736,6 +604,120 @@ describes.realWin('Storage', (env) => {
             /* useLocalStorage */ true
           )
         ).to.be.null;
+
+        localStorageMock
+          .expects('removeItem')
+          .withArgs(
+            `subscribe.google.com:${StorageKeysWithoutPublicationIdSuffix.PPS_TAXONOMIES}`
+          )
+          .never();
+        localStorageMock
+          .expects('setItem')
+          .withExactArgs(
+            `subscribe.google.com:${StorageKeysWithoutPublicationIdSuffix.PPS_TAXONOMIES}`,
+            'tax'
+          )
+          .once();
+        await storage.set(
+          StorageKeysWithoutPublicationIdSuffix.PPS_TAXONOMIES,
+          'tax',
+          /* useLocalStorage */ true
+        );
+      });
+    });
+
+    describe('with value present for new key', () => {
+      it('should return value using new key', async () => {
+        localStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns('originalValue_newKey')
+          .once();
+        localStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+
+        expect(
+          await storage.get('baseKey', /* useLocalStorage */ true)
+        ).to.equal('originalValue_newKey');
+      });
+
+      it('should return cached value from the storage', async () => {
+        localStorageMock
+          .expects('getItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .returns('originalValue_newKey')
+          .once();
+        localStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+
+        expect(
+          await storage.get('baseKey', /* useLocalStorage */ true)
+        ).to.equal('originalValue_newKey');
+        expect(
+          await storage.get('baseKey', /* useLocalStorage */ true)
+        ).to.equal('originalValue_newKey');
+      });
+
+      it('should set a value using new key', async () => {
+        // Old key should no longer be used to access storage.
+        localStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+        localStorageMock
+          .expects('setItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .never();
+
+        // Internal implementation of storage.set should clear storage value with old key if present.
+        localStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey')
+          .once();
+        localStorageMock
+          .expects('setItem')
+          .withExactArgs(
+            'subscribe.google.com:baseKey:pubId',
+            'newValue_newKey'
+          )
+          .once();
+
+        await storage.set(
+          'baseKey',
+          'newValue_newKey',
+          /* useLocalStorage */ true
+        );
+
+        expect(
+          await storage.get('baseKey', /* useLocalStorage */ true)
+        ).to.equal('newValue_newKey');
+      });
+
+      it('should remove a value using new key', async () => {
+        localStorageMock
+          .expects('removeItem')
+          .withExactArgs('subscribe.google.com:baseKey:pubId')
+          .once();
+
+        await storage.remove('baseKey', /* useLocalStorage */ true);
+
+        localStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey:pubId')
+          .returns(null)
+          .once();
+        localStorageMock
+          .expects('getItem')
+          .withArgs('subscribe.google.com:baseKey')
+          .returns(null)
+          .once();
+
+        expect(await storage.get('baseKey', /* useLocalStorage */ true)).to.be
+          .null;
       });
     });
   });

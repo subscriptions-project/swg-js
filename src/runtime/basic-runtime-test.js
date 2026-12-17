@@ -1071,6 +1071,7 @@ describes.realWin('BasicConfiguredRuntime', (env) => {
     win = Object.assign({}, env.win, {
       ga: () => {},
       setTimeout: (callback) => callback(),
+      addEventListener: () => {},
     });
     pageConfig = new PageConfig('pub1:label1', true);
   });
@@ -1820,6 +1821,15 @@ describes.realWin('BasicConfiguredRuntime', (env) => {
   describe('GisInteropManager integration', () => {
     beforeEach(() => {
       win.addEventListener = sandbox.spy();
+    });
+
+    it('should instantiate GisInteropManager by default', () => {
+      new ConfiguredBasicRuntime(win, pageConfig);
+
+      expect(win.addEventListener).to.have.been.calledWith(
+        'message',
+        sandbox.match.func
+      );
     });
 
     it('should instantiate GisInteropManager when enabled', () => {
