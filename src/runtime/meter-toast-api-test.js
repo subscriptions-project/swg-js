@@ -564,6 +564,7 @@ describes.realWin('MeterToastApi', (env) => {
       navigator: {
         userAgent: 'Inception 1.4 (iPhone; iPhone OS 4.3.1; en_US)',
       },
+      addEventListener: () => {},
     };
     let run = new ConfiguredRuntime(Object.assign({}, win, window), pageConfig);
     meterToastApi = new MeterToastApi(run);
@@ -574,6 +575,7 @@ describes.realWin('MeterToastApi', (env) => {
         userAgent:
           'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:15.0) Gecko/20100101 Firefox/15.0.1',
       },
+      addEventListener: () => {},
     };
     run = new ConfiguredRuntime(Object.assign({}, win, window), pageConfig);
     meterToastApi = new MeterToastApi(run);

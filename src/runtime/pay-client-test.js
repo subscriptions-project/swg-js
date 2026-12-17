@@ -127,6 +127,7 @@ describes.realWin('PayClient', (env) => {
       location: {
         hash: ENCODED_WA_RES_REDIRECT_HASH,
       },
+      addEventListener: () => {},
     });
     pageConfig = new PageConfig('pub1:label1');
     runtime = new ConfiguredRuntime(win, pageConfig);
@@ -142,6 +143,7 @@ describes.realWin('PayClient', (env) => {
       location: {
         hash: '#__WA_RES__=%7B%7D',
       },
+      addEventListener: () => {},
     });
     pageConfig = new PageConfig('pub1:label1');
     runtime = new ConfiguredRuntime(win, pageConfig);
@@ -159,6 +161,7 @@ describes.realWin('PayClient', (env) => {
       location: {
         hash: ENCODED_WA_RES_REDIRECT_HASH,
       },
+      addEventListener: () => {},
     });
     pageConfig = new PageConfig('pub1:label1');
     runtime = new ConfiguredRuntime(win, pageConfig);
