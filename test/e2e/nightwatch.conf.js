@@ -57,19 +57,5 @@ module.exports = {
         },
       },
     },
-    all_experiments_enabled: {
-      globals: {
-        swg_experiments: [
-          'logging-audience-activity',
-          'disable-desktop-miniprompt',
-          'background_click_behavior_experiment',
-        ],
-      },
-      '@nightwatch/vrt': {
-        baseline_suffix: '_all_experiments_on',
-        diff_suffix: '_all_experiments_on',
-        latest_suffix: '_all_experiments_on',
-      },
-    },
   },
 };

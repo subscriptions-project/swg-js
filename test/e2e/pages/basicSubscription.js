@@ -15,8 +15,6 @@
  */
 'use strict';
 
-const {swgPageUrl} = require('../util');
-
 /**
  * @fileoverview Page object for the basic subscription page.
  */
@@ -36,10 +34,8 @@ const commands = {
 
 module.exports = {
   url: function () {
-    return swgPageUrl(
-      this.api.launchUrl,
-      '/demos/public/prod/subscriptions/button-dark.html',
-      this.api.globals.swg_experiments
+    return (
+      this.api.launchUrl + '/demos/public/prod/subscriptions/button-dark.html'
     );
   },
   commands: [commands],

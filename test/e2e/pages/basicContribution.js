@@ -15,8 +15,6 @@
  */
 'use strict';
 
-const {swgPageUrl} = require('../util');
-
 /**
  * @fileoverview Page object for the basic contribution page.
  */
@@ -36,11 +34,7 @@ const commands = {
 
 module.exports = {
   url: function () {
-    return swgPageUrl(
-      this.api.launchUrl,
-      '/demos/public/button-dark.html',
-      this.api.globals.swg_experiments
-    );
+    return this.api.launchUrl + '/demos/public/button-dark.html';
   },
   commands: [commands],
   elements: {
