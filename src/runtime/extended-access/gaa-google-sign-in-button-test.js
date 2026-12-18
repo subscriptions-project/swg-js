@@ -30,56 +30,47 @@ import {tick} from '../../../test/tick';
 describes.realWin('GaaGoogleSignInButton', () => {
   const allowedOrigins = [location.origin];
 
-  let clock;
-
   beforeEach(() => {
     // Mock clock.
-    clock = sandbox.useFakeTimers();
+    vi.useFakeTimers();
 
     self.gapi = {
-      load: sandbox.fake((name, callback) => {
+      load: vi.fn((name, callback) => {
         callback();
       }),
       auth2: {
-        init: sandbox.fake(),
-        getAuthInstance: sandbox.fake(),
+        init: vi.fn(),
+        getAuthInstance: vi.fn(),
       },
       signin2: {
-        render: sandbox.fake(),
+        render: vi.fn(),
       },
     };
 
     // Mock query string.
-    sandbox.stub(QueryStringUtils, 'getQueryString');
-    QueryStringUtils.getQueryString.returns('?lang=en');
+    vi.spyOn(QueryStringUtils, 'getQueryString').mockImplementation(() => {});
+    QueryStringUtils.getQueryString.mockReturnValue('?lang=en');
 
     // Mock console.warn method.
-    sandbox.stub(self.console, 'warn');
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    if (self.postMessage.restore) {
-      self.postMessage.restore();
-    }
-    QueryStringUtils.getQueryString.restore();
-
     // Remove the injected style from GaaGoogleSignInButton.show.
     for (const style of [...self.document.head.querySelectorAll('style')]) {
       style.remove();
     }
-
-    self.console.warn.restore();
   });
 
   describe('show', () => {
     it('renders Google Sign-In button', async () => {
       GaaGoogleSignInButton.show({allowedOrigins});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
-      const args = self.gapi.signin2.render.args;
-      expect(typeof args[0][1].onsuccess).to.equal('function');
-      expect(args).to.deep.equal([
+      const args = self.gapi.signin2.render.mock.calls;
+      expect(typeof args[0][1].onsuccess).toBe('function');
+      expect(args).toEqual([
         [
           'swg-google-sign-in-button',
           {
@@ -94,27 +85,27 @@ describes.realWin('GaaGoogleSignInButton', () => {
     });
 
     it('renders supported i18n languages', async () => {
-      QueryStringUtils.getQueryString.returns('?lang=pt-br');
+      QueryStringUtils.getQueryString.mockReturnValue('?lang=pt-br');
 
       GaaGoogleSignInButton.show({allowedOrigins});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['pt-br']
       );
     });
 
     it('renders English by default, if "lang" URL param is missing', async () => {
-      QueryStringUtils.getQueryString.returns('?');
+      QueryStringUtils.getQueryString.mockReturnValue('?');
 
       GaaGoogleSignInButton.show({allowedOrigins});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['en']
       );
     });
@@ -130,7 +121,7 @@ describes.realWin('GaaGoogleSignInButton', () => {
       });
 
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Click button.
@@ -138,13 +129,13 @@ describes.realWin('GaaGoogleSignInButton', () => {
 
       // Wait for button click post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
       // Expect button click post message.
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_GSI_BUTTON_CLICK,
           stamp: POST_MESSAGE_STAMP,
@@ -191,21 +182,21 @@ describes.realWin('GaaGoogleSignInButton', () => {
         }),
         getAuthResponse: () => gaaUser.authorizationData,
       };
-      const args = self.gapi.signin2.render.args;
+      const args = self.gapi.signin2.render.mock.calls;
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
       // Send GoogleUser.
       args[0][1].onsuccess(googleUser);
 
       // Wait for post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_USER,
           gaaUser: {
@@ -233,7 +224,9 @@ describes.realWin('GaaGoogleSignInButton', () => {
     });
 
     it('sends errors to parent', async () => {
-      self.gapi.signin2.render = sandbox.fake.throws('I need cookies');
+      self.gapi.signin2.render = vi.fn().mockImplementation(() => {
+        throw new Error('I need cookies');
+      });
 
       GaaGoogleSignInButton.show({allowedOrigins});
 
@@ -244,17 +237,17 @@ describes.realWin('GaaGoogleSignInButton', () => {
       });
 
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Wait for post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_ERROR,
           stamp: POST_MESSAGE_STAMP,
@@ -281,10 +274,10 @@ describes.realWin('GaaGoogleSignInButton', () => {
         });
 
         // Wait for promises and intervals to resolve.
-        clock.tick(100);
+        vi.advanceTimersByTime(100);
         await tick(10);
 
-        expect(self.console.warn).to.have.been.calledWithExactly(
+        expect(self.console.warn).toHaveBeenCalledWith(
           `[swg-gaa.js:GaaGoogleSignInButton.show]: You specified an invalid origin: ${invalidOrigin}`
         );
       }

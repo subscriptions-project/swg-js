@@ -17,13 +17,12 @@
 import {getStyle} from './style';
 import {transition} from './animation';
 
-describes.sandboxed('transition', () => {
+describe('transition', () => {
   let doc;
-  let clock;
   let el;
 
   beforeEach(() => {
-    clock = sandbox.useFakeTimers();
+    vi.useFakeTimers();
     doc = self.document;
     el = doc.createElement('div');
     doc.body.appendChild(el);
@@ -42,14 +41,14 @@ describes.sandboxed('transition', () => {
       100,
       'ease-in'
     );
-    clock.tick(1);
-    expect(getStyle(el, 'transform')).to.equal('translateY(11px)');
+    vi.advanceTimersByTime(1);
+    expect(getStyle(el, 'transform')).toBe('translateY(11px)');
     const transitionStyle = getStyle(el, 'transition');
-    expect(transitionStyle.includes('transform 100ms ease-in')).to.be.true;
-    expect(transitionStyle.includes('opacity 100ms ease-in')).to.be.true;
-    clock.tick(100);
+    expect(transitionStyle.includes('transform 100ms ease-in')).toBe(true);
+    expect(transitionStyle.includes('opacity 100ms ease-in')).toBe(true);
+    vi.advanceTimersByTime(100);
 
     await promise;
-    expect(getStyle(el, 'transition')).to.equal('');
+    expect(getStyle(el, 'transition')).toBe('');
   });
 });

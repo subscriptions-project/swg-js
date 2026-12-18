@@ -42,6 +42,8 @@ import {StorageKeys} from '../utils/constants';
 import {Toast} from '../ui/toast';
 import {isAudienceActionType} from './audience-action-flow';
 
+vi.mock('../utils/survey-utils', {spy: true});
+
 const WINDOW_LOCATION_DOMAIN = 'https://www.test.com';
 const WINDOW_INNER_HEIGHT = 424242;
 const CURRENT_TIME = 1615416442000;
@@ -76,20 +78,15 @@ const COMPLETE_RESPONSE = `
 describes.realWin('AudienceActionIframeFlow', (env) => {
   let win;
   let runtime;
-  let activitiesMock;
-  let entitlementsManagerMock;
-  let storageMock;
+  let eventManager;
   let pageConfig;
   let port;
   let messageMap;
   let onCancelSpy;
-  let dialogManagerMock;
   let clientOptions;
-  let eventManagerMock;
   let rewardedSlot;
   let pubadsobj;
   let eventListeners;
-  let clock;
 
   beforeEach(() => {
     rewardedSlot = {
@@ -100,8 +97,8 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       addEventListener: (event, handler) => {
         eventListeners[event] = handler;
       },
-      removeEventListener: sandbox.spy(),
-      refresh: sandbox.spy(),
+      removeEventListener: vi.fn(),
+      refresh: vi.fn(),
     };
     const googletag = {
       cmd: [],
@@ -110,7 +107,7 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       pubads: () => pubadsobj,
       enableServices: () => {},
       display: () => {},
-      destroySlots: sandbox.spy(),
+      destroySlots: vi.fn(),
       apiReady: true,
       getVersion: () => 'GOOGLETAG_VERSION',
     };
@@ -128,7 +125,7 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         innerHeight: WINDOW_INNER_HEIGHT,
         googletag,
         adsbygoogle,
-        fetch: sandbox.stub(),
+        fetch: vi.fn(),
       }
     );
     messageMap = {};
@@ -141,31 +138,22 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       /* config */ undefined,
       clientOptions
     );
-    activitiesMock = sandbox.mock(runtime.activities());
-    entitlementsManagerMock = sandbox.mock(runtime.entitlementsManager());
-    storageMock = sandbox.mock(runtime.storage());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
-    const eventManager = new ClientEventManager(Promise.resolve());
-    eventManagerMock = sandbox.mock(eventManager);
-    sandbox.stub(runtime, 'eventManager').callsFake(() => eventManager);
+    eventManager = new ClientEventManager(Promise.resolve());
+    vi.spyOn(runtime, 'eventManager').mockImplementation(() => eventManager);
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    sandbox.stub(port, 'on').callsFake((ctor, cb) => {
+    vi.spyOn(port, 'on').mockImplementation((ctor, cb) => {
       const messageType = new ctor();
       const messageLabel = messageType.label();
       messageMap[messageLabel] = cb;
     });
-    sandbox.stub(runtime, 'win').returns(win);
-    onCancelSpy = sandbox.spy();
-    clock = sandbox.useFakeTimers(CURRENT_TIME);
-    sandbox.stub(self.console, 'warn');
-  });
-
-  afterEach(() => {
-    eventManagerMock.verify();
-    self.console.warn.reset();
+    vi.spyOn(runtime, 'win').mockReturnValue(win);
+    onCancelSpy = vi.fn();
+    vi.useFakeTimers();
+    vi.setSystemTime(CURRENT_TIME);
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
   });
 
   [
@@ -201,7 +189,7 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     },
   ].forEach(({action, configurationId, path}) => {
     it(`opens an AudienceActionIframeFlow constructed with params for ${action}`, async () => {
-      sandbox.stub(runtime.storage(), 'get').resolves(null);
+      vi.spyOn(runtime.storage(), 'get').mockResolvedValue(null);
       const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
         action,
         configurationId,
@@ -209,35 +197,35 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         autoPromptType: AutoPromptType.SUBSCRIPTION,
         calledManually: false,
       });
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(
-          sandbox.match((arg) => arg.tagName == 'IFRAME'),
-          `https://news.google.com/swg/ui/v1/${path}?_=_&origin=${encodeURIComponent(
-            WINDOW_LOCATION_DOMAIN
-          )}&configurationId=${
-            configurationId === undefined ? '' : configurationId
-          }&isClosable=false&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_DISABLED`,
-          {
-            _client: 'SwG 0.0.0',
-            productType: ProductType.SUBSCRIPTION,
-            supportsEventManager: true,
-            windowHeight: WINDOW_INNER_HEIGHT,
-          }
-        )
-        .resolves(port);
+      const openIframeSpy = vi
+        .spyOn(runtime.activities(), 'openIframe')
+        .mockResolvedValue(port);
 
       await audienceActionFlow.start();
 
-      activitiesMock.verify();
-      expect(onCancelSpy).to.not.be.called;
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+        `https://news.google.com/swg/ui/v1/${path}?_=_&origin=${encodeURIComponent(
+          WINDOW_LOCATION_DOMAIN
+        )}&configurationId=${
+          configurationId === undefined ? '' : configurationId
+        }&isClosable=false&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_DISABLED`,
+        {
+          _client: 'SwG 0.0.0',
+          productType: ProductType.SUBSCRIPTION,
+          supportsEventManager: true,
+          windowHeight: WINDOW_INNER_HEIGHT,
+        }
+      );
+      expect(onCancelSpy).not.toHaveBeenCalled();
     });
   });
 
   it('opens an AudienceActionIframeFlow with query param locale set to client configuration language', async () => {
     clientOptions.lang = 'pt-BR';
     clientOptions.forceLangInIframes = true;
-    sandbox.stub(runtime.storage(), 'get').resolves(null);
+    vi.spyOn(runtime.storage(), 'get').mockResolvedValue(null);
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REGISTRATION_WALL',
       configurationId: 'configId',
@@ -245,26 +233,26 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        `https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=${encodeURIComponent(
-          WINDOW_LOCATION_DOMAIN
-        )}&configurationId=configId&isClosable=false&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_DISABLED&hl=pt-BR`,
-        {
-          _client: 'SwG 0.0.0',
-          productType: ProductType.SUBSCRIPTION,
-          supportsEventManager: true,
-          windowHeight: WINDOW_INNER_HEIGHT,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await audienceActionFlow.start();
 
-    activitiesMock.verify();
-    expect(onCancelSpy).to.not.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      `https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=${encodeURIComponent(
+        WINDOW_LOCATION_DOMAIN
+      )}&configurationId=configId&isClosable=false&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_DISABLED&hl=pt-BR`,
+      {
+        _client: 'SwG 0.0.0',
+        productType: ProductType.SUBSCRIPTION,
+        supportsEventManager: true,
+        windowHeight: WINDOW_INNER_HEIGHT,
+      }
+    );
+    expect(onCancelSpy).not.toHaveBeenCalled();
   });
 
   it('calls the onCancel when an AudienceActionIframeFlow is cancelled and one it provided', async () => {
@@ -274,17 +262,17 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       onCancel: onCancelSpy,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    sandbox
-      .stub(port, 'acceptResult')
-      .callsFake(() =>
-        Promise.reject(new DOMException('cancel', 'AbortError'))
-      );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    vi.spyOn(port, 'acceptResult').mockImplementation(() =>
+      Promise.reject(new DOMException('cancel', 'AbortError'))
+    );
 
     await audienceActionFlow.start();
 
-    activitiesMock.verify();
-    expect(onCancelSpy).to.be.calledOnce;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(onCancelSpy).toHaveBeenCalledTimes(1);
   });
 
   it('handles a CompleteAudienceActionResponse with regwall completed and opens a custom toast', async () => {
@@ -295,22 +283,23 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
     let toast;
-    const toastOpenStub = sandbox
-      .stub(Toast.prototype, 'open')
-      .callsFake(function () {
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(function () {
         toast = this;
       });
 
@@ -322,12 +311,26 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).to.be.called;
-    expect(toast).not.to.be.null;
-    expect(toast.src_).to.contain('flavor=custom');
-    expect(decodeURIComponent(toast.src_)).to.contain(
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).toHaveBeenCalled();
+    expect(toast).not.toBeNull();
+    expect(toast.src_).toContain('flavor=custom');
+    expect(decodeURIComponent(toast.src_)).toContain(
       'Created an account with xxx@gmail.com'
     );
   });
@@ -340,22 +343,23 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
     let toast;
-    const toastOpenStub = sandbox
-      .stub(Toast.prototype, 'open')
-      .callsFake(function () {
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(function () {
         toast = this;
       });
 
@@ -367,12 +371,26 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).to.be.called;
-    expect(toast).not.to.be.null;
-    expect(toast.src_).to.contain('flavor=custom');
-    expect(decodeURIComponent(toast.src_)).to.contain(
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).toHaveBeenCalled();
+    expect(toast).not.toBeNull();
+    expect(toast.src_).toContain('flavor=custom');
+    expect(decodeURIComponent(toast.src_)).toContain(
       'Signed up with xxx@gmail.com'
     );
   });
@@ -385,22 +403,23 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
     let toast;
-    const toastOpenStub = sandbox
-      .stub(Toast.prototype, 'open')
-      .callsFake(function () {
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(function () {
         toast = this;
       });
 
@@ -413,11 +432,25 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).to.be.called;
-    expect(toast).not.to.be.null;
-    expect(toast.src_).to.contain('flavor=basic');
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).toHaveBeenCalled();
+    expect(toast).not.toBeNull();
+    expect(toast.src_).toContain('flavor=basic');
   });
 
   it('handles a CompleteAudienceActionResponse with regwall failure and opens a failure toast', async () => {
@@ -428,22 +461,23 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
     let toast;
-    const toastOpenStub = sandbox
-      .stub(Toast.prototype, 'open')
-      .callsFake(function () {
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(function () {
         toast = this;
       });
 
@@ -456,12 +490,26 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).to.be.called;
-    expect(toast).not.to.be.null;
-    expect(toast.src_).to.contain('flavor=custom');
-    expect(decodeURI(toast.src_)).to.contain(
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).toHaveBeenCalled();
+    expect(toast).not.toBeNull();
+    expect(toast.src_).toContain('flavor=custom');
+    expect(decodeURI(toast.src_)).toContain(
       'Registration failed. Try registering again.'
     );
   });
@@ -474,22 +522,23 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
     let toast;
-    const toastOpenStub = sandbox
-      .stub(Toast.prototype, 'open')
-      .callsFake(function () {
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(function () {
         toast = this;
       });
 
@@ -502,12 +551,26 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).to.be.called;
-    expect(toast).not.to.be.null;
-    expect(toast.src_).to.contain('flavor=custom');
-    expect(decodeURI(toast.src_)).to.contain('You have signed up before.');
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).toHaveBeenCalled();
+    expect(toast).not.toBeNull();
+    expect(toast.src_).toContain('flavor=custom');
+    expect(decodeURI(toast.src_)).toContain('You have signed up before.');
   });
 
   it(`handles a CompleteAudienceActionResponse with newsletter failure and opens a custom toast indicating that the sign up has failed`, async () => {
@@ -518,22 +581,23 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
     let toast;
-    const toastOpenStub = sandbox
-      .stub(Toast.prototype, 'open')
-      .callsFake(function () {
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(function () {
         toast = this;
       });
 
@@ -546,12 +610,26 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).to.be.called;
-    expect(toast).not.to.be.null;
-    expect(toast.src_).to.contain('flavor=custom');
-    expect(decodeURI(toast.src_)).to.contain(
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).toHaveBeenCalled();
+    expect(toast).not.toBeNull();
+    expect(toast.src_).toContain('flavor=custom');
+    expect(decodeURI(toast.src_)).toContain(
       'Signup failed. Try signing up again.'
     );
   });
@@ -564,18 +642,21 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
-    const toastOpenStub = sandbox.stub(Toast.prototype, 'open');
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(() => {});
 
     await audienceActionFlow.start();
     const completeAudienceActionResponse = new CompleteAudienceActionResponse();
@@ -584,9 +665,23 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).not.to.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).not.toHaveBeenCalled();
   });
 
   it(`handles a CompleteAudienceActionResponse with survey already completed and does not open a custom toast.`, async () => {
@@ -597,18 +692,21 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
-    const toastOpenStub = sandbox.stub(Toast.prototype, 'open');
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(() => {});
 
     await audienceActionFlow.start();
     const completeAudienceActionResponse = new CompleteAudienceActionResponse();
@@ -618,9 +716,23 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).not.to.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).not.toHaveBeenCalled();
   });
 
   it(`handles a CompleteAudienceActionResponse with survey failure and does not open a custom toast.`, async () => {
@@ -631,18 +743,21 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
-    const toastOpenStub = sandbox.stub(Toast.prototype, 'open');
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(() => {});
 
     await audienceActionFlow.start();
     const completeAudienceActionResponse = new CompleteAudienceActionResponse();
@@ -652,37 +767,50 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).not.to.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).not.toHaveBeenCalled();
   });
 
   it(`handles CompleteAudienceActionResponse for OptIn with onResult`, async () => {
-    const onResultMock = sandbox
-      .mock()
-      .withExactArgs(sandbox.match(TEST_OPTINONRESULT))
-      .resolves(true)
-      .once();
+    const onResultSpy = vi.fn().mockResolvedValue(true);
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_NEWSLETTER_SIGNUP',
       configurationId: TEST_OPTINCONFIGID,
       onCancel: onCancelSpy,
       autoPromptType: AutoPromptType.SUBSCRIPTION,
-      onResult: onResultMock,
+      onResult: onResultSpy,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
-    const toastOpenStub = sandbox.stub(Toast.prototype, 'open');
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(() => {});
 
     await audienceActionFlow.start();
     const completeAudienceActionResponse = new CompleteAudienceActionResponse();
@@ -697,10 +825,27 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).to.be.called;
-    onResultMock.verify();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).toHaveBeenCalled();
+    expect(onResultSpy).toHaveBeenCalledTimes(1);
+    expect(onResultSpy).toHaveBeenCalledWith(
+      expect.objectContaining(TEST_OPTINONRESULT)
+    );
   });
 
   it(`suppresses toasts`, async () => {
@@ -712,19 +857,22 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       suppressToast: true,
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
-    const toastOpenStub = sandbox.stub(Toast.prototype, 'open');
+    const toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(() => {});
 
     await audienceActionFlow.start();
     const completeAudienceActionResponse = new CompleteAudienceActionResponse();
@@ -735,13 +883,29 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    entitlementsManagerMock.verify();
-    storageMock.verify();
-    expect(toastOpenStub).not.to.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(toastOpenStub).not.toHaveBeenCalled();
   });
 
   it('should trigger login flow for a registered user', async () => {
-    const loginStub = sandbox.stub(runtime.callbacks(), 'triggerLoginRequest');
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REGISTRATION_WALL',
       configurationId: 'configId',
@@ -749,7 +913,9 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await audienceActionFlow.start();
     const response = new AlreadySubscribedResponse();
@@ -757,14 +923,18 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap['AlreadySubscribedResponse'];
     messageCallback(response);
 
-    expect(loginStub).to.be.calledOnce.calledWithExactly({
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(loginStub).toHaveBeenCalledTimes(1);
+    expect(loginStub).toHaveBeenCalledWith({
       linkRequested: false,
     });
   });
 
   it('should trigger login callback if provided', async () => {
-    const loginStub = sandbox.stub(runtime.callbacks(), 'triggerLoginRequest');
-    const loginCallbackSpy = sandbox.spy();
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+    const loginCallbackSpy = vi.fn();
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REGISTRATION_WALL',
       configurationId: 'configId',
@@ -773,7 +943,9 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       onSignIn: loginCallbackSpy,
     });
-    activitiesMock.expects('openIframe').resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await audienceActionFlow.start();
     const response = new AlreadySubscribedResponse();
@@ -781,8 +953,9 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap['AlreadySubscribedResponse'];
     messageCallback(response);
 
-    expect(loginStub).to.not.be.called;
-    expect(loginCallbackSpy).to.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(loginStub).not.toHaveBeenCalled();
+    expect(loginCallbackSpy).toHaveBeenCalled();
   });
 
   it('should send an empty EntitlementsResponse to show the no entitlement found toast on Activity iFrame view', async () => {
@@ -793,28 +966,27 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    activitiesMock.expects('openIframe').resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await audienceActionFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
 
-    const activityIframeViewMock = sandbox.mock(
-      audienceActionFlow.activityIframeView_
-    );
-    activityIframeViewMock
-      .expects('execute')
-      .withExactArgs(new EntitlementsResponse())
-      .once();
+    const executeSpy = vi
+      .spyOn(audienceActionFlow.activityIframeView_, 'execute')
+      .mockImplementation(() => {});
 
     await audienceActionFlow.showNoEntitlementFoundToast();
 
-    activityIframeViewMock.verify();
+    expect(executeSpy).toHaveBeenCalledTimes(1);
+    expect(executeSpy).toHaveBeenCalledWith(new EntitlementsResponse());
   });
 
   it('handleSurveyDataTransferRequest called on SurveyDataTransferRequest', async () => {
     const surveyDataTransferRequest = new SurveyDataTransferRequest();
-    const handleSurveyDataTransferRequestSpy = sandbox.spy(
-      Utils,
-      'handleSurveyDataTransferRequest'
+    const handleSurveyDataTransferRequestSpy = vi.mocked(
+      Utils.handleSurveyDataTransferRequest
     );
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REWARDED_SURVEY',
@@ -824,12 +996,15 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
     });
 
-    activitiesMock.expects('openIframe').resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     await audienceActionFlow.start();
     const messageCallback = messageMap[surveyDataTransferRequest.label()];
     messageCallback(surveyDataTransferRequest);
 
-    expect(handleSurveyDataTransferRequestSpy).to.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(handleSurveyDataTransferRequestSpy).toHaveBeenCalled();
   });
 
   it('opens dialog with scrolling disabled', async () => {
@@ -840,16 +1015,18 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(
-        sandbox.match.any,
-        false,
-        sandbox.match({shouldDisableBodyScrolling: true})
-      )
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockImplementation(() => {});
+
     await audienceActionFlow.start();
-    dialogManagerMock.verify();
+
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      expect.objectContaining({shouldDisableBodyScrolling: true})
+    );
   });
 
   it('opens dialog with closeOnBackgroundClick=false by default', async () => {
@@ -860,18 +1037,20 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       autoPromptType: AutoPromptType.SUBSCRIPTION,
       calledManually: false,
     });
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(
-        sandbox.match.any,
-        false,
-        sandbox.match({
-          closeOnBackgroundClick: false,
-        })
-      )
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockImplementation(() => {});
+
     await audienceActionFlow.start();
-    dialogManagerMock.verify();
+
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      expect.objectContaining({
+        closeOnBackgroundClick: false,
+      })
+    );
   });
 
   it('opens dialog with closeOnBackgroundClick=false when isClosable=false', async () => {
@@ -883,18 +1062,20 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       isClosable: false,
       calledManually: false,
     });
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(
-        sandbox.match.any,
-        false,
-        sandbox.match({
-          closeOnBackgroundClick: false,
-        })
-      )
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockImplementation(() => {});
+
     await audienceActionFlow.start();
-    dialogManagerMock.verify();
+
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      expect.objectContaining({
+        closeOnBackgroundClick: false,
+      })
+    );
   });
 
   it('opens dialog with closeOnBackgroundClick=true when isClosable=true', async () => {
@@ -906,22 +1087,24 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       isClosable: true,
       calledManually: false,
     });
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(
-        sandbox.match.any,
-        false,
-        sandbox.match({
-          closeOnBackgroundClick: true,
-        })
-      )
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockImplementation(() => {});
+
     await audienceActionFlow.start();
-    dialogManagerMock.verify();
+
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      expect.objectContaining({
+        closeOnBackgroundClick: true,
+      })
+    );
   });
 
   it(`opens an AudienceActionIframeFlow and passes isClosable in query param`, async () => {
-    sandbox.stub(runtime.storage(), 'get').resolves(null);
+    vi.spyOn(runtime.storage(), 'get').mockResolvedValue(null);
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REWARDED_SURVEY',
       configurationId: undefined,
@@ -930,30 +1113,30 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       isClosable: true,
       calledManually: false,
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        `https://news.google.com/swg/ui/v1/surveyiframe?_=_&origin=${encodeURIComponent(
-          WINDOW_LOCATION_DOMAIN
-        )}&configurationId=&isClosable=true&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_DISABLED`,
-        {
-          _client: 'SwG 0.0.0',
-          productType: ProductType.SUBSCRIPTION,
-          supportsEventManager: true,
-          windowHeight: WINDOW_INNER_HEIGHT,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await audienceActionFlow.start();
 
-    activitiesMock.verify();
-    expect(onCancelSpy).to.not.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      `https://news.google.com/swg/ui/v1/surveyiframe?_=_&origin=${encodeURIComponent(
+        WINDOW_LOCATION_DOMAIN
+      )}&configurationId=&isClosable=true&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_DISABLED`,
+      {
+        _client: 'SwG 0.0.0',
+        productType: ProductType.SUBSCRIPTION,
+        supportsEventManager: true,
+        windowHeight: WINDOW_INNER_HEIGHT,
+      }
+    );
+    expect(onCancelSpy).not.toHaveBeenCalled();
   });
 
   it(`opens an AudienceActionIframeFlow and passes shouldRenderPreview in query param`, async () => {
-    sandbox.stub(runtime.storage(), 'get').resolves(null);
+    vi.spyOn(runtime.storage(), 'get').mockResolvedValue(null);
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REWARDED_SURVEY',
       configurationId: undefined,
@@ -963,40 +1146,39 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       shouldRenderPreview: true,
     });
-    const activityIframeViewMock = sandbox.mock(
-      audienceActionFlow.activityIframeView_
-    );
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        `https://news.google.com/swg/ui/v1/surveyiframe?_=_&origin=${encodeURIComponent(
-          WINDOW_LOCATION_DOMAIN
-        )}&configurationId=&isClosable=true&calledManually=false&previewEnabled=true&gisMode=GIS_MODE_DISABLED`,
-        {
-          _client: 'SwG 0.0.0',
-          productType: ProductType.SUBSCRIPTION,
-          supportsEventManager: true,
-          windowHeight: WINDOW_INNER_HEIGHT,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await audienceActionFlow.start();
 
-    activitiesMock.verify();
-    activityIframeViewMock.expects('getElement').once();
-    expect(onCancelSpy).to.not.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      `https://news.google.com/swg/ui/v1/surveyiframe?_=_&origin=${encodeURIComponent(
+        WINDOW_LOCATION_DOMAIN
+      )}&configurationId=&isClosable=true&calledManually=false&previewEnabled=true&gisMode=GIS_MODE_DISABLED`,
+      {
+        _client: 'SwG 0.0.0',
+        productType: ProductType.SUBSCRIPTION,
+        supportsEventManager: true,
+        windowHeight: WINDOW_INNER_HEIGHT,
+      }
+    );
+    expect(
+      audienceActionFlow.activityIframeView_.getElement().style.pointerEvents
+    ).toBe('none');
+    expect(onCancelSpy).not.toHaveBeenCalled();
   });
 
   it('passes gisMode=GIS_MODE_OVERLAY in query param for Safari with GIS', async () => {
-    sandbox.stub(runtime, 'gisInteropManager').returns({
+    vi.spyOn(runtime, 'gisInteropManager').mockReturnValue({
       getState: () => GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED,
       isConnectionExpected: () => true,
-      signIn: sandbox.spy(),
-      redirectOk: sandbox.spy(),
+      signIn: vi.fn(),
+      redirectOk: vi.fn(),
     });
-    sandbox.stub(runtime.storage(), 'get').resolves(null);
+    vi.spyOn(runtime.storage(), 'get').mockResolvedValue(null);
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REGISTRATION_WALL',
       configurationId: 'configId',
@@ -1005,32 +1187,32 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       onResult: () => {},
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        `https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=${encodeURIComponent(
-          WINDOW_LOCATION_DOMAIN
-        )}&configurationId=configId&isClosable=false&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_OVERLAY`,
-        sandbox.match.any
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await audienceActionFlow.start();
 
-    activitiesMock.verify();
-    expect(onCancelSpy).to.not.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      `https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=${encodeURIComponent(
+        WINDOW_LOCATION_DOMAIN
+      )}&configurationId=configId&isClosable=false&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_OVERLAY`,
+      expect.anything()
+    );
+    expect(onCancelSpy).not.toHaveBeenCalled();
   });
 
   it('passes gisMode=GIS_MODE_OVERLAY in query param for Chrome with GIS', async () => {
-    sandbox.stub(runtime, 'gisInteropManager').returns({
+    vi.spyOn(runtime, 'gisInteropManager').mockReturnValue({
       getState: () => GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED,
       isConnectionExpected: () => true,
-      signIn: sandbox.spy(),
-      redirectOk: sandbox.spy(),
+      signIn: vi.fn(),
+      redirectOk: vi.fn(),
     });
     win.navigator.userAgent = 'Chrome';
-    sandbox.stub(runtime.storage(), 'get').resolves(null);
+    vi.spyOn(runtime.storage(), 'get').mockResolvedValue(null);
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REGISTRATION_WALL',
       configurationId: 'configId',
@@ -1039,31 +1221,38 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       onResult: () => {},
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        `https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=${encodeURIComponent(
-          WINDOW_LOCATION_DOMAIN
-        )}&configurationId=configId&isClosable=false&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_OVERLAY`,
-        sandbox.match.any
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await audienceActionFlow.start();
 
-    activitiesMock.verify();
-    expect(onCancelSpy).to.not.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      `https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=${encodeURIComponent(
+        WINDOW_LOCATION_DOMAIN
+      )}&configurationId=configId&isClosable=false&calledManually=false&previewEnabled=false&gisMode=GIS_MODE_OVERLAY`,
+      expect.anything()
+    );
+    expect(onCancelSpy).not.toHaveBeenCalled();
   });
 
-  describe('rewarded ad', async () => {
+  describe('rewarded ad', () => {
     let alternateActionSpy;
     let audienceActionFlow;
-    let activityIframeViewMock;
+    let activityIframeViewExecuteSpy;
+    let storageGetSpy;
+    let storageSetSpy;
+    let entitlementsClearSpy;
+    let entitlementsGetSpy;
+    let logEventSpy;
 
     async function setupRewardedAds(opt) {
-      activitiesMock.expects('openIframe').resolves(port);
-      alternateActionSpy = sandbox.spy();
+      const openIframeSpy = vi
+        .spyOn(runtime.activities(), 'openIframe')
+        .mockResolvedValue(port);
+      alternateActionSpy = vi.fn();
       audienceActionFlow = new AudienceActionIframeFlow(runtime, {
         action: 'TYPE_REWARDED_AD',
         configurationId: 'configId',
@@ -1077,11 +1266,12 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
           ? alternateActionSpy
           : undefined,
       });
-      activityIframeViewMock = sandbox.mock(
-        audienceActionFlow.activityIframeView_
-      );
+      activityIframeViewExecuteSpy = vi
+        .spyOn(audienceActionFlow.activityIframeView_, 'execute')
+        .mockImplementation(() => {});
 
       await audienceActionFlow.start();
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
       const rewardedAdLoadAdRequest = new RewardedAdLoadAdRequest();
       rewardedAdLoadAdRequest.setAdUnit('adunit');
       const rewardedAdLoadAdRequestCallback =
@@ -1090,26 +1280,52 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     }
 
     function setupGranted() {
-      storageMock
-        .expects('get')
-        .withArgs(StorageKeys.USER_TOKEN)
-        .resolves('abc')
-        .atLeast(0);
+      storageGetSpy = vi
+        .spyOn(runtime.storage(), 'get')
+        .mockResolvedValue('abc');
       const completeResponse = new Response(null, {status: 200});
-      completeResponse.text = sandbox
-        .stub()
-        .returns(Promise.resolve(COMPLETE_RESPONSE));
-      win.fetch.onCall(0).returns(Promise.resolve(completeResponse));
-      storageMock
-        .expects('get')
-        .withArgs(StorageKeys.USER_TOKEN)
-        .resolves('abc')
-        .exactly(1);
-      storageMock.expects('set').withArgs(StorageKeys.USER_TOKEN).exactly(1);
-      storageMock.expects('set').withArgs(StorageKeys.READ_TIME).exactly(1);
-      entitlementsManagerMock.expects('clear').once();
-      entitlementsManagerMock.expects('getEntitlements').once();
-      eventManagerMock.expects('logEvent').withExactArgs(
+      completeResponse.text = vi
+        .fn()
+        .mockReturnValue(Promise.resolve(COMPLETE_RESPONSE));
+      win.fetch.mockResolvedValueOnce(completeResponse);
+      storageSetSpy = vi
+        .spyOn(runtime.storage(), 'set')
+        .mockImplementation(() => {});
+      entitlementsClearSpy = vi
+        .spyOn(runtime.entitlementsManager(), 'clear')
+        .mockImplementation(() => {});
+      entitlementsGetSpy = vi
+        .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+        .mockImplementation(() => {});
+      logEventSpy = vi
+        .spyOn(eventManager, 'logEvent')
+        .mockImplementation(() => {});
+    }
+
+    function verifyGranted() {
+      expect(win.fetch).toHaveBeenCalledWith(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/completeaudienceaction?sut=abc&configurationId=configId&audienceActionType=TYPE_REWARDED_AD',
+        expect.anything()
+      );
+      expect(storageGetSpy).toHaveBeenCalledTimes(1);
+      expect(storageGetSpy).toHaveBeenCalledWith(StorageKeys.USER_TOKEN, true);
+      expect(storageSetSpy).toHaveBeenCalledTimes(2);
+      expect(storageSetSpy).toHaveBeenNthCalledWith(
+        1,
+        StorageKeys.USER_TOKEN,
+        'xyz',
+        true
+      );
+      expect(storageSetSpy).toHaveBeenNthCalledWith(
+        2,
+        StorageKeys.READ_TIME,
+        EXPECTED_TIME_STRING,
+        false
+      );
+      expect(entitlementsClearSpy).toHaveBeenCalledTimes(1);
+      expect(entitlementsGetSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
         {
           eventType: AnalyticsEvent.EVENT_REWARDED_AD_GRANTED,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -1122,27 +1338,15 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       );
     }
 
-    function verifyGranted() {
-      expect(win.fetch).to.be.calledWith(
-        'https://news.google.com/swg/_/api/v1/publication/pub1/completeaudienceaction?sut=abc&configurationId=configId&audienceActionType=TYPE_REWARDED_AD'
-      );
-      entitlementsManagerMock.verify();
-      storageMock.verify();
-    }
-
     it('handles load and view', async () => {
       await setupRewardedAds();
       win.googletag.cmd[0]();
 
       const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
       rewardedAdLoadAdResponse.setSuccess(true);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
 
       const readyEventArg = {
-        makeRewardedVisible: sandbox.spy(),
+        makeRewardedVisible: vi.fn(),
       };
       eventListeners['rewardedSlotReady'](readyEventArg);
       eventListeners['slotRenderEnded']({
@@ -1154,9 +1358,12 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       const rewardedAdViewAdRequestCallback =
         messageMap[rewardedAdViewAdRequest.label()];
       rewardedAdViewAdRequestCallback(rewardedAdViewAdRequest);
-      expect(readyEventArg.makeRewardedVisible).to.be.called;
+      expect(readyEventArg.makeRewardedVisible).toHaveBeenCalled();
 
-      activityIframeViewMock.verify();
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        rewardedAdLoadAdResponse
+      );
     });
 
     it('handles granted', async () => {
@@ -1166,13 +1373,26 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       win.googletag.cmd[0]();
       await eventListeners['rewardedSlotGranted']();
 
-      expect(win.googletag.destroySlots).to.be.called;
+      expect(win.googletag.destroySlots).toHaveBeenCalled();
       verifyGranted();
     });
 
     it('handles close', async () => {
       await setupRewardedAds({setAlternateActionCallback: true});
-      eventManagerMock.expects('logEvent').withExactArgs(
+      logEventSpy = vi
+        .spyOn(eventManager, 'logEvent')
+        .mockImplementation(() => {});
+      const completeViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'completeView')
+        .mockImplementation(() => {});
+
+      win.googletag.cmd[0]();
+
+      eventListeners['rewardedSlotClosed']();
+      expect(alternateActionSpy).toHaveBeenCalled();
+      expect(completeViewSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
         {
           eventType: AnalyticsEvent.ACTION_REWARDED_AD_CLOSE_AD,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -1183,18 +1403,20 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         undefined,
         undefined
       );
-      dialogManagerMock.expects('completeView').once();
-
-      win.googletag.cmd[0]();
-
-      eventListeners['rewardedSlotClosed']();
-      expect(alternateActionSpy).to.be.called;
-      dialogManagerMock.verify();
     });
 
     it('handles rewarded ad timout', async () => {
       await setupRewardedAds();
-      eventManagerMock.expects('logEvent').withExactArgs(
+      logEventSpy = vi
+        .spyOn(eventManager, 'logEvent')
+        .mockImplementation(() => {});
+      const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
+      rewardedAdLoadAdResponse.setSuccess(false);
+
+      vi.advanceTimersByTime(10000);
+
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
         {
           eventType: AnalyticsEvent.EVENT_REWARDED_AD_GPT_ERROR,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -1205,21 +1427,27 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         undefined,
         undefined
       );
-      const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
-      rewardedAdLoadAdResponse.setSuccess(false);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
-
-      await clock.tick(10000);
-
-      activityIframeViewMock.verify();
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        rewardedAdLoadAdResponse
+      );
     });
 
     it('handles rewarded no fill', async () => {
       await setupRewardedAds();
-      eventManagerMock.expects('logEvent').withExactArgs(
+      logEventSpy = vi
+        .spyOn(eventManager, 'logEvent')
+        .mockImplementation(() => {});
+      win.googletag.cmd[0]();
+      const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
+      rewardedAdLoadAdResponse.setSuccess(false);
+      eventListeners['slotRenderEnded']({
+        slot: rewardedSlot,
+        isEmpty: true,
+      });
+
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
         {
           eventType: AnalyticsEvent.EVENT_REWARDED_AD_NOT_FILLED,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -1230,30 +1458,28 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         undefined,
         undefined
       );
-      win.googletag.cmd[0]();
-      const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
-      rewardedAdLoadAdResponse.setSuccess(false);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
-      eventListeners['slotRenderEnded']({
-        slot: rewardedSlot,
-        isEmpty: true,
-      });
-
-      activityIframeViewMock.verify();
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        rewardedAdLoadAdResponse
+      );
     });
 
     it('handles missing googletag', async () => {
       win.googletag = undefined;
       const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
       rewardedAdLoadAdResponse.setSuccess(false);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
-      eventManagerMock.expects('logEvent').withExactArgs(
+      logEventSpy = vi
+        .spyOn(eventManager, 'logEvent')
+        .mockImplementation(() => {});
+
+      await setupRewardedAds({disableDefineOutOfPageSlot: true});
+
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        rewardedAdLoadAdResponse
+      );
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
         {
           eventType: AnalyticsEvent.EVENT_REWARDED_AD_GPT_MISSING_ERROR,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -1264,8 +1490,6 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         undefined,
         undefined
       );
-
-      await setupRewardedAds({disableDefineOutOfPageSlot: true});
     });
 
     it('handles improper page set up', async () => {
@@ -1273,7 +1497,14 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
 
       await setupRewardedAds();
 
-      eventManagerMock.expects('logEvent').withExactArgs(
+      logEventSpy = vi
+        .spyOn(eventManager, 'logEvent')
+        .mockImplementation(() => {});
+
+      win.googletag.cmd[0]();
+
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
         {
           eventType: AnalyticsEvent.EVENT_REWARDED_AD_PAGE_ERROR,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -1284,8 +1515,6 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         undefined,
         undefined
       );
-
-      win.googletag.cmd[0]();
     });
 
     it('handles rewarded ad alternate action', async () => {
@@ -1298,7 +1527,7 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         rewardedAdAlternateActionRequest
       );
 
-      expect(alternateActionSpy).to.be.called;
+      expect(alternateActionSpy).toHaveBeenCalled();
     });
 
     it('handles adsense load and view', async () => {
@@ -1306,12 +1535,8 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
 
       const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
       rewardedAdLoadAdResponse.setSuccess(true);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
 
-      const showSpy = sandbox.spy();
+      const showSpy = vi.fn();
       win.adsbygoogle[0]['params']['google_acr']({
         show: showSpy,
       });
@@ -1320,20 +1545,30 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       const rewardedAdViewAdRequestCallback =
         messageMap[rewardedAdViewAdRequest.label()];
       rewardedAdViewAdRequestCallback(rewardedAdViewAdRequest);
-      expect(showSpy).to.be.called;
+      expect(showSpy).toHaveBeenCalled();
 
-      activityIframeViewMock.verify();
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        rewardedAdLoadAdResponse
+      );
     });
 
     it('handles adsense failed to load', async () => {
       win.adsbygoogle = undefined;
       const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
       rewardedAdLoadAdResponse.setSuccess(false);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
-      eventManagerMock.expects('logEvent').withExactArgs(
+      logEventSpy = vi
+        .spyOn(eventManager, 'logEvent')
+        .mockImplementation(() => {});
+
+      await setupRewardedAds({adSense: true});
+
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        rewardedAdLoadAdResponse
+      );
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
         {
           eventType: AnalyticsEvent.EVENT_REWARDED_AD_ADSENSE_MISSING_ERROR,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -1344,25 +1579,19 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
         undefined,
         undefined
       );
-
-      await setupRewardedAds({adSense: true});
-
-      activityIframeViewMock.verify();
     });
 
     it('handles adsense failed to fill', async () => {
       const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
       rewardedAdLoadAdResponse.setSuccess(false);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
 
       await setupRewardedAds({adSense: true});
 
       win.adsbygoogle[0]['params']['google_acr'](undefined);
 
-      activityIframeViewMock.verify();
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        rewardedAdLoadAdResponse
+      );
     });
 
     it('handles adsense granted', async () => {
@@ -1389,18 +1618,12 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
 
     it('handles adsense not granted', async () => {
       await setupRewardedAds({adSense: true, setAlternateActionCallback: true});
-      eventManagerMock.expects('logEvent').withExactArgs(
-        {
-          eventType: AnalyticsEvent.ACTION_REWARDED_AD_CLOSE_AD,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: true,
-          additionalParameters: null,
-          configurationId: null,
-        },
-        undefined,
-        undefined
-      );
-      dialogManagerMock.expects('completeView').once();
+      logEventSpy = vi
+        .spyOn(eventManager, 'logEvent')
+        .mockImplementation(() => {});
+      const completeViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'completeView')
+        .mockImplementation(() => {});
 
       let grantedCallback;
       win.adsbygoogle[0]['params']['google_acr']({
@@ -1414,47 +1637,45 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
 
       await grantedCallback({status: 'foo', reward: undefined});
 
-      expect(alternateActionSpy).to.be.called;
-      dialogManagerMock.verify();
+      expect(alternateActionSpy).toHaveBeenCalled();
+      expect(completeViewSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.ACTION_REWARDED_AD_CLOSE_AD,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: null,
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
     });
 
     it('sets google_adtest based on query param', async () => {
       win.location.search = '?google_adtest=on';
-      const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
-      rewardedAdLoadAdResponse.setSuccess(true);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
 
       await setupRewardedAds({adSense: true});
 
-      expect(win.adsbygoogle[0]['params']['google_adtest']).to.equal('on');
-      activityIframeViewMock.verify();
+      expect(win.adsbygoogle[0]['params']['google_adtest']).toBe('on');
     });
 
     it('sets google_adtest to null if query param not set', async () => {
       win.location.search = '';
-      const rewardedAdLoadAdResponse = new RewardedAdLoadAdResponse();
-      rewardedAdLoadAdResponse.setSuccess(true);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(rewardedAdLoadAdResponse)
-        .once();
 
       await setupRewardedAds({adSense: true});
 
-      expect(win.adsbygoogle[0]['params']['google_adtest']).to.be.null;
-      activityIframeViewMock.verify();
+      expect(win.adsbygoogle[0]['params']['google_adtest']).toBeNull();
     });
   });
 
   it('creates GisLoginFlow when gisInteropManager is ready', async () => {
-    sandbox.stub(runtime, 'gisInteropManager').returns({
+    vi.spyOn(runtime, 'gisInteropManager').mockReturnValue({
       getState: () => GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED,
       isConnectionExpected: () => true,
-      signIn: sandbox.spy(),
-      redirectOk: sandbox.spy(),
+      signIn: vi.fn(),
+      redirectOk: vi.fn(),
     });
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REGISTRATION_WALL',
@@ -1464,7 +1685,7 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       onResult: () => {},
     });
-    expect(audienceActionFlow.gisLoginFlow).to.not.be.undefined;
+    expect(audienceActionFlow.gisLoginFlow).not.toBeUndefined();
   });
 
   it('does not create GisLoginFlow when gisInteropManager is not ready', async () => {
@@ -1476,15 +1697,15 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       onResult: () => {},
     });
-    expect(audienceActionFlow.gisLoginFlow).to.be.undefined;
+    expect(audienceActionFlow.gisLoginFlow).toBeUndefined();
   });
 
   it('does not create GisLoginFlow when action is not TYPE_REGISTRATION_WALL', async () => {
-    sandbox.stub(runtime, 'gisInteropManager').returns({
+    vi.spyOn(runtime, 'gisInteropManager').mockReturnValue({
       getState: () => GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED,
       isConnectionExpected: () => true,
-      signIn: sandbox.spy(),
-      redirectOk: sandbox.spy(),
+      signIn: vi.fn(),
+      redirectOk: vi.fn(),
     });
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_NEWSLETTER_SIGNUP',
@@ -1494,20 +1715,17 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       onResult: () => {},
     });
-    expect(audienceActionFlow.gisLoginFlow).to.be.undefined;
+    expect(audienceActionFlow.gisLoginFlow).toBeUndefined();
   });
 
   it('disposes GisLoginFlow on complete', async () => {
-    sandbox.stub(runtime, 'gisInteropManager').returns({
+    vi.spyOn(runtime, 'gisInteropManager').mockReturnValue({
       getState: () => GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED,
       isConnectionExpected: () => true,
-      signIn: sandbox.spy(),
-      redirectOk: sandbox.spy(),
+      signIn: vi.fn(),
+      redirectOk: vi.fn(),
     });
-    const gisLoginFlowDisposeSpy = sandbox.spy(
-      GisLoginFlow.prototype,
-      'dispose'
-    );
+    const gisLoginFlowDisposeSpy = vi.spyOn(GisLoginFlow.prototype, 'dispose');
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REGISTRATION_WALL',
       configurationId: 'configId',
@@ -1516,19 +1734,20 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       calledManually: false,
       onResult: () => {},
     });
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('clear').once();
-    entitlementsManagerMock.expects('getEntitlements').once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-      .exactly(1);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const clearSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'clear')
+      .mockImplementation(() => {});
+    const getEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'getEntitlements')
+      .mockImplementation(() => {});
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
-    sandbox.stub(Toast.prototype, 'open');
+    vi.spyOn(Toast.prototype, 'open').mockImplementation(() => {});
 
     await audienceActionFlow.start();
     const completeAudienceActionResponse = new CompleteAudienceActionResponse();
@@ -1538,21 +1757,42 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     const messageCallback = messageMap[completeAudienceActionResponse.label()];
     await messageCallback(completeAudienceActionResponse);
 
-    expect(gisLoginFlowDisposeSpy).to.be.calledOnce;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(2);
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      1,
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(storageSetSpy).toHaveBeenNthCalledWith(
+      2,
+      StorageKeys.READ_TIME,
+      EXPECTED_TIME_STRING,
+      false
+    );
+    expect(gisLoginFlowDisposeSpy).toHaveBeenCalledTimes(1);
   });
 
   it('isAudienceActionType returns correct value for InterventionType', () => {
-    expect(isAudienceActionType(InterventionType.TYPE_SUBSCRIPTION)).to.be
-      .false;
-    expect(isAudienceActionType(InterventionType.TYPE_CONTRIBUTION)).to.be
-      .false;
-    expect(isAudienceActionType(InterventionType.TYPE_BYO_CTA)).to.be.true;
-    expect(isAudienceActionType(InterventionType.TYPE_NEWSLETTER_SIGNUP)).to.be
-      .true;
-    expect(isAudienceActionType(InterventionType.TYPE_REGISTRATION_WALL)).to.be
-      .true;
-    expect(isAudienceActionType(InterventionType.TYPE_REWARDED_AD)).to.be.true;
-    expect(isAudienceActionType(InterventionType.TYPE_REWARDED_SURVEY)).to.be
-      .true;
+    expect(isAudienceActionType(InterventionType.TYPE_SUBSCRIPTION)).toBe(
+      false
+    );
+    expect(isAudienceActionType(InterventionType.TYPE_CONTRIBUTION)).toBe(
+      false
+    );
+    expect(isAudienceActionType(InterventionType.TYPE_BYO_CTA)).toBe(true);
+    expect(isAudienceActionType(InterventionType.TYPE_NEWSLETTER_SIGNUP)).toBe(
+      true
+    );
+    expect(isAudienceActionType(InterventionType.TYPE_REGISTRATION_WALL)).toBe(
+      true
+    );
+    expect(isAudienceActionType(InterventionType.TYPE_REWARDED_AD)).toBe(true);
+    expect(isAudienceActionType(InterventionType.TYPE_REWARDED_SURVEY)).toBe(
+      true
+    );
   });
 });

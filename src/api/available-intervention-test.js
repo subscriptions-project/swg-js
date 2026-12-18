@@ -19,6 +19,8 @@ import {AvailableIntervention} from './available-intervention';
 import {InterventionType} from './intervention-type';
 import {MockDeps} from '../../test/mock-deps';
 
+vi.mock('../runtime/audience-action-flow', {spy: true});
+
 describes.realWin('AvailableIntervention', (env) => {
   let deps;
 
@@ -30,10 +32,12 @@ describes.realWin('AvailableIntervention', (env) => {
     const resultHandler = () => {};
     const alternateActionHandler = () => {};
     const signInHandler = () => {};
-    const startStub = sandbox.stub();
-    const actionFlowStub = sandbox
-      .stub(audienceActionFlow, 'AudienceActionIframeFlow')
-      .returns({start: startStub});
+    const startStub = vi.fn();
+    const actionFlowStub = vi
+      .mocked(audienceActionFlow.AudienceActionIframeFlow)
+      .mockImplementation(function () {
+        return {start: startStub};
+      });
 
     const availableIntervention = new AvailableIntervention({
         type: InterventionType.TYPE_NEWSLETTER_SIGNUP,
@@ -51,7 +55,7 @@ describes.realWin('AvailableIntervention', (env) => {
       onSignIn: signInHandler,
     });
 
-    expect(actionFlowStub).to.have.been.calledWith(deps, {
+    expect(actionFlowStub).toHaveBeenCalledWith(deps, {
       isClosable: true,
       action: InterventionType.TYPE_NEWSLETTER_SIGNUP,
       configurationId: 'TEST_CONFIGURATION_ID',
@@ -62,7 +66,7 @@ describes.realWin('AvailableIntervention', (env) => {
       onSignIn: signInHandler,
       preference: 'TEST_PREFERENCE',
     });
-    expect(startStub).to.have.been.calledOnce;
+    expect(startStub).toHaveBeenCalledTimes(1);
   });
 
   it('throws for unsupported action', async () => {
@@ -73,7 +77,6 @@ describes.realWin('AvailableIntervention', (env) => {
       deps
     );
 
-    expect(availableIntervention.show({}))
-      .to.eventually.be.rejectedWith("Can't show UNSUPPORTED_ACTION");
+    await expect(availableIntervention.show({})).rejects.toThrow("Can't show UNSUPPORTED_ACTION");
   });
 });

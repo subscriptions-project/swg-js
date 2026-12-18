@@ -26,6 +26,8 @@ import {PageConfig} from '../model/page-config';
 import {PropensityServer} from './propensity-server';
 import {parseQueryString} from '../utils/url';
 
+vi.mock('./services', {spy: true});
+
 /**
  * Converts the URL sent to the propensity server into the propensity event
  * that generated the URL.
@@ -69,12 +71,13 @@ describes.realWin('PropensityServer', (env) => {
     registeredCallback = null;
     fetcher = {fetch: () => {}};
     eventManager = new ClientEventManager(Promise.resolve());
-    sandbox
-      .stub(ClientEventManager.prototype, 'registerEventListener')
-      .callsFake((callback) => (registeredCallback = callback));
+    vi.spyOn(
+      ClientEventManager.prototype,
+      'registerEventListener'
+    ).mockImplementation((callback) => (registeredCallback = callback));
     pageConfig = new PageConfig('pub1', true);
     propensityServer = new PropensityServer(win, fakeDeps, fetcher);
-    sandbox.stub(ServiceUrl, 'adsUrl').callsFake((url) => serverUrl + url);
+    vi.mocked(ServiceUrl.adsUrl).mockImplementation((url) => serverUrl + url);
     defaultEvent = {
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.PROPENSITY_CLIENT,
@@ -87,41 +90,42 @@ describes.realWin('PropensityServer', (env) => {
     it('should test sending subscription state', async () => {
       let capturedUrl;
       let capturedRequest;
-      sandbox.stub(fetcher, 'fetch').callsFake((url, init) => {
+      vi.spyOn(fetcher, 'fetch').mockImplementation((url, init) => {
         capturedUrl = url;
         capturedRequest = init;
         return Promise.reject(new Error('Publisher not allowlisted'));
       });
-      sandbox
-        .stub(PropensityServer.prototype, 'getDocumentCookie_')
-        .callsFake(() => '__gads=aaaaaa');
+      vi.spyOn(
+        PropensityServer.prototype,
+        'getDocumentCookie_'
+      ).mockImplementation(() => '__gads=aaaaaa');
 
       await expect(
         propensityServer.sendSubscriptionState(
           SubscriptionState.SUBSCRIBER,
           JSON.stringify(productsOrSkus)
         )
-      ).to.be.rejectedWith(/Publisher not allowlisted/);
+      ).rejects.toThrow(/Publisher not allowlisted/);
 
       const path = new URL(capturedUrl);
-      expect(path.pathname).to.equal('/subopt/data');
+      expect(path.pathname).toBe('/subopt/data');
       const queryString = capturedUrl.split('?')[1];
       const queries = parseQueryString(queryString);
-      expect(queries).to.not.be.null;
-      expect('cookie' in queries).to.be.true;
-      expect(queries['cookie']).to.equal('aaaaaa');
-      expect('v' in queries).to.be.true;
-      expect(parseInt(queries['v'], 10)).to.equal(propensityServer.version_);
-      expect(queries['cdm']).to.not.be.null;
-      expect('states' in queries).to.be.true;
+      expect(queries).not.toBeNull();
+      expect('cookie' in queries).toBe(true);
+      expect(queries['cookie']).toBe('aaaaaa');
+      expect('v' in queries).toBe(true);
+      expect(parseInt(queries['v'], 10)).toBe(propensityServer.version_);
+      expect(queries['cdm']).not.toBeNull();
+      expect('states' in queries).toBe(true);
       const states = queries['states'].split(':');
-      expect(states[0]).to.equal('pub1');
-      expect(states[1]).to.equal('subscriber');
+      expect(states[0]).toBe('pub1');
+      expect(states[1]).toBe('subscriber');
       const products = decodeURIComponent(queries['extrainfo']);
-      expect(products).to.equal(JSON.stringify(productsOrSkus));
-      expect(queries['extrainfo']).to.equal(JSON.stringify(productsOrSkus));
-      expect(capturedRequest.credentials).to.equal('include');
-      expect(capturedRequest.method).to.equal('GET');
+      expect(products).toBe(JSON.stringify(productsOrSkus));
+      expect(queries['extrainfo']).toBe(JSON.stringify(productsOrSkus));
+      expect(capturedRequest.credentials).toBe('include');
+      expect(capturedRequest.method).toBe('GET');
     });
 
     it('should allow subscription state change via event', () => {
@@ -139,31 +143,33 @@ describes.realWin('PropensityServer', (env) => {
         },
       };
 
-      sandbox
-        .stub(PropensityServer.prototype, 'sendSubscriptionState')
-        .callsFake((state, products) => {
-          receivedState = state;
-          receivedProducts = products;
-        });
+      vi.spyOn(
+        PropensityServer.prototype,
+        'sendSubscriptionState'
+      ).mockImplementation((state, products) => {
+        receivedState = state;
+        receivedProducts = products;
+      });
 
       registeredCallback(event);
       eventManager.logEvent(event);
-      expect(receivedState).to.equal(SubscriptionState.UNKNOWN);
-      expect(receivedProducts).to.equal(JSON.stringify(productsOrSkus));
+      expect(receivedState).toBe(SubscriptionState.UNKNOWN);
+      expect(receivedProducts).toBe(JSON.stringify(productsOrSkus));
     });
   });
 
   describe('Communications', () => {
     beforeEach(() => {
-      sandbox
-        .stub(PropensityServer.prototype, 'getDocumentCookie_')
-        .callsFake(() => '__gads=aaaaaa');
+      vi.spyOn(
+        PropensityServer.prototype,
+        'getDocumentCookie_'
+      ).mockImplementation(() => '__gads=aaaaaa');
     });
 
     it('should send events', () => {
       let capturedUrl;
       let capturedRequest;
-      sandbox.stub(fetcher, 'fetch').callsFake((url, init) => {
+      vi.spyOn(fetcher, 'fetch').mockImplementation((url, init) => {
         capturedUrl = url;
         capturedRequest = init;
         return Promise.reject(new Error('Not sent from allowed origin'));
@@ -172,29 +178,29 @@ describes.realWin('PropensityServer', (env) => {
       defaultEvent.additionalParameters = eventParam;
       registeredCallback(defaultEvent);
       const path = new URL(capturedUrl);
-      expect(path.pathname).to.equal('/subopt/data');
+      expect(path.pathname).toBe('/subopt/data');
       const queryString = capturedUrl.split('?')[1];
       const queries = parseQueryString(queryString);
-      expect(queries).to.not.be.null;
-      expect('cookie' in queries).to.be.true;
-      expect(queries['cookie']).to.equal('aaaaaa');
-      expect('v' in queries).to.be.true;
-      expect(parseInt(queries['v'], 10)).to.equal(propensityServer.version_);
-      expect(queries['cdm']).to.not.be.null;
-      expect('events' in queries).to.be.true;
+      expect(queries).not.toBeNull();
+      expect('cookie' in queries).toBe(true);
+      expect(queries['cookie']).toBe('aaaaaa');
+      expect('v' in queries).toBe(true);
+      expect(parseInt(queries['v'], 10)).toBe(propensityServer.version_);
+      expect(queries['cdm']).not.toBeNull();
+      expect('events' in queries).toBe(true);
       const events = queries['events'].split(':');
-      expect(events[0]).to.equal('pub1');
-      expect(events[1]).to.equal('offers_shown');
-      expect(queries['extrainfo']).to.equal(JSON.stringify(eventParam));
-      expect(capturedRequest.credentials).to.equal('include');
-      expect(capturedRequest.method).to.equal('GET');
+      expect(events[0]).toBe('pub1');
+      expect(events[1]).toBe('offers_shown');
+      expect(queries['extrainfo']).toBe(JSON.stringify(eventParam));
+      expect(capturedRequest.credentials).toBe('include');
+      expect(capturedRequest.method).toBe('GET');
       defaultEvent.additionalParameters = defaultParameters;
     });
 
     it('should process failures', async () => {
       let capturedUrl;
       let capturedRequest;
-      sandbox.stub(fetcher, 'fetch').callsFake((url, init) => {
+      vi.spyOn(fetcher, 'fetch').mockImplementation((url, init) => {
         capturedUrl = url;
         capturedRequest = init;
         return Promise.reject(new Error('Invalid request'));
@@ -205,27 +211,27 @@ describes.realWin('PropensityServer', (env) => {
           '/hello',
           PropensityApi.PropensityType.GENERAL
         )
-      ).to.be.rejectedWith(/Invalid request/);
+      ).rejects.toThrow(/Invalid request/);
 
       const queryString = capturedUrl.split('?')[1];
       const queries = parseQueryString(queryString);
-      expect(queries).to.not.be.null;
-      expect('cookie' in queries).to.be.true;
-      expect(queries['cookie']).to.equal('aaaaaa');
-      expect('v' in queries).to.be.true;
-      expect(parseInt(queries['v'], 10)).to.equal(propensityServer.version_);
-      expect('cdm' in queries).to.be.true;
-      expect(queries['cdm']).to.not.be.null;
-      expect('products' in queries).to.be.true;
-      expect(queries['products']).to.equal('pub1');
-      expect('type' in queries).to.be.true;
-      expect(queries['type']).to.equal('general');
-      expect(capturedRequest.credentials).to.equal('include');
-      expect(capturedRequest.method).to.equal('GET');
+      expect(queries).not.toBeNull();
+      expect('cookie' in queries).toBe(true);
+      expect(queries['cookie']).toBe('aaaaaa');
+      expect('v' in queries).toBe(true);
+      expect(parseInt(queries['v'], 10)).toBe(propensityServer.version_);
+      expect('cdm' in queries).toBe(true);
+      expect(queries['cdm']).not.toBeNull();
+      expect('products' in queries).toBe(true);
+      expect(queries['products']).toBe('pub1');
+      expect('type' in queries).toBe(true);
+      expect(queries['type']).toBe('general');
+      expect(capturedRequest.credentials).toBe('include');
+      expect(capturedRequest.method).toBe('GET');
     });
 
     it('should listen for events from event manager', () => {
-      expect(registeredCallback).to.not.be.null;
+      expect(registeredCallback).not.toBeNull();
     });
   });
 
@@ -242,26 +248,30 @@ describes.realWin('PropensityServer', (env) => {
         ],
       };
       const response = new Response();
-      const mockResponse = sandbox.mock(response);
-      mockResponse.expects('json').resolves(propensityResponse).once();
-      sandbox.stub(fetcher, 'fetch').callsFake(() => Promise.resolve(response));
+      const jsonSpy = vi
+        .spyOn(response, 'json')
+        .mockResolvedValue(propensityResponse);
+      vi.spyOn(fetcher, 'fetch').mockImplementation(() =>
+        Promise.resolve(response)
+      );
 
       const actualResponse = await propensityServer.getPropensity(
         '/hello',
         PropensityApi.PropensityType.GENERAL
       );
-      expect(actualResponse).to.not.be.null;
+      expect(jsonSpy).toHaveBeenCalledTimes(1);
+      expect(actualResponse).not.toBeNull();
       const header = actualResponse['header'];
-      expect(header).to.not.be.null;
-      expect(header['ok']).to.be.true;
+      expect(header).not.toBeNull();
+      expect(header['ok']).toBe(true);
       const body = actualResponse['body'];
-      expect(body).to.not.be.null;
-      expect(body['scores']).to.not.be.null;
+      expect(body).not.toBeNull();
+      expect(body['scores']).not.toBeNull();
       const scores = body['scores'];
-      expect(scores[0].product).to.equal('pub1');
-      expect(scores[0].score.value).to.equal(10);
-      expect(scores[0].score.bucketed).to.be.true;
-      expect(scores.length).to.equal(1);
+      expect(scores[0].product).toBe('pub1');
+      expect(scores[0].score.value).toBe(10);
+      expect(scores[0].score.bucketed).toBe(true);
+      expect(scores.length).toBe(1);
     });
 
     it('should test only get propensity score for pub', async () => {
@@ -279,28 +289,32 @@ describes.realWin('PropensityServer', (env) => {
         ],
       };
       const response = new Response();
-      const mockResponse = sandbox.mock(response);
-      mockResponse.expects('json').resolves(propensityResponse).once();
-      sandbox.stub(fetcher, 'fetch').callsFake(() => Promise.resolve(response));
+      const jsonSpy = vi
+        .spyOn(response, 'json')
+        .mockResolvedValue(propensityResponse);
+      vi.spyOn(fetcher, 'fetch').mockImplementation(() =>
+        Promise.resolve(response)
+      );
 
       const actualResponse = await propensityServer.getPropensity(
         '/hello',
         PropensityApi.PropensityType.GENERAL
       );
-      expect(actualResponse).to.not.be.null;
+      expect(jsonSpy).toHaveBeenCalledTimes(1);
+      expect(actualResponse).not.toBeNull();
       const header = actualResponse['header'];
-      expect(header).to.not.be.null;
-      expect(header['ok']).to.be.true;
+      expect(header).not.toBeNull();
+      expect(header['ok']).toBe(true);
       const body = actualResponse['body'];
-      expect(body).to.not.be.null;
-      expect(body['scores'].length).to.not.be.null;
+      expect(body).not.toBeNull();
+      expect(body['scores'].length).not.toBeNull();
       const scores = body['scores'];
-      expect(scores[0].product).to.equal('pub2');
-      expect(scores[0].score.value).to.equal(90);
-      expect(scores[0].score.bucketed).to.be.false;
-      expect(scores[1].product).to.equal('pub1:premium');
-      expect(scores[1].error).to.equal('not available');
-      expect(scores.length).to.equal(2);
+      expect(scores[0].product).toBe('pub2');
+      expect(scores[0].score.value).toBe(90);
+      expect(scores[0].score.bucketed).toBe(false);
+      expect(scores[1].product).toBe('pub1:premium');
+      expect(scores[1].error).toBe('not available');
+      expect(scores.length).toBe(2);
     });
 
     it('should test no propensity score available', async () => {
@@ -309,21 +323,25 @@ describes.realWin('PropensityServer', (env) => {
         'error': 'Service not available',
       };
       const response = new Response();
-      const mockResponse = sandbox.mock(response);
-      mockResponse.expects('json').resolves(propensityResponse).once();
-      sandbox.stub(fetcher, 'fetch').callsFake(() => Promise.resolve(response));
+      const jsonSpy = vi
+        .spyOn(response, 'json')
+        .mockResolvedValue(propensityResponse);
+      vi.spyOn(fetcher, 'fetch').mockImplementation(() =>
+        Promise.resolve(response)
+      );
 
       const actualResponse = await propensityServer.getPropensity(
         '/hello',
         PropensityApi.PropensityType.GENERAL
       );
-      expect(actualResponse).to.not.be.null;
+      expect(jsonSpy).toHaveBeenCalledTimes(1);
+      expect(actualResponse).not.toBeNull();
       const header = actualResponse['header'];
-      expect(header).to.not.be.null;
-      expect(header['ok']).to.be.false;
+      expect(header).not.toBeNull();
+      expect(header['ok']).toBe(false);
       const body = actualResponse['body'];
-      expect(body).to.not.be.null;
-      expect(body['error']).to.equal('Service not available');
+      expect(body).not.toBeNull();
+      expect(body['error']).toBe('Service not available');
     });
 
     it('returns default score if response has no header', async () => {
@@ -332,37 +350,34 @@ describes.realWin('PropensityServer', (env) => {
         'error': 'Service not available',
       };
       const mockResponse = new Response();
-      sandbox
-        .mock(mockResponse)
-        .expects('json')
-        .resolves(propensityResponse)
-        .once();
-      sandbox
-        .stub(fetcher, 'fetch')
-        .callsFake(() => Promise.resolve(mockResponse));
+      const jsonSpy = vi
+        .spyOn(mockResponse, 'json')
+        .mockResolvedValue(propensityResponse);
+      vi.spyOn(fetcher, 'fetch').mockImplementation(() =>
+        Promise.resolve(mockResponse)
+      );
 
       const response = await propensityServer.getPropensity(
         '/hello',
         PropensityApi.PropensityType.GENERAL
       );
+      expect(jsonSpy).toHaveBeenCalledTimes(1);
       const header = response['header'];
-      expect(header['ok']).to.be.false;
+      expect(header['ok']).toBe(false);
       const body = response['body'];
-      expect(body['error']).to.equal('No valid response');
+      expect(body['error']).toBe('No valid response');
     });
   });
 
   describe('ClientId', () => {
     it('should return the document cookies', () => {
-      expect(propensityServer.getDocumentCookie_()).to.equal(
-        win.document.cookie
-      );
+      expect(propensityServer.getDocumentCookie_()).toBe(win.document.cookie);
     });
 
     it('should test getting right clientID with user consent', async () => {
       let capturedUrl;
       let capturedRequest;
-      sandbox.stub(fetcher, 'fetch').callsFake((url, init) => {
+      vi.spyOn(fetcher, 'fetch').mockImplementation((url, init) => {
         capturedUrl = url;
         capturedRequest = init;
         return Promise.reject(new Error('Invalid request'));
@@ -374,28 +389,28 @@ describes.realWin('PropensityServer', (env) => {
           '/hello',
           PropensityApi.PropensityType.GENERAL
         )
-      ).to.be.rejectedWith(/Invalid request/);
+      ).rejects.toThrow(/Invalid request/);
 
       const queryString = capturedUrl.split('?')[1];
       const queries = parseQueryString(queryString);
-      expect(queries).to.not.be.null;
-      expect('cookie' in queries).to.be.true;
-      expect(queries['cookie']).to.equal('aaaaaa');
-      expect('v' in queries).to.be.true;
-      expect(parseInt(queries['v'], 10)).to.equal(propensityServer.version_);
-      expect(queries['cdm']).to.not.be.null;
-      expect('products' in queries).to.be.true;
-      expect(queries['products']).to.equal('pub1');
-      expect('type' in queries).to.be.true;
-      expect(queries['type']).to.equal('general');
-      expect(capturedRequest.credentials).to.equal('include');
-      expect(capturedRequest.method).to.equal('GET');
+      expect(queries).not.toBeNull();
+      expect('cookie' in queries).toBe(true);
+      expect(queries['cookie']).toBe('aaaaaa');
+      expect('v' in queries).toBe(true);
+      expect(parseInt(queries['v'], 10)).toBe(propensityServer.version_);
+      expect(queries['cdm']).not.toBeNull();
+      expect('products' in queries).toBe(true);
+      expect(queries['products']).toBe('pub1');
+      expect('type' in queries).toBe(true);
+      expect(queries['type']).toBe('general');
+      expect(capturedRequest.credentials).toBe('include');
+      expect(capturedRequest.method).toBe('GET');
     });
 
     it('should test getting right clientID without cookie', async () => {
       let capturedUrl;
       let capturedRequest;
-      sandbox.stub(fetcher, 'fetch').callsFake((url, init) => {
+      vi.spyOn(fetcher, 'fetch').mockImplementation((url, init) => {
         capturedUrl = url;
         capturedRequest = init;
         return Promise.reject(new Error('Invalid request'));
@@ -408,23 +423,23 @@ describes.realWin('PropensityServer', (env) => {
           '/hello',
           PropensityApi.PropensityType.GENERAL
         )
-      ).to.be.rejectedWith(/Invalid request/);
+      ).rejects.toThrow(/Invalid request/);
 
       const path = new URL(capturedUrl);
-      expect(path.pathname).to.equal('/subopt/pts');
+      expect(path.pathname).toBe('/subopt/pts');
       const queryString = capturedUrl.split('?')[1];
       const queries = parseQueryString(queryString);
-      expect(queries).to.not.be.null;
-      expect('cookie' in queries).to.be.false;
-      expect('v' in queries).to.be.true;
-      expect(parseInt(queries['v'], 10)).to.equal(propensityServer.version_);
-      expect(queries['cdm']).to.not.be.null;
-      expect('products' in queries).to.be.true;
-      expect(queries['products']).to.equal('pub1');
-      expect('type' in queries).to.be.true;
-      expect(queries['type']).to.equal('general');
-      expect(capturedRequest.credentials).to.equal('include');
-      expect(capturedRequest.method).to.equal('GET');
+      expect(queries).not.toBeNull();
+      expect('cookie' in queries).toBe(false);
+      expect('v' in queries).toBe(true);
+      expect(parseInt(queries['v'], 10)).toBe(propensityServer.version_);
+      expect(queries['cdm']).not.toBeNull();
+      expect('products' in queries).toBe(true);
+      expect(queries['products']).toBe('pub1');
+      expect('type' in queries).toBe(true);
+      expect(queries['type']).toBe('general');
+      expect(capturedRequest.credentials).toBe('include');
+      expect(capturedRequest.method).toBe('GET');
     });
   });
 
@@ -444,19 +459,17 @@ describes.realWin('PropensityServer', (env) => {
 
       registeredCallback(defaultEvent);
       if (expectTransmit) {
-        expect(receivedType).to.equal(Event.IMPRESSION_OFFERS);
-        expect(receivedContext).to.deep.equal(
-          defaultEvent.additionalParameters
-        );
+        expect(receivedType).toBe(Event.IMPRESSION_OFFERS);
+        expect(receivedContext).toEqual(defaultEvent.additionalParameters);
       } else {
-        expect(receivedType).to.be.null;
-        expect(receivedContext).to.be.null;
+        expect(receivedType).toBeNull();
+        expect(receivedContext).toBeNull();
       }
     }
 
     beforeEach(() => {
       config.enablePropensity = false;
-      sandbox.stub(fetcher, 'fetch').callsFake((url) => {
+      vi.spyOn(fetcher, 'fetch').mockImplementation((url) => {
         const event = getPropensityEventFromUrl(url);
         receivedType = event.name;
         receivedContext = event.data;
@@ -492,38 +505,38 @@ describes.realWin('PropensityServer', (env) => {
 
     beforeEach(() => {
       receivedAdditionalParameters = null;
-      sandbox
-        .stub(propensityServer, 'sendEvent_')
-        .callsFake((eventTypeUnused, additionalParameters) => {
+      vi.spyOn(propensityServer, 'sendEvent_').mockImplementation(
+        (eventTypeUnused, additionalParameters) => {
           receivedAdditionalParameters = additionalParameters
             ? JSON.parse(additionalParameters)
             : undefined;
-        });
+        }
+      );
     });
 
     it('should process random objects', () => {
       const addParams = {value: 'aValue'};
       defaultEvent.additionalParameters = addParams;
       registeredCallback(defaultEvent);
-      expect(receivedAdditionalParameters).to.deep.equal(addParams);
+      expect(receivedAdditionalParameters).toEqual(addParams);
     });
 
     it('should not process EventParams', () => {
       const addParams = new EventParams();
       defaultEvent.additionalParameters = addParams;
       registeredCallback(defaultEvent);
-      expect(receivedAdditionalParameters).to.be.undefined;
+      expect(receivedAdditionalParameters).toBeUndefined();
     });
 
     it('sets `is_active` if event has an `isFromUserAction` boolean', () => {
       defaultEvent.isFromUserAction = true;
       registeredCallback(defaultEvent);
-      expect(receivedAdditionalParameters.is_active).to.be.true;
+      expect(receivedAdditionalParameters.is_active).toBe(true);
 
       // Creates additionalParameters object if necessary.
       delete defaultEvent.additionalParameters;
       registeredCallback(defaultEvent);
-      expect(receivedAdditionalParameters.is_active).to.be.true;
+      expect(receivedAdditionalParameters.is_active).toBe(true);
     });
   });
 });

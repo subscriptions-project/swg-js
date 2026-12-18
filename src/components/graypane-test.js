@@ -33,71 +33,69 @@ describes.realWin('Graypane', (env) => {
   });
 
   it('should assign z-index', () => {
-    expect(getStyle(element, 'z-index')).to.equal('17');
+    expect(getStyle(element, 'z-index')).toBe('17');
   });
 
   it('should style correctly', () => {
-    expect(getStyle(element, 'display')).to.equal('none');
-    expect(getStyle(element, 'position')).to.equal('fixed');
-    expect(getStyle(element, 'top')).to.equal('0px');
-    expect(getStyle(element, 'left')).to.equal('0px');
-    expect(getStyle(element, 'right')).to.equal('0px');
-    expect(getStyle(element, 'bottom')).to.equal('0px');
-    expect(getStyle(element, 'background-color')).to.equal(
-      'rgba(32, 33, 36, 0.6)'
-    );
+    expect(getStyle(element, 'display')).toBe('none');
+    expect(getStyle(element, 'position')).toBe('fixed');
+    expect(getStyle(element, 'top')).toBe('0px');
+    expect(getStyle(element, 'left')).toBe('0px');
+    expect(getStyle(element, 'right')).toBe('0px');
+    expect(getStyle(element, 'bottom')).toBe('0px');
+    expect(getStyle(element, 'background-color')).toBe('rgba(32, 33, 36, 0.6)');
   });
 
   it('should attach and destroy', () => {
-    expect(element.parentNode).to.be.null;
+    expect(element.parentNode).toBeNull();
     graypane.attach();
-    expect(element.parentNode).to.equal(win.document.body);
+    expect(element.parentNode).toBe(win.document.body);
 
     graypane.destroy();
-    expect(element.parentNode).to.be.null;
+    expect(element.parentNode).toBeNull();
   });
 
   it('should show w/o animation', () => {
     graypane.attach();
     const p = graypane.show(NO_ANIMATE);
-    expect(p).to.be.undefined;
-    expect(getStyle(element, 'display')).to.equal('block');
-    expect(getStyle(element, 'opacity')).to.equal('1');
+    expect(p).toBeUndefined();
+    expect(getStyle(element, 'display')).toBe('block');
+    expect(getStyle(element, 'opacity')).toBe('1');
   });
 
   it('should show w/animation', async () => {
     graypane.attach();
     const p = graypane.show(ANIMATE);
-    expect(getStyle(element, 'display')).to.equal('block');
-    expect(getStyle(element, 'opacity')).to.equal('0');
+    expect(getStyle(element, 'display')).toBe('block');
+    expect(getStyle(element, 'opacity')).toBe('0');
 
     await p;
-    expect(getStyle(element, 'opacity')).to.equal('1');
+    expect(getStyle(element, 'opacity')).toBe('1');
   });
 
   it('should hide w/o animation', () => {
     graypane.attach();
     graypane.show(NO_ANIMATE);
     graypane.hide(NO_ANIMATE);
-    expect(getStyle(element, 'display')).to.equal('none');
+    expect(getStyle(element, 'display')).toBe('none');
   });
 
   it('should hide w/animation', async () => {
     graypane.attach();
     graypane.show(NO_ANIMATE);
     const p = graypane.hide(ANIMATE);
-    expect(p).to.exist;
-    expect(getStyle(element, 'display')).to.equal('block');
-    expect(getStyle(element, 'opacity')).to.equal('1');
+    expect(p).toBeTruthy();
+    expect(getStyle(element, 'display')).toBe('block');
+    expect(getStyle(element, 'opacity')).toBe('1');
 
     await p;
-    expect(getStyle(element, 'display')).to.equal('none');
-    expect(getStyle(element, 'opacity')).to.equal('0');
+    expect(getStyle(element, 'display')).toBe('none');
+    expect(getStyle(element, 'opacity')).toBe('0');
   });
 
   it('communicates whether it is attached to the DOM', async () => {
-    expect(graypane.isAttached()).to.be.false;
+    expect(graypane.isAttached()).toBe(false);
     graypane.attach();
-    expect(graypane.isAttached()).to.be.true;
+    expect(graypane.isAttached()).toBe(true);
   });
 });

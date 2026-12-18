@@ -39,7 +39,6 @@ describes.realWin('GisLoginFlow', (env) => {
   let eventManagerMock;
   let gisInteropManagerMock;
   let depsMock;
-  let clock;
 
   beforeEach(() => {
     const coordinates = new ElementCoordinates();
@@ -56,25 +55,28 @@ describes.realWin('GisLoginFlow', (env) => {
     messageMap = {};
 
     win = env.win;
-    sandbox.stub(win, 'addEventListener').callThrough();
-    sandbox.stub(win, 'removeEventListener').callThrough();
-    sandbox.stub(win, 'requestAnimationFrame').callsFake((cb) => {
+    vi.spyOn(win, 'addEventListener');
+    vi.spyOn(win, 'removeEventListener');
+    vi.spyOn(win, 'requestAnimationFrame').mockImplementation((cb) => {
       cb();
       return 1;
     });
-    cancelAnimationFrameSpy = sandbox.spy(win, 'cancelAnimationFrame');
-    clock = sandbox.useFakeTimers({
-      global: win,
-      toFake: ['setTimeout', 'clearTimeout'],
-    });
+    cancelAnimationFrameSpy = vi.spyOn(win, 'cancelAnimationFrame');
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    vi.spyOn(win, 'setTimeout').mockImplementation((...args) =>
+      window.setTimeout(...args)
+    );
+    vi.spyOn(win, 'clearTimeout').mockImplementation((...args) =>
+      window.clearTimeout(...args)
+    );
     win.google = {
       accounts: {
         id: {
-          prompt: sandbox.spy(),
+          prompt: vi.fn(),
           initialize: (config) => {
             config.callback({credential: 'fakeIdToken'});
           },
-          renderButton: sandbox.spy(),
+          renderButton: vi.fn(),
         },
       },
     };
@@ -87,7 +89,7 @@ describes.realWin('GisLoginFlow', (env) => {
     };
 
     const el = win.document.createElement('iframe');
-    sandbox.stub(el, 'getBoundingClientRect').returns({
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
       width: 500,
       height: 500,
       left: 0,
@@ -105,25 +107,25 @@ describes.realWin('GisLoginFlow', (env) => {
       {},
       'en'
     );
-    sandbox.stub(activityIframeView, 'getElement').returns(el);
-    sandbox.stub(activityIframeView, 'execute').returns(Promise.resolve());
-    sandbox.stub(activityIframeView, 'on').callsFake((ctor, cb) => {
+    vi.spyOn(activityIframeView, 'getElement').mockReturnValue(el);
+    vi.spyOn(activityIframeView, 'execute').mockReturnValue(Promise.resolve());
+    vi.spyOn(activityIframeView, 'on').mockImplementation((ctor, cb) => {
       const messageType = new ctor();
       const messageLabel = messageType.label();
       messageMap[messageLabel] = cb;
     });
-    sandbox.stub(activityIframeView, 'onResize').callsFake((cb) => {
+    vi.spyOn(activityIframeView, 'onResize').mockImplementation((cb) => {
       onResizeCallback = cb;
     });
 
     eventManagerMock = {
-      logEvent: sandbox.stub(),
-      logSwgEvent: sandbox.stub(),
+      logEvent: vi.fn(),
+      logSwgEvent: vi.fn(),
     };
 
     gisInteropManagerMock = {
-      setCompleteLoginCallback: sandbox.stub(),
-      setRegwallClickPending: sandbox.stub(),
+      setCompleteLoginCallback: vi.fn(),
+      setRegwallClickPending: vi.fn(),
     };
 
     depsMock = {
@@ -144,21 +146,24 @@ describes.realWin('GisLoginFlow', (env) => {
     it('registers completeLogin callback on construction and cleans up on dispose', () => {
       expect(
         gisInteropManagerMock.setCompleteLoginCallback
-      ).to.have.been.calledWith(sandbox.match.func);
+      ).toHaveBeenCalledWith(expect.any(Function));
 
       gisLoginFlow.dispose();
       expect(
         gisInteropManagerMock.setCompleteLoginCallback
-      ).to.have.been.calledWith(null);
+      ).toHaveBeenCalledWith(null);
     });
 
     it('listens for resize events from both window and activityIframeView', () => {
-      expect(win.addEventListener).to.have.been.calledWith('resize');
-      expect(activityIframeView.onResize).to.have.been.called;
+      expect(win.addEventListener).toHaveBeenCalledWith(
+        'resize',
+        expect.any(Function)
+      );
+      expect(activityIframeView.onResize).toHaveBeenCalled();
 
       // Verify callback triggers a frame request
       onResizeCallback();
-      expect(win.requestAnimationFrame).to.have.been.called;
+      expect(win.requestAnimationFrame).toHaveBeenCalled();
     });
 
     it('creates an overlay bounds on message and styles it appropriately', () => {
@@ -168,18 +173,18 @@ describes.realWin('GisLoginFlow', (env) => {
       messageMap[message.label()](message);
 
       const overlays = win.document.body.querySelectorAll('div');
-      expect(overlays.length).to.equal(1);
+      expect(overlays.length).toBe(1);
       // iframe is 500x500. Inner window is 1000x1000.
       // offsetLeft = (1000 - 500) / 2 + 10 = 250 + 10 = 260
       // offsetTop = 1000 - (500 - 10) = 1000 - 490 = 510
-      expect(getStyle(overlays[0], 'left')).to.equal('260px');
-      expect(getStyle(overlays[0], 'top')).to.equal('510px');
-      expect(getStyle(overlays[0], 'width')).to.equal('100px');
-      expect(getStyle(overlays[0], 'height')).to.equal('30px');
-      expect(getStyle(overlays[0], 'overflow')).to.equal('hidden');
-      expect(getStyle(overlays[0], 'pointer-events')).to.equal('auto');
+      expect(getStyle(overlays[0], 'left')).toBe('260px');
+      expect(getStyle(overlays[0], 'top')).toBe('510px');
+      expect(getStyle(overlays[0], 'width')).toBe('100px');
+      expect(getStyle(overlays[0], 'height')).toBe('30px');
+      expect(getStyle(overlays[0], 'overflow')).toBe('hidden');
+      expect(getStyle(overlays[0], 'pointer-events')).toBe('auto');
 
-      expect(win.google.accounts.id.renderButton).to.have.been.calledWith(
+      expect(win.google.accounts.id.renderButton).toHaveBeenCalledWith(
         overlays[0],
         {
           'type': 'standard',
@@ -187,7 +192,7 @@ describes.realWin('GisLoginFlow', (env) => {
           'text': 'continue_with',
           'logo_alignment': 'left',
           'width': 190,
-          'click_listener': sandbox.match.func,
+          'click_listener': expect.any(Function),
         }
       );
     });
@@ -207,8 +212,8 @@ describes.realWin('GisLoginFlow', (env) => {
       messageMap[disabledMessage.label()](disabledMessage);
 
       const overlays = win.document.body.querySelectorAll('div');
-      expect(overlays.length).to.equal(1);
-      expect(getStyle(overlays[0], 'pointer-events')).to.equal('none');
+      expect(overlays.length).toBe(1);
+      expect(getStyle(overlays[0], 'pointer-events')).toBe('none');
     });
 
     it('updates pointer-events from none to auto when coordinate is re-enabled', () => {
@@ -225,8 +230,8 @@ describes.realWin('GisLoginFlow', (env) => {
       messageMap[disabledMessage.label()](disabledMessage);
 
       const overlays = win.document.body.querySelectorAll('div');
-      expect(overlays.length).to.equal(1);
-      expect(getStyle(overlays[0], 'pointer-events')).to.equal('none');
+      expect(overlays.length).toBe(1);
+      expect(getStyle(overlays[0], 'pointer-events')).toBe('none');
 
       const enabledCoords = new ElementCoordinates();
       enabledCoords.setId('1');
@@ -240,7 +245,7 @@ describes.realWin('GisLoginFlow', (env) => {
       enabledMessage.setLoginButtonCoordinatesList([enabledCoords]);
       messageMap[enabledMessage.label()](enabledMessage);
 
-      expect(getStyle(overlays[0], 'pointer-events')).to.equal('auto');
+      expect(getStyle(overlays[0], 'pointer-events')).toBe('auto');
     });
 
     it('ignores invalid coordinate payload', () => {
@@ -250,31 +255,31 @@ describes.realWin('GisLoginFlow', (env) => {
       messageMap[invalidMessage.label()](invalidMessage);
 
       const overlays = win.document.body.querySelectorAll('div');
-      expect(overlays.length).to.equal(0);
+      expect(overlays.length).toBe(0);
     });
 
     it('logs event and marks click pending when renderButton click_listener is invoked', async () => {
       messageMap[message.label()](message);
 
       const renderButtonArgs =
-        win.google.accounts.id.renderButton.firstCall.args;
+        win.google.accounts.id.renderButton.mock.calls[0];
       const clickListener = renderButtonArgs[1].click_listener;
 
-      gisInteropManagerMock.setCompleteLoginCallback.resetHistory();
+      gisInteropManagerMock.setCompleteLoginCallback.mockClear();
       clickListener();
 
-      expect(activityIframeView.execute).to.not.have.been.called;
+      expect(activityIframeView.execute).not.toHaveBeenCalled();
       expect(
         gisInteropManagerMock.setCompleteLoginCallback
-      ).to.have.been.calledWith(sandbox.match.func);
-      expect(
-        gisInteropManagerMock.setRegwallClickPending
-      ).to.have.been.calledWith(true);
+      ).toHaveBeenCalledWith(expect.any(Function));
+      expect(gisInteropManagerMock.setRegwallClickPending).toHaveBeenCalledWith(
+        true
+      );
 
-      expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+      expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.ACTION_REGWALL_OPT_IN_BUTTON_CLICK,
         true,
-        sandbox.match((eventParams) => {
+        expect.toSatisfy((eventParams) => {
           return (
             eventParams.getGisMode() === GisModeProto.GIS_MODE_OVERLAY &&
             eventParams.getCtaMode() === CtaMode.CTA_MODE_POPUP
@@ -288,7 +293,7 @@ describes.realWin('GisLoginFlow', (env) => {
     it('positions overlay relative to iframe bounding rect and scroll offset for inline CTA', () => {
       gisLoginFlow.dispose();
       const el = activityIframeView.getElement();
-      el.getBoundingClientRect.returns({
+      el.getBoundingClientRect.mockReturnValue({
         width: 500,
         height: 400,
         left: 80,
@@ -298,7 +303,7 @@ describes.realWin('GisLoginFlow', (env) => {
       });
       win.scrollX = 20;
       win.scrollY = 150;
-      activityIframeView.onResize.resetHistory();
+      activityIframeView.onResize.mockClear();
 
       gisLoginFlow = new GisLoginFlow(
         depsMock,
@@ -307,26 +312,26 @@ describes.realWin('GisLoginFlow', (env) => {
         CtaMode.CTA_MODE_INLINE
       );
 
-      expect(activityIframeView.onResize).to.not.have.been.called;
+      expect(activityIframeView.onResize).not.toHaveBeenCalled();
 
       messageMap[message.label()](message);
 
       const overlays = win.document.body.querySelectorAll('div');
-      expect(overlays.length).to.equal(1);
+      expect(overlays.length).toBe(1);
       // offsetLeft = 80 + 20 + 10 = 110
       // offsetTop = 300 + 150 + 10 = 460
-      expect(getStyle(overlays[0], 'left')).to.equal('110px');
-      expect(getStyle(overlays[0], 'top')).to.equal('460px');
+      expect(getStyle(overlays[0], 'left')).toBe('110px');
+      expect(getStyle(overlays[0], 'top')).toBe('460px');
 
       const renderButtonArgs =
-        win.google.accounts.id.renderButton.lastCall.args;
+        win.google.accounts.id.renderButton.mock.calls.at(-1);
       const clickListener = renderButtonArgs[1].click_listener;
       clickListener();
 
-      expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+      expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.ACTION_REGWALL_OPT_IN_BUTTON_CLICK,
         true,
-        sandbox.match((eventParams) => {
+        expect.toSatisfy((eventParams) => {
           return (
             eventParams.getGisMode() === GisModeProto.GIS_MODE_OVERLAY &&
             eventParams.getCtaMode() === CtaMode.CTA_MODE_INLINE
@@ -339,12 +344,12 @@ describes.realWin('GisLoginFlow', (env) => {
 
     it('handles completeLogin callback successfully', async () => {
       const callback =
-        gisInteropManagerMock.setCompleteLoginCallback.firstCall.args[0];
+        gisInteropManagerMock.setCompleteLoginCallback.mock.calls[0][0];
       const result = await callback('test-token');
 
-      expect(result).to.be.true;
-      expect(activityIframeView.execute).to.have.been.calledWith(
-        sandbox.match(
+      expect(result).toBe(true);
+      expect(activityIframeView.execute).toHaveBeenCalledWith(
+        expect.toSatisfy(
           (msg) =>
             msg instanceof GisSignIn && msg.getSwgUserToken() === 'test-token'
         )
@@ -358,13 +363,13 @@ describes.realWin('GisLoginFlow', (env) => {
         activityIframeView,
         'config123'
       );
-      activityIframeView.execute.rejects(new Error('Execute error'));
+      activityIframeView.execute.mockRejectedValue(new Error('Execute error'));
       const callback =
-        gisInteropManagerMock.setCompleteLoginCallback.lastCall.args[0];
+        gisInteropManagerMock.setCompleteLoginCallback.mock.calls.at(-1)[0];
       const result = await callback('test-token');
 
-      expect(result).to.be.false;
-      expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+      expect(result).toBe(false);
+      expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.EVENT_GIS_LOGIN_ERROR,
         false,
         null,
@@ -394,10 +399,10 @@ describes.realWin('GisLoginFlow', (env) => {
 
       beforeEach(() => {
         gisInitialized = false;
-        sandbox.spy(win, 'setTimeout');
+        vi.spyOn(win, 'setTimeout');
         // Mimics GIS: renderButton is a no-op until initialize() is called,
         // after which it renders a child into the parent.
-        win.google.accounts.id.renderButton = sandbox.spy((parent) => {
+        win.google.accounts.id.renderButton = vi.fn((parent) => {
           if (gisInitialized) {
             parent.textContent = '';
             parent.appendChild(win.document.createElement('div'));
@@ -410,75 +415,73 @@ describes.realWin('GisLoginFlow', (env) => {
 
         messageMap[message.label()](message);
 
-        expect(win.google.accounts.id.renderButton).to.have.been.calledOnce;
-        expect(win.setTimeout).to.not.have.been.called;
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(1);
+        expect(win.setTimeout).not.toHaveBeenCalled();
       });
 
       it('renders the button after the overlay is attached and styled', () => {
-        win.google.accounts.id.renderButton = sandbox.spy((parent) => {
-          expect(parent.parentNode).to.equal(win.document.body);
-          expect(getStyle(parent, 'width')).to.equal('100px');
-          expect(getStyle(parent, 'height')).to.equal('30px');
+        win.google.accounts.id.renderButton = vi.fn((parent) => {
+          expect(parent.parentNode).toBe(win.document.body);
+          expect(getStyle(parent, 'width')).toBe('100px');
+          expect(getStyle(parent, 'height')).toBe('30px');
         });
 
         messageMap[message.label()](message);
 
-        expect(win.google.accounts.id.renderButton).to.have.been.calledOnce;
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(1);
       });
 
       it('retries with exponential backoff until GIS is initialized and then stops', () => {
         messageMap[message.label()](message);
         const overlay = win.document.body.querySelector('div');
-        expect(overlay.firstElementChild).to.be.null;
-        expect(win.google.accounts.id.renderButton).to.have.been.calledOnce;
-        expect(win.setTimeout).to.have.been.calledOnceWith(
-          sandbox.match.func,
-          250
-        );
+        expect(overlay.firstElementChild).toBeNull();
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(1);
+        expect(win.setTimeout).toHaveBeenCalledTimes(1);
+        expect(win.setTimeout).toHaveBeenCalledWith(expect.any(Function), 250);
 
-        clock.tick(249);
-        expect(win.google.accounts.id.renderButton).to.have.been.calledOnce;
-        clock.tick(1);
-        expect(win.google.accounts.id.renderButton).to.have.been.calledTwice;
-        expect(win.setTimeout.lastCall.args[1]).to.equal(500);
+        vi.advanceTimersByTime(249);
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(1);
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(2);
+        expect(win.setTimeout.mock.calls.at(-1)[1]).toBe(500);
 
         gisInitialized = true;
-        clock.tick(500);
+        vi.advanceTimersByTime(500);
 
-        expect(win.google.accounts.id.renderButton).to.have.been.calledThrice;
-        expect(win.google.accounts.id.renderButton.lastCall.args[0]).to.equal(
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(3);
+        expect(win.google.accounts.id.renderButton.mock.calls.at(-1)[0]).toBe(
           overlay
         );
-        expect(overlay.firstElementChild).to.not.be.null;
-        expect(win.setTimeout).to.have.been.calledTwice;
+        expect(overlay.firstElementChild).not.toBeNull();
+        expect(win.setTimeout).toHaveBeenCalledTimes(2);
       });
 
       it('caps the backoff delay and stops after the maximum number of retries', () => {
         messageMap[message.label()](message);
 
-        clock.tick(60000);
+        vi.advanceTimersByTime(60000);
 
-        expect(
-          win.setTimeout.getCalls().map((call) => call.args[1])
-        ).to.deep.equal([250, 500, 1000, 2000, 4000, 8000, 8000, 8000]);
+        expect(win.setTimeout.mock.calls.map((call) => call[1])).toEqual([
+          250, 500, 1000, 2000, 4000, 8000, 8000, 8000,
+        ]);
         // 1 initial attempt + 8 retries.
-        expect(win.google.accounts.id.renderButton.callCount).to.equal(9);
+        expect(win.google.accounts.id.renderButton.mock.calls.length).toBe(9);
       });
 
       it('retries renderButton on later coordinate updates while the overlay is empty', () => {
         messageMap[message.label()](message);
         const overlay = win.document.body.querySelector('div');
-        expect(overlay.firstElementChild).to.be.null;
+        expect(overlay.firstElementChild).toBeNull();
 
         gisInitialized = true;
         messageMap[message.label()](message);
 
-        expect(win.google.accounts.id.renderButton).to.have.been.calledTwice;
-        expect(overlay.firstElementChild).to.not.be.null;
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(2);
+        expect(overlay.firstElementChild).not.toBeNull();
 
         // Once rendered, further updates do not re-render the button.
         messageMap[message.label()](message);
-        expect(win.google.accounts.id.renderButton).to.have.been.calledTwice;
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(2);
       });
 
       it('retries renderButton on resize while the overlay is empty', () => {
@@ -488,63 +491,58 @@ describes.realWin('GisLoginFlow', (env) => {
         gisInitialized = true;
         onResizeCallback();
 
-        expect(win.google.accounts.id.renderButton).to.have.been.calledTwice;
-        expect(overlay.firstElementChild).to.not.be.null;
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(2);
+        expect(overlay.firstElementChild).not.toBeNull();
       });
 
       it('keeps polling for an empty overlay without re-rendering a rendered one', () => {
         gisInitialized = true;
         messageMap[message.label()](createMessage(['1']));
         const overlay1 = win.document.body.querySelector('div');
-        expect(overlay1.firstElementChild).to.not.be.null;
+        expect(overlay1.firstElementChild).not.toBeNull();
 
         gisInitialized = false;
         messageMap[message.label()](createMessage(['1', '2']));
         const overlay2 = win.document.body.querySelectorAll(':scope > div')[1];
-        expect(overlay2.firstElementChild).to.be.null;
+        expect(overlay2.firstElementChild).toBeNull();
 
-        clock.tick(250);
+        vi.advanceTimersByTime(250);
         gisInitialized = true;
-        clock.tick(500);
+        vi.advanceTimersByTime(500);
 
-        expect(overlay2.firstElementChild).to.not.be.null;
-        const renderedParents = win.google.accounts.id.renderButton
-          .getCalls()
-          .map((call) => call.args[0]);
-        expect(renderedParents.filter((el) => el === overlay1).length).to.equal(
-          1
-        );
-        expect(renderedParents.filter((el) => el === overlay2).length).to.equal(
-          3
-        );
+        expect(overlay2.firstElementChild).not.toBeNull();
+        const renderedParents =
+          win.google.accounts.id.renderButton.mock.calls.map((call) => call[0]);
+        expect(renderedParents.filter((el) => el === overlay1).length).toBe(1);
+        expect(renderedParents.filter((el) => el === overlay2).length).toBe(3);
       });
 
       it('cancels a pending retry on dispose', () => {
         messageMap[message.label()](message);
-        expect(win.google.accounts.id.renderButton).to.have.been.calledOnce;
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(1);
 
         gisLoginFlow.dispose();
         gisLoginFlow = null;
-        clock.tick(60000);
+        vi.advanceTimersByTime(60000);
 
-        expect(win.google.accounts.id.renderButton).to.have.been.calledOnce;
+        expect(win.google.accounts.id.renderButton).toHaveBeenCalledTimes(1);
       });
 
       it('does not schedule another poll while one is pending', () => {
         messageMap[message.label()](message);
         messageMap[message.label()](message);
 
-        expect(win.setTimeout).to.have.been.calledOnce;
+        expect(win.setTimeout).toHaveBeenCalledTimes(1);
       });
     });
 
     it('ignores coordinate and resize callbacks after dispose', () => {
       messageMap[message.label()](message);
-      expect(win.document.body.querySelectorAll('div').length).to.equal(1);
+      expect(win.document.body.querySelectorAll('div').length).toBe(1);
       gisLoginFlow.dispose();
-      expect(win.document.body.querySelectorAll('div').length).to.equal(0);
-      win.google.accounts.id.renderButton.resetHistory();
-      win.requestAnimationFrame.resetHistory();
+      expect(win.document.body.querySelectorAll('div').length).toBe(0);
+      win.google.accounts.id.renderButton.mockClear();
+      win.requestAnimationFrame.mockClear();
 
       const newIdCoordinates = new ElementCoordinates();
       newIdCoordinates.setId('2');
@@ -558,13 +556,13 @@ describes.realWin('GisLoginFlow', (env) => {
         newIdCoordinates,
       ]);
 
-      expect(() => messageMap[message.label()](lateMessage)).to.not.throw();
-      expect(() => onResizeCallback()).to.not.throw();
-      clock.tick(60000);
+      expect(() => messageMap[message.label()](lateMessage)).not.toThrow();
+      expect(() => onResizeCallback()).not.toThrow();
+      vi.advanceTimersByTime(60000);
 
-      expect(win.document.body.querySelectorAll('div').length).to.equal(0);
-      expect(win.requestAnimationFrame).to.not.have.been.called;
-      expect(win.google.accounts.id.renderButton).to.not.have.been.called;
+      expect(win.document.body.querySelectorAll('div').length).toBe(0);
+      expect(win.requestAnimationFrame).not.toHaveBeenCalled();
+      expect(win.google.accounts.id.renderButton).not.toHaveBeenCalled();
       gisLoginFlow = null;
     });
 
@@ -577,13 +575,13 @@ describes.realWin('GisLoginFlow', (env) => {
       messageMap[message.label()](message);
 
       const overlays = win.document.body.querySelectorAll('div');
-      expect(overlays.length).to.equal(1);
-      expect(getStyle(overlays[0], 'position')).to.equal('fixed');
+      expect(overlays.length).toBe(1);
+      expect(getStyle(overlays[0], 'position')).toBe('fixed');
       // Viewport-relative, independent of scroll offsets.
       // offsetLeft = (1000 - 500) / 2 + 10 = 260
       // offsetTop = 1000 - (500 - 10) = 510
-      expect(getStyle(overlays[0], 'left')).to.equal('260px');
-      expect(getStyle(overlays[0], 'top')).to.equal('510px');
+      expect(getStyle(overlays[0], 'left')).toBe('260px');
+      expect(getStyle(overlays[0], 'top')).toBe('510px');
     });
 
     it('uses absolute positioning for inline CTA', () => {
@@ -598,16 +596,16 @@ describes.realWin('GisLoginFlow', (env) => {
       messageMap[message.label()](message);
 
       const overlays = win.document.body.querySelectorAll('div');
-      expect(overlays.length).to.equal(1);
-      expect(getStyle(overlays[0], 'position')).to.equal('absolute');
+      expect(overlays.length).toBe(1);
+      expect(getStyle(overlays[0], 'position')).toBe('absolute');
     });
 
     it('cancels existing requestAnimationFrame on scheduleUpdate', () => {
       messageMap[message.label()](message);
-      expect(cancelAnimationFrameSpy).to.have.not.been.called;
+      expect(cancelAnimationFrameSpy).not.toHaveBeenCalled();
 
       messageMap[message.label()](message);
-      expect(cancelAnimationFrameSpy).to.have.been.called;
+      expect(cancelAnimationFrameSpy).toHaveBeenCalled();
     });
   });
 });

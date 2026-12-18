@@ -42,33 +42,35 @@ describes.realWin('Propensity', (env) => {
 
   it('should provide valid subscription state', () => {
     //don't actually send data to the server
-    sandbox
-      .stub(PropensityServer.prototype, 'sendSubscriptionState')
-      .callsFake(() => {});
+    vi.spyOn(
+      PropensityServer.prototype,
+      'sendSubscriptionState'
+    ).mockImplementation(() => {});
 
     expect(() => {
       propensity.sendSubscriptionState(SubscriptionState.UNKNOWN);
-    }).to.not.throw('Invalid subscription state provided');
+    }).not.toThrow('Invalid subscription state provided');
     expect(() => {
       propensity.sendSubscriptionState('past');
-    }).to.throw('Invalid subscription state provided');
+    }).toThrow('Invalid subscription state provided');
   });
 
   it('should provide productsOrSkus for subscribed users', () => {
     //don't actually send data to the server
-    sandbox
-      .stub(PropensityServer.prototype, 'sendSubscriptionState')
-      .callsFake(() => {});
+    vi.spyOn(
+      PropensityServer.prototype,
+      'sendSubscriptionState'
+    ).mockImplementation(() => {});
 
     expect(() => {
       propensity.sendSubscriptionState(SubscriptionState.SUBSCRIBER);
-    }).to.throw(
+    }).toThrow(
       'Entitlements must be provided for users with' +
         ' active or expired subscriptions'
     );
     expect(() => {
       propensity.sendSubscriptionState(SubscriptionState.PAST_SUBSCRIBER);
-    }).to.throw(
+    }).toThrow(
       'Entitlements must be provided for users with' +
         ' active or expired subscriptions'
     );
@@ -105,51 +107,53 @@ describes.realWin('Propensity', (env) => {
 
   it('should request valid propensity type', () => {
     //don't make actual request to the server
-    sandbox
-      .stub(PropensityServer.prototype, 'getPropensity')
-      .callsFake(() => {});
+    vi.spyOn(PropensityServer.prototype, 'getPropensity').mockImplementation(
+      () => {}
+    );
 
     expect(() => {
       propensity.getPropensity(PropensityApi.PropensityType.GENERAL);
-    }).to.not.throw(/Invalid propensity type requested/);
+    }).not.toThrow(/Invalid propensity type requested/);
     expect(() => {
       propensity.getPropensity('paywall-specific');
-    }).to.throw(/Invalid propensity type requested/);
+    }).toThrow(/Invalid propensity type requested/);
   });
 
   it('should send subscription state', () => {
     let subscriptionState = null;
-    sandbox
-      .stub(PropensityServer.prototype, 'sendSubscriptionState')
-      .callsFake((state) => {
-        subscriptionState = state;
-      });
+    vi.spyOn(
+      PropensityServer.prototype,
+      'sendSubscriptionState'
+    ).mockImplementation((state) => {
+      subscriptionState = state;
+    });
     expect(() => {
       propensity.sendSubscriptionState(SubscriptionState.UNKNOWN);
-    }).to.not.throw('Invalid subscription state provided');
-    expect(subscriptionState).to.equal(SubscriptionState.UNKNOWN);
+    }).not.toThrow('Invalid subscription state provided');
+    expect(subscriptionState).toBe(SubscriptionState.UNKNOWN);
   });
 
   it('should report server errors', () => {
-    sandbox
-      .stub(PropensityServer.prototype, 'sendSubscriptionState')
-      .callsFake(() => {
-        throw new Error('publisher not allowlisted');
-      });
+    vi.spyOn(
+      PropensityServer.prototype,
+      'sendSubscriptionState'
+    ).mockImplementation(() => {
+      throw new Error('publisher not allowlisted');
+    });
     expect(() => {
       propensity.sendSubscriptionState(SubscriptionState.UNKNOWN);
-    }).to.throw('publisher not allowlisted');
+    }).toThrow('publisher not allowlisted');
   });
 
   it('should send events to event manager', () => {
     let eventSent = null;
-    sandbox
-      .stub(ClientEventManager.prototype, 'logEvent')
-      .callsFake((event) => (eventSent = event));
+    vi.spyOn(ClientEventManager.prototype, 'logEvent').mockImplementation(
+      (event) => (eventSent = event)
+    );
     propensity.sendEvent({
       name: Event.IMPRESSION_PAYWALL,
     });
-    expect(eventSent).to.deep.equal({
+    expect(eventSent).toEqual({
       eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
       eventOriginator: EventOriginator.PROPENSITY_CLIENT,
       isFromUserAction: undefined,
@@ -159,16 +163,16 @@ describes.realWin('Propensity', (env) => {
 
   it('adds additional parameters from `data` prop', () => {
     let eventSent = null;
-    sandbox
-      .stub(ClientEventManager.prototype, 'logEvent')
-      .callsFake((event) => (eventSent = event));
+    vi.spyOn(ClientEventManager.prototype, 'logEvent').mockImplementation(
+      (event) => (eventSent = event)
+    );
     propensity.sendEvent({
       name: Event.IMPRESSION_PAYWALL,
       data: {
         cool: true,
       },
     });
-    expect(eventSent).to.deep.equal({
+    expect(eventSent).toEqual({
       eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
       eventOriginator: EventOriginator.PROPENSITY_CLIENT,
       isFromUserAction: undefined,
@@ -179,18 +183,18 @@ describes.realWin('Propensity', (env) => {
   it('should validate events sent to it and set appropriate defaults', () => {
     let receivedEvent;
 
-    sandbox
-      .stub(ClientEventManager.prototype, 'logEvent')
-      .callsFake((event) => {
+    vi.spyOn(ClientEventManager.prototype, 'logEvent').mockImplementation(
+      (event) => {
         receivedEvent = event;
-      });
+      }
+    );
 
     //ensure it rejects invalid Propensity.Event enum values
     expect(() =>
       propensity.sendEvent({
         name: 'invalid name',
       })
-    ).to.throw('Invalid user event provided(invalid name)');
+    ).toThrow('Invalid user event provided(invalid name)');
 
     //ensure it rejects invalid data objects
     expect(() =>
@@ -199,7 +203,7 @@ describes.realWin('Propensity', (env) => {
         active: true,
         data: 'all_offers',
       })
-    ).to.throw('Event data must be an Object(all_offers)');
+    ).toThrow('Event data must be an Object(all_offers)');
 
     // Ensure it rejects invalid `active` values.
     expect(() =>
@@ -207,7 +211,7 @@ describes.realWin('Propensity', (env) => {
         name: Event.IMPRESSION_OFFERS,
         active: 'i dunno maybe?',
       })
-    ).to.throw('Event active must be a boolean');
+    ).toThrow('Event active must be a boolean');
 
     const testSend = (event) => {
       receivedEvent = null;
@@ -219,7 +223,7 @@ describes.realWin('Propensity', (env) => {
     testSend({
       name: Event.IMPRESSION_PAYWALL,
     });
-    expect(receivedEvent).to.deep.equal({
+    expect(receivedEvent).toEqual({
       eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
       eventOriginator: EventOriginator.PROPENSITY_CLIENT,
       isFromUserAction: undefined,
@@ -230,7 +234,7 @@ describes.realWin('Propensity', (env) => {
     testSend({
       name: Event.IMPRESSION_OFFERS,
     });
-    expect(receivedEvent).to.deep.equal({
+    expect(receivedEvent).toEqual({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.PROPENSITY_CLIENT,
       isFromUserAction: undefined,
@@ -241,7 +245,7 @@ describes.realWin('Propensity', (env) => {
       name: Event.IMPRESSION_OFFERS,
       active: null,
     });
-    expect(receivedEvent).to.deep.equal({
+    expect(receivedEvent).toEqual({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.PROPENSITY_CLIENT,
       isFromUserAction: null,
@@ -252,7 +256,7 @@ describes.realWin('Propensity', (env) => {
       name: Event.IMPRESSION_OFFERS,
       active: true,
     });
-    expect(receivedEvent).to.deep.equal({
+    expect(receivedEvent).toEqual({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.PROPENSITY_CLIENT,
       isFromUserAction: true,
@@ -263,7 +267,7 @@ describes.realWin('Propensity', (env) => {
       name: Event.IMPRESSION_OFFERS,
       active: false,
     });
-    expect(receivedEvent).to.deep.equal({
+    expect(receivedEvent).toEqual({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.PROPENSITY_CLIENT,
       isFromUserAction: false,
@@ -278,7 +282,7 @@ describes.realWin('Propensity', (env) => {
         bucketed: false,
       },
     ];
-    sandbox.stub(PropensityServer.prototype, 'getPropensity').callsFake(
+    vi.spyOn(PropensityServer.prototype, 'getPropensity').mockImplementation(
       () =>
         new Promise((resolve) => {
           setTimeout(() => {
@@ -292,11 +296,11 @@ describes.realWin('Propensity', (env) => {
     );
 
     const propensityScore = await propensity.getPropensity();
-    expect(propensityScore).to.not.be.null;
-    expect(propensityScore.header).to.not.be.null;
-    expect(propensityScore.header.ok).to.be.true;
-    expect(propensityScore.body).to.not.be.null;
-    expect(propensityScore.body.scores).to.not.be.null;
-    expect(propensityScore.body.scores[0].score).to.equal(42);
+    expect(propensityScore).not.toBeNull();
+    expect(propensityScore.header).not.toBeNull();
+    expect(propensityScore.header.ok).toBe(true);
+    expect(propensityScore.body).not.toBeNull();
+    expect(propensityScore.body.scores).not.toBeNull();
+    expect(propensityScore.body.scores[0].score).toBe(42);
   });
 });

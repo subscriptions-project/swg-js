@@ -26,80 +26,82 @@ import {PageConfig} from '../model/page-config';
 describes.realWin('AddPreferredSourceFlow', (env) => {
   let win;
   let runtime;
-  let activitiesMock;
   let clientConfigManager;
   let flow;
 
   beforeEach(() => {
     win = env.win;
     runtime = new ConfiguredRuntime(win, new PageConfig('pub1:label1', true));
-    activitiesMock = sandbox.mock(runtime.activities());
     clientConfigManager = new ClientConfigManager(runtime);
-    sandbox.stub(runtime, 'clientConfigManager').returns(clientConfigManager);
+    vi.spyOn(runtime, 'clientConfigManager').mockReturnValue(
+      clientConfigManager
+    );
     flow = new AddPreferredSourceFlow(runtime);
-  });
-
-  afterEach(() => {
-    activitiesMock.verify();
   });
 
   it('starts flow in popup window with default language and source URL without registering duplicate onResult', async () => {
     const encodedSource = encodeURIComponent(win.location.href);
-    activitiesMock.expects('onResult').never();
-    activitiesMock
-      .expects('openPopupWithMessaging')
-      .withExactArgs(
-        'addPreferredSource',
-        sandbox.match(
-          (url) =>
-            url.includes('/addpreferredsource') &&
-            url.includes('hl=en') &&
-            url.includes(`source=${encodedSource}`)
-        ),
-        '_blank',
-        sandbox.match({source: win.location.href}),
-        sandbox.match.object
-      )
-      .once()
-      .resolves();
+    const onResultSpy = vi.spyOn(runtime.activities(), 'onResult');
+    const openPopupSpy = vi
+      .spyOn(runtime.activities(), 'openPopupWithMessaging')
+      .mockResolvedValue();
 
     await flow.start();
+
+    expect(onResultSpy).not.toHaveBeenCalled();
+    expect(openPopupSpy).toHaveBeenCalledTimes(1);
+    expect(openPopupSpy).toHaveBeenCalledWith(
+      'addPreferredSource',
+      expect.toSatisfy(
+        (url) =>
+          url.includes('/addpreferredsource') &&
+          url.includes('hl=en') &&
+          url.includes(`source=${encodedSource}`)
+      ),
+      '_blank',
+      expect.objectContaining({source: win.location.href}),
+      expect.any(Object)
+    );
   });
 
   it('prefers explicit options.language over clientConfigManager', async () => {
     const customFlow = new AddPreferredSourceFlow(runtime, {language: 'de'});
-    activitiesMock.expects('onResult').never();
-    activitiesMock
-      .expects('openPopupWithMessaging')
-      .withExactArgs(
-        'addPreferredSource',
-        sandbox.match((url) => url.includes('hl=de')),
-        '_blank',
-        sandbox.match.object,
-        sandbox.match.object
-      )
-      .once()
-      .resolves();
+    const onResultSpy = vi.spyOn(runtime.activities(), 'onResult');
+    const openPopupSpy = vi
+      .spyOn(runtime.activities(), 'openPopupWithMessaging')
+      .mockResolvedValue();
 
     await customFlow.start();
+
+    expect(onResultSpy).not.toHaveBeenCalled();
+    expect(openPopupSpy).toHaveBeenCalledTimes(1);
+    expect(openPopupSpy).toHaveBeenCalledWith(
+      'addPreferredSource',
+      expect.toSatisfy((url) => url.includes('hl=de')),
+      '_blank',
+      expect.any(Object),
+      expect.any(Object)
+    );
   });
 
   it('passes custom language from clientConfigManager', async () => {
-    sandbox.stub(clientConfigManager, 'getLanguage').returns('fr-FR');
-    activitiesMock.expects('onResult').never();
-    activitiesMock
-      .expects('openPopupWithMessaging')
-      .withExactArgs(
-        'addPreferredSource',
-        sandbox.match((url) => url.includes('hl=fr-FR')),
-        '_blank',
-        sandbox.match.object,
-        sandbox.match.object
-      )
-      .once()
-      .resolves();
+    vi.spyOn(clientConfigManager, 'getLanguage').mockReturnValue('fr-FR');
+    const onResultSpy = vi.spyOn(runtime.activities(), 'onResult');
+    const openPopupSpy = vi
+      .spyOn(runtime.activities(), 'openPopupWithMessaging')
+      .mockResolvedValue();
 
     await flow.start();
+
+    expect(onResultSpy).not.toHaveBeenCalled();
+    expect(openPopupSpy).toHaveBeenCalledTimes(1);
+    expect(openPopupSpy).toHaveBeenCalledWith(
+      'addPreferredSource',
+      expect.toSatisfy((url) => url.includes('hl=fr-FR')),
+      '_blank',
+      expect.any(Object),
+      expect.any(Object)
+    );
   });
 
   describe('configurePending', () => {
@@ -108,7 +110,7 @@ describes.realWin('AddPreferredSourceFlow', (env) => {
     let port;
 
     beforeEach(() => {
-      onResponse = sandbox.spy();
+      onResponse = vi.fn();
       port = {
         acceptResult: () =>
           Promise.resolve({
@@ -122,18 +124,19 @@ describes.realWin('AddPreferredSourceFlow', (env) => {
             secureChannel: true,
           }),
       };
-      activitiesMock
-        .expects('onResult')
-        .withExactArgs(
-          'addPreferredSource',
-          sandbox.match((arg) => {
-            onResultCallback = arg;
-            return typeof arg === 'function';
-          })
-        )
-        .once();
+      const onResultSpy = vi
+        .spyOn(runtime.activities(), 'onResult')
+        .mockImplementation((_requestId, callback) => {
+          onResultCallback = callback;
+        });
 
       AddPreferredSourceFlow.configurePending(runtime, onResponse);
+
+      expect(onResultSpy).toHaveBeenCalledTimes(1);
+      expect(onResultSpy).toHaveBeenCalledWith(
+        'addPreferredSource',
+        expect.any(Function)
+      );
     });
 
     it('delivers parsed AddPreferredSourceResponse from verified popup port', async () => {
@@ -144,7 +147,8 @@ describes.realWin('AddPreferredSourceFlow', (env) => {
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS,
         'TestSite',
       ]);
-      expect(onResponse).to.have.been.calledOnceWithExactly(expected);
+      expect(onResponse).toHaveBeenCalledTimes(1);
+      expect(onResponse).toHaveBeenCalledWith(expected);
     });
 
     it('delivers parsed AddPreferredSourceResponse from verified redirect port', async () => {
@@ -167,7 +171,8 @@ describes.realWin('AddPreferredSourceFlow', (env) => {
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_ALREADY_ADDED,
         'TestSite',
       ]);
-      expect(onResponse).to.have.been.calledOnceWithExactly(expected);
+      expect(onResponse).toHaveBeenCalledTimes(1);
+      expect(onResponse).toHaveBeenCalledWith(expected);
     });
 
     it('ignores result when originVerified is false', async () => {
@@ -185,7 +190,7 @@ describes.realWin('AddPreferredSourceFlow', (env) => {
 
       await onResultCallback(port);
 
-      expect(onResponse).to.not.have.been.called;
+      expect(onResponse).not.toHaveBeenCalled();
     });
 
     it('ignores result when data is null or non-array', async () => {
@@ -199,7 +204,7 @@ describes.realWin('AddPreferredSourceFlow', (env) => {
 
       await onResultCallback(port);
 
-      expect(onResponse).to.not.have.been.called;
+      expect(onResponse).not.toHaveBeenCalled();
     });
 
     it('ignores result when acceptResult rejects on cancellation', async () => {
@@ -208,7 +213,7 @@ describes.realWin('AddPreferredSourceFlow', (env) => {
 
       await onResultCallback(port);
 
-      expect(onResponse).to.not.have.been.called;
+      expect(onResponse).not.toHaveBeenCalled();
     });
   });
 });

@@ -86,21 +86,21 @@ You can do this by adding this line to your hosts file (`/etc/hosts` on Mac or L
 
 Use the following npm commands:
 
-| Command                             | Description                                                                                                    |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **`npm start`** (or `npm run dev`)  | Runs `watch` and `serve` via Vite. Use this for standard local dev.                                            |
-| `./build_binaries.sh`               | Builds production, autopush, and qual binaries via Vite.                                                       |
-| `npm run check`                     | Runs ESLint and custom presubmit rules (`lint` + `check-rules`).                                               |
-| `npm run lint`                      | Validates code style and lint rules with ESLint.                                                               |
-| `npm run lint -- --fix`             | Fixes simple lint warnings/errors automatically.                                                               |
-| `npm run build`                     | Builds unminified dev bundles (`dist/*.max.js`) via Vite.                                                      |
-| `npm run clean`                     | Removes build output (`dist/` and `build/`).                                                                   |
-| `npm run watch`                     | Watches for changes in files and rebuilds automatically via Vite.                                              |
-| `npm test`                          | Runs unit tests in headless Chrome.                                                                            |
-| `npm run coverage`                  | Runs unit tests in code coverage mode. After running, the report will be available at test/coverage/index.html |
-| `npm run e2e`                       | Runs end-to-end tests in Chrome.                                                                               |
-| `npm run serve`                     | Serves local dev site on http://localhost:8000/ via Vite.                                                      |
-| `npm run serve -- --quiet`          | Same as `serve`, with logging silenced.                                                                        |
+| Command                            | Description                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **`npm start`** (or `npm run dev`) | Runs `watch` and `serve` via Vite. Use this for standard local dev.                                            |
+| `npm run build -- --minified`      | Builds minified production bundles (`dist/*.js`) via Vite.                                                     |
+| `npm run check`                    | Runs ESLint and custom presubmit rules (`lint` + `check-rules`).                                               |
+| `npm run lint`                     | Validates code style and lint rules with ESLint.                                                               |
+| `npm run lint -- --fix`            | Fixes simple lint warnings/errors automatically.                                                               |
+| `npm run build`                    | Builds unminified dev bundles (`dist/*.max.js`) via Vite.                                                      |
+| `npm run clean`                    | Removes build output (`dist/` and `build/`).                                                                   |
+| `npm run watch`                    | Watches for changes in files and rebuilds automatically via Vite.                                              |
+| `npm test`                         | Runs unit tests in headless Chromium via Vitest.                                                               |
+| `npm run coverage`                 | Runs unit tests in code coverage mode. After running, the report will be available at test/coverage/index.html |
+| `npm run e2e`                      | Runs end-to-end tests in Chromium via Playwright (or `./build_and_run_e2e.sh` to build binaries first).        |
+| `npm run serve`                    | Serves local dev site on http://localhost:8000/ via Vite.                                                      |
+| `npm run serve -- --quiet`         | Same as `serve`, with logging silenced.                                                                        |
 
 ## Manual testing
 

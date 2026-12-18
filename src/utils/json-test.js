@@ -21,14 +21,14 @@ describe('json', () => {
     it('should return object for valid json', () => {
       const json = '{"key": "value"}';
       const result = tryParseJson(json);
-      expect(result.key).to.equal('value');
+      expect(result.key).toBe('value');
     });
 
     it('should not throw and return undefined for invalid json', () => {
       const json = '{"key": "val';
-      expect(tryParseJson.bind(null, json)).to.not.throw;
+      expect(tryParseJson.bind(null, json)).not.toThrow();
       const result = tryParseJson(json);
-      expect(result).to.be.undefined;
+      expect(result).toBeUndefined();
     });
 
     it('should call onFailed for invalid and not call for valid json', () => {
@@ -42,35 +42,35 @@ describe('json', () => {
 
       const validJson = '{"key": "value"}';
       tryParseJson(validJson, onFailure);
-      expect(error).to.not.exist;
-      expect(onFailedCalled).to.be.false;
+      expect(error).toBeFalsy();
+      expect(onFailedCalled).toBe(false);
 
       const invalidJson = '{"key": "val';
       tryParseJson(invalidJson, onFailure);
-      expect(error).to.exist;
-      expect(onFailedCalled).to.be.true;
+      expect(error).toBeTruthy();
+      expect(onFailedCalled).toBe(true);
     });
   });
 
   describe('getPropertyFromJsonString', () => {
     it('gets value', () => {
       const value = getPropertyFromJsonString('{"x":1}', 'x');
-      expect(value).to.equal(1);
+      expect(value).toBe(1);
     });
 
     it('returns undefined if value is missing', () => {
       const value = getPropertyFromJsonString('{}', 'x');
-      expect(value).to.be.undefined;
+      expect(value).toBeUndefined();
     });
 
     it('returns false if value is false', () => {
       const value = getPropertyFromJsonString('{"x":false}', 'x');
-      expect(value).to.be.false;
+      expect(value).toBe(false);
     });
 
     it('returns undefined if json is invalid', () => {
       const value = getPropertyFromJsonString('...', 'x');
-      expect(value).to.be.undefined;
+      expect(value).toBeUndefined();
     });
   });
 });

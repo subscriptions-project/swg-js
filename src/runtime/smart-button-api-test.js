@@ -23,7 +23,7 @@ describes.realWin('SmartSubscriptionButtonApi', (env) => {
   let smartButton;
 
   beforeEach(() => {
-    addDefaultArguments = sandbox.fake();
+    addDefaultArguments = vi.fn();
     button = self.document.createElement('button');
     deps = {
       activities: () => ({
@@ -39,15 +39,15 @@ describes.realWin('SmartSubscriptionButtonApi', (env) => {
   });
 
   it('sets iframe attributes', () => {
-    expect(smartButton.iframe_.getAttribute('title')).to.equal(
+    expect(smartButton.iframe_.getAttribute('title')).toBe(
       'Subscribe with Google Button'
     );
-    expect(smartButton.iframe_.getAttribute('frameborder')).to.equal('0');
-    expect(smartButton.iframe_.getAttribute('scrolling')).to.equal('no');
+    expect(smartButton.iframe_.getAttribute('frameborder')).toBe('0');
+    expect(smartButton.iframe_.getAttribute('scrolling')).toBe('no');
   });
 
   it('defaults theme to Theme.LIGHT', () => {
-    expect(addDefaultArguments).to.be.calledWithExactly({
+    expect(addDefaultArguments).toHaveBeenCalledWith({
       publicationId: '...',
       theme: 'light',
       lang: 'en',

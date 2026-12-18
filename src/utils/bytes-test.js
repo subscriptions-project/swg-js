@@ -26,19 +26,19 @@ import {
 describe('stringToBytes', () => {
   it('should map a sample string appropriately', () => {
     const bytes = stringToBytes('abÿ');
-    expect(bytes.length).to.equal(3);
-    expect(bytes[0]).to.equal(97);
-    expect(bytes[1]).to.equal(98);
-    expect(bytes[2]).to.equal(255);
+    expect(bytes.length).toBe(3);
+    expect(bytes[0]).toBe(97);
+    expect(bytes[1]).toBe(98);
+    expect(bytes[2]).toBe(255);
   });
 
   it('should signal an error with a character >255', async () => {
-    expect(() => stringToBytes('ab☺')).to.throw();
+    expect(() => stringToBytes('ab☺')).toThrow();
   });
 
   it('should convert bytes array to string', () => {
     const str = bytesToString(new Uint8Array([102, 111, 111]));
-    expect(str).to.equal('foo');
+    expect(str).toBe('foo');
   });
 });
 
@@ -102,7 +102,7 @@ describe('utf8', () => {
 
   function encoderTest() {
     for (let i = 0; i < strings.length; i++) {
-      utf8EncodeSync(strings[i]).should.deep.equal(new Uint8Array(bytes[i]));
+      expect(utf8EncodeSync(strings[i])).toEqual(new Uint8Array(bytes[i]));
     }
   }
 
@@ -111,11 +111,11 @@ describe('utf8', () => {
       const data = strings[i];
       const utf8Bytes = utf8EncodeSync(data);
       const encoded = base64UrlEncodeFromBytes(utf8Bytes);
-      expect(encoded).not.to.equal(data);
-      expect(encoded).not.to.match(/[+/=]/g);
+      expect(encoded).not.toBe(data);
+      expect(encoded).not.toMatch(/[+/=]/g);
       const decodedUtf8Bytes = base64UrlDecodeToBytes(encoded);
       const decoded = utf8DecodeSync(decodedUtf8Bytes);
-      expect(decoded).to.equal(data);
+      expect(decoded).toBe(data);
     }
   }
 

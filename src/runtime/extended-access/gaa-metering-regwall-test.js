@@ -120,7 +120,6 @@ const SIGN_IN_WITH_GOOGLE_DECODED_JWT = {
 };
 
 describes.realWin('GaaMeteringRegwall', () => {
-  let clock;
   let logEvent;
   let microdata;
   let script;
@@ -130,25 +129,25 @@ describes.realWin('GaaMeteringRegwall', () => {
 
   beforeEach(() => {
     // Mock clock.
-    clock = sandbox.useFakeTimers();
+    vi.useFakeTimers();
 
     // Mock Google Sign-In API.
-    signOutFake = sandbox.fake.resolves();
+    signOutFake = vi.fn().mockResolvedValue();
     let authInstance;
     self.gapi = {
-      load: sandbox.fake((name, callback) => {
+      load: vi.fn((name, callback) => {
         callback();
       }),
       auth2: {
-        init: sandbox.fake(() => {
+        init: vi.fn(() => {
           authInstance = {
             signOut: signOutFake,
           };
         }),
-        getAuthInstance: sandbox.fake(() => authInstance),
+        getAuthInstance: vi.fn(() => authInstance),
       },
       signin2: {
-        render: sandbox.fake(),
+        render: vi.fn(),
       },
     };
 
@@ -156,34 +155,34 @@ describes.realWin('GaaMeteringRegwall', () => {
     self.google = {
       accounts: {
         id: {
-          initialize: sandbox.fake(),
-          renderButton: sandbox.fake(),
+          initialize: vi.fn(),
+          renderButton: vi.fn(),
         },
       },
     };
 
     // Mock SwG API.
-    logEvent = sandbox.fake();
+    logEvent = vi.fn();
     subscriptionsMock = {
-      triggerLoginRequest: sandbox.fake(),
+      triggerLoginRequest: vi.fn(),
       getEventManager: () => Promise.resolve({logEvent}),
     };
     self.SWG = {
-      push: sandbox.fake((callback) => void callback(subscriptionsMock)),
+      push: vi.fn((callback) => void callback(subscriptionsMock)),
     };
 
     // Mock query string.
-    sandbox.stub(QueryStringUtils, 'getQueryString');
-    QueryStringUtils.getQueryString.returns(
+    vi.spyOn(QueryStringUtils, 'getQueryString').mockImplementation(() => {});
+    QueryStringUtils.getQueryString.mockReturnValue(
       '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
     );
 
     // Mock window opener
-    sandbox.stub(self, 'open');
+    vi.spyOn(self, 'open').mockImplementation(() => {});
 
     // Mock console.warn & log methods.
-    sandbox.stub(self.console, 'warn');
-    sandbox.stub(self.console, 'log');
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
+    vi.spyOn(self.console, 'log').mockImplementation(() => {});
 
     // Add JSON-LD with a publisher name.
     script = self.document.createElement('script');
@@ -226,9 +225,6 @@ describes.realWin('GaaMeteringRegwall', () => {
     for (const style of styles) {
       style.remove();
     }
-
-    self.console.warn.restore();
-    self.console.log.restore();
   });
 
   /**
@@ -239,10 +235,10 @@ describes.realWin('GaaMeteringRegwall', () => {
    * }>} events
    */
   function expectAnalyticsEvents(events) {
-    expect(logEvent).to.have.callCount(events.length);
+    expect(logEvent).toHaveBeenCalledTimes(events.length);
     for (let i = 0; i < events.length; i++) {
       const {analyticsEvent, isFromUserAction} = events[i];
-      expect(logEvent.getCall(i)).to.be.calledWithExactly({
+      expect(logEvent).toHaveBeenNthCalledWith(i + 1, {
         eventType: analyticsEvent,
         eventOriginator: 1,
         isFromUserAction,
@@ -258,14 +254,14 @@ describes.realWin('GaaMeteringRegwall', () => {
       const descriptionEl = self.document.querySelector(
         '.gaa-metering-regwall--description'
       );
-      expect(descriptionEl.textContent).contains(PUBLISHER_NAME);
+      expect(descriptionEl.textContent).toContain(PUBLISHER_NAME);
     });
 
     it('does not render CASL blurb by default', () => {
       GaaMeteringRegwall.render_({iframeUrl: GSI_IFRAME_URL});
 
       const caslEl = self.document.querySelector('.gaa-metering-regwall--casl');
-      expect(caslEl).to.be.null;
+      expect(caslEl).toBeNull();
     });
 
     it('optionally renders CASL blurb', () => {
@@ -275,10 +271,10 @@ describes.realWin('GaaMeteringRegwall', () => {
       });
 
       const caslEl = self.document.querySelector('.gaa-metering-regwall--casl');
-      expect(caslEl.textContent).contains("Review The Scenic's CASL terms");
+      expect(caslEl.textContent).toContain("Review The Scenic's CASL terms");
 
       const caslLinkEl = caslEl.querySelector('a');
-      expect(caslLinkEl.href).contains(CASL_URL);
+      expect(caslLinkEl.href).toContain(CASL_URL);
     });
 
     it('focuses on modal title after the animation completes', () => {
@@ -289,7 +285,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       dialogEl.dispatchEvent(new Event('animationend'));
 
       const titleEl = self.document.getElementById(REGWALL_TITLE_ID);
-      expect(self.document.activeElement).to.equal(titleEl);
+      expect(self.document.activeElement).toBe(titleEl);
     });
 
     it('parses publisher name from microdata', () => {
@@ -304,7 +300,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       const descriptionEl = self.document.querySelector(
         '.gaa-metering-regwall--description'
       );
-      expect(descriptionEl.textContent).contains(PUBLISHER_NAME);
+      expect(descriptionEl.textContent).toContain(PUBLISHER_NAME);
     });
 
     it('throws if article metadata lacks a publisher name', () => {
@@ -314,7 +310,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       const showingRegwall = () =>
         GaaMeteringRegwall.render_({iframeUrl: GSI_IFRAME_URL});
 
-      expect(showingRegwall).to.throw(
+      expect(showingRegwall).toThrow(
         'Showcase articles must define a publisher name with either JSON-LD or Microdata.'
       );
     });
@@ -327,7 +323,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       const titleEl = self.document.querySelector(
         '.gaa-metering-regwall--title'
       );
-      expect(titleEl.textContent.trim()).to.equal(
+      expect(titleEl.textContent.trim()).toBe(
         I18N_STRINGS.SHOWCASE_REGWALL_TITLE['pt-br']
       );
     });
@@ -340,7 +336,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       const titleEl = self.document.querySelector(
         '.gaa-metering-regwall--title'
       );
-      expect(titleEl.textContent.trim()).to.equal(
+      expect(titleEl.textContent.trim()).toBe(
         I18N_STRINGS.SHOWCASE_REGWALL_TITLE['en']
       );
     });
@@ -351,21 +347,21 @@ describes.realWin('GaaMeteringRegwall', () => {
       GaaMeteringRegwall.render_({iframeUrl: GSI_IFRAME_URL});
 
       const iframeEl = self.document.getElementById(GOOGLE_SIGN_IN_IFRAME_ID);
-      expect(iframeEl.src).to.contain('?lang=pt-br');
+      expect(iframeEl.src).toContain('?lang=pt-br');
     });
 
     it('handles clicks on publisher sign in link', async () => {
       // Show Regwall.
       GaaMeteringRegwall.render_({iframeUrl: GSI_IFRAME_URL});
       await tick();
-      logEvent.resetHistory();
+      logEvent.mockClear();
 
       // Click publisher link to trigger a login request.
       const publisherSignInButtonEl = self.document.querySelector(
         '#swg-publisher-sign-in-button'
       );
       publisherSignInButtonEl.click();
-      expect(subscriptionsMock.triggerLoginRequest).to.be.calledWithExactly({
+      expect(subscriptionsMock.triggerLoginRequest).toHaveBeenCalledWith({
         linkRequested: false,
       });
       await tick();
@@ -383,12 +379,12 @@ describes.realWin('GaaMeteringRegwall', () => {
 
   describe('show', () => {
     beforeEach(() => {
-      renderSpy = sandbox.spy(GaaMeteringRegwall, 'render_');
+      renderSpy = vi.spyOn(GaaMeteringRegwall, 'render_');
     });
 
     it('passes iframeUrl to GaaMeteringRegwall.render_', () => {
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
-      expect(renderSpy).to.have.been.calledWithExactly({
+      expect(renderSpy).toHaveBeenCalledWith({
         iframeUrl: GSI_IFRAME_URL,
         caslUrl: undefined,
       });
@@ -397,7 +393,7 @@ describes.realWin('GaaMeteringRegwall', () => {
     it('optionally passes caslUrl to GaaMeteringRegwall.render_', () => {
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL, caslUrl: CASL_URL});
 
-      expect(renderSpy).to.have.been.calledWithExactly({
+      expect(renderSpy).toHaveBeenCalledWith({
         iframeUrl: GSI_IFRAME_URL,
         caslUrl: CASL_URL,
       });
@@ -415,7 +411,7 @@ describes.realWin('GaaMeteringRegwall', () => {
         gaaUser,
       });
 
-      expect(await gaaUserPromise).to.deep.equal(gaaUser);
+      expect(await gaaUserPromise).toEqual(gaaUser);
     });
 
     it('returns JWT, if it is available instead of the GAA User', async () => {
@@ -430,7 +426,7 @@ describes.realWin('GaaMeteringRegwall', () => {
         returnedJwt,
       });
 
-      expect(await returnedJwtPromise).to.deep.equal(returnedJwt);
+      expect(await returnedJwtPromise).toEqual(returnedJwt);
     });
 
     it('removes Regwall from DOM', async () => {
@@ -442,32 +438,32 @@ describes.realWin('GaaMeteringRegwall', () => {
 
       await GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
 
-      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).to.be.null;
+      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).toBeNull();
     });
 
     it('fails if GAA URL params are missing', () => {
       // Remove GAA URL params.
-      QueryStringUtils.getQueryString.restore();
+      QueryStringUtils.getQueryString.mockRestore();
 
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
 
-      expect(self.console.warn).to.have.been.calledWithExactly(
+      expect(self.console.warn).toHaveBeenCalledWith(
         '[swg-gaa.js:GaaMeteringRegwall.show]: URL needs fresh GAA params.'
       );
     });
 
     it('fails if GAA URL params are expired', () => {
       // Add GAA URL params with expiration of 7 seconds.
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=7'
       );
 
       // Move clock a little past 7 seconds.
-      clock.tick(7001);
+      vi.advanceTimersByTime(7001);
 
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
 
-      expect(self.console.warn).to.have.been.calledWithExactly(
+      expect(self.console.warn).toHaveBeenCalledWith(
         '[swg-gaa.js:GaaMeteringRegwall.show]: URL needs fresh GAA params.'
       );
     });
@@ -484,12 +480,12 @@ describes.realWin('GaaMeteringRegwall', () => {
       });
 
       // Reject promise.
-      await expect(gaaUserPromise).to.eventually.be.rejectedWith(
+      await expect(gaaUserPromise).rejects.toThrow(
         'Google Sign-In could not render'
       );
 
       // Remove Regwall from DOM.
-      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).to.be.null;
+      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).toBeNull();
     });
 
     it('logs Showcase impression events', async () => {
@@ -516,14 +512,14 @@ describes.realWin('GaaMeteringRegwall', () => {
 
   describe('showWithNativeRegistrationButton', () => {
     beforeEach(() => {
-      renderSpy = sandbox.spy(GaaMeteringRegwall, 'render_');
+      renderSpy = vi.spyOn(GaaMeteringRegwall, 'render_');
     });
 
     it('calls GaaMeteringRegwall.render_ with useNativeMode: true', () => {
       GaaMeteringRegwall.showWithNativeRegistrationButton({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
       });
-      expect(renderSpy).to.have.been.calledWithExactly({
+      expect(renderSpy).toHaveBeenCalledWith({
         iframeUrl: '',
         caslUrl: undefined,
         useNativeMode: true,
@@ -535,7 +531,7 @@ describes.realWin('GaaMeteringRegwall', () => {
         googleApiClientId: GOOGLE_API_CLIENT_ID,
         caslUrl: CASL_URL,
       });
-      expect(renderSpy).to.have.been.calledWithExactly({
+      expect(renderSpy).toHaveBeenCalledWith({
         iframeUrl: '',
         caslUrl: CASL_URL,
         useNativeMode: true,
@@ -547,18 +543,18 @@ describes.realWin('GaaMeteringRegwall', () => {
         GaaMeteringRegwall.showWithNativeRegistrationButton({
           googleApiClientId: GOOGLE_API_CLIENT_ID,
         });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
 
       // Click button.
       self.document.getElementById(SIGN_IN_WITH_GOOGLE_BUTTON_ID).click();
 
       // Simulate the click resolving.
-      const args = self.google.accounts.id.initialize.args;
+      const args = self.google.accounts.id.initialize.mock.calls;
       args[0][0].callback(SIGN_IN_WITH_GOOGLE_JWT);
 
       const gaaUser = await gaaUserPromise;
-      expect(gaaUser).to.deep.equal(SIGN_IN_WITH_GOOGLE_JWT);
-      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).to.be.null;
+      expect(gaaUser).toEqual(SIGN_IN_WITH_GOOGLE_JWT);
+      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).toBeNull();
     });
 
     it('resolves with a decoded jwt if rawJwt is false', async () => {
@@ -569,61 +565,61 @@ describes.realWin('GaaMeteringRegwall', () => {
         });
 
       // Mock JWT decoding function.
-      sandbox
-        .stub(JwtHelper.prototype, 'decode')
-        .returns(SIGN_IN_WITH_GOOGLE_DECODED_JWT);
+      vi.spyOn(JwtHelper.prototype, 'decode').mockReturnValue(
+        SIGN_IN_WITH_GOOGLE_DECODED_JWT
+      );
 
       // Click button.
       self.document.getElementById(SIGN_IN_WITH_GOOGLE_BUTTON_ID).click();
 
       // Simulate the click resolving
-      const args = self.google.accounts.id.initialize.args;
+      const args = self.google.accounts.id.initialize.mock.calls;
       args[0][0].callback(SIGN_IN_WITH_GOOGLE_JWT);
 
       await tick();
 
-      expect(await gaaUserPromise).to.equal(SIGN_IN_WITH_GOOGLE_DECODED_JWT);
-      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).to.be.null;
+      expect(await gaaUserPromise).toBe(SIGN_IN_WITH_GOOGLE_DECODED_JWT);
+      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).toBeNull();
     });
 
     it('handles Sign In with Google errors', async () => {
-      self.google.accounts.id.initialize = sandbox.fake.throws(
-        'Function not loaded'
-      );
+      self.google.accounts.id.initialize = vi.fn().mockImplementation(() => {
+        throw new Error('Function not loaded');
+      });
 
       const gaaUserPromise =
         GaaMeteringRegwall.showWithNativeRegistrationButton({
           googleApiClientId: GOOGLE_API_CLIENT_ID,
         });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Reject promise.
       await gaaUserPromise;
-      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).to.be.null;
+      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).toBeNull();
     });
 
     it('logs Sign In with Google errors when in debug mode', async () => {
       location.hash = '#swg.debug=1';
 
-      self.google.accounts.id.initialize = sandbox.fake.throws(
-        'Function not loaded'
-      );
+      self.google.accounts.id.initialize = vi.fn().mockImplementation(() => {
+        throw new Error('Function not loaded');
+      });
 
       const gaaUserPromise =
         GaaMeteringRegwall.showWithNativeRegistrationButton({
           googleApiClientId: GOOGLE_API_CLIENT_ID,
         });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Reject promise.
       await gaaUserPromise;
-      expect(self.console.log).to.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Regwall failed: Error: Function not loaded'
       );
-      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).to.be.null;
+      expect(self.document.getElementById(REGWALL_CONTAINER_ID)).toBeNull();
     });
 
     it('logs Showcase impression events', async () => {
@@ -655,7 +651,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       });
 
       // Simulate a click event from SIWG.
-      self.google.accounts.id.renderButton.args[0][1].click_listener();
+      self.google.accounts.id.renderButton.mock.calls[0][1].click_listener();
 
       await tick();
 
@@ -681,7 +677,7 @@ describes.realWin('GaaMeteringRegwall', () => {
     });
 
     it('handles failure to create button', async () => {
-      sandbox.stub(self.document, 'getElementById').returns(null);
+      vi.spyOn(self.document, 'getElementById').mockReturnValue(null);
 
       location.hash = '#swg.debug=1';
 
@@ -689,25 +685,25 @@ describes.realWin('GaaMeteringRegwall', () => {
         GaaMeteringRegwall.showWithNativeRegistrationButton({
           googleApiClientId: GOOGLE_API_CLIENT_ID,
         });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Reject promise.
       await gaaUserPromise;
-      expect(self.console.log).to.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Regwall failed: Error: Could not create native registration button.'
       );
 
-      self.document.getElementById.restore();
+      self.document.getElementById.mockRestore();
     });
   });
 
   describe('showWithNative3PRegistrationButton', () => {
     let createNative3PRegistrationButtonSpy;
     beforeEach(() => {
-      renderSpy = sandbox.spy(GaaMeteringRegwall, 'render_');
-      createNative3PRegistrationButtonSpy = sandbox.spy(
+      renderSpy = vi.spyOn(GaaMeteringRegwall, 'render_');
+      createNative3PRegistrationButtonSpy = vi.spyOn(
         GaaMeteringRegwall,
         'createNative3PRegistrationButton'
       );
@@ -718,9 +714,7 @@ describes.realWin('GaaMeteringRegwall', () => {
         authorizationUrl: GOOGLE_3P_AUTH_URL,
       });
 
-      expect(
-        createNative3PRegistrationButtonSpy
-      ).to.have.been.calledWithExactly({
+      expect(createNative3PRegistrationButtonSpy).toHaveBeenCalledWith({
         authorizationUrl: GOOGLE_3P_AUTH_URL,
       });
     });
@@ -729,7 +723,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       GaaMeteringRegwall.showWithNative3PRegistrationButton({
         authorizationUrl: GOOGLE_3P_AUTH_URL,
       });
-      expect(renderSpy).to.have.been.calledWithExactly({
+      expect(renderSpy).toHaveBeenCalledWith({
         iframeUrl: '',
         caslUrl: undefined,
         useNativeMode: true,
@@ -741,7 +735,7 @@ describes.realWin('GaaMeteringRegwall', () => {
         authorizationUrl: GOOGLE_3P_AUTH_URL,
         caslUrl: CASL_URL,
       });
-      expect(renderSpy).to.have.been.calledWithExactly({
+      expect(renderSpy).toHaveBeenCalledWith({
         iframeUrl: '',
         caslUrl: CASL_URL,
         useNativeMode: true,
@@ -781,7 +775,7 @@ describes.realWin('GaaMeteringRegwall', () => {
 
       // Click button.
       self.document.getElementById(GOOGLE_3P_SIGN_IN_BUTTON_ID).click();
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Verify analytics event.
@@ -801,23 +795,23 @@ describes.realWin('GaaMeteringRegwall', () => {
         GaaMeteringRegwall.createNativeRegistrationButton({
           googleApiClientId: GOOGLE_API_CLIENT_ID,
         })
-      ).to.be.undefined;
+      ).toBeUndefined();
     });
 
     it('renders Google Sign-In button', async () => {
       GaaMeteringRegwall.render_({useNativeMode: true});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       GaaMeteringRegwall.createNativeRegistrationButton({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
-      const argsInit = self.google.accounts.id.initialize.args;
-      expect(typeof argsInit[0][0].callback).to.equal('function');
-      expect(argsInit).to.deep.equal([
+      const argsInit = self.google.accounts.id.initialize.mock.calls;
+      expect(typeof argsInit[0][0].callback).toBe('function');
+      expect(argsInit).toEqual([
         [
           {
             /* eslint-disable google-camelcase/google-camelcase */
@@ -828,8 +822,8 @@ describes.realWin('GaaMeteringRegwall', () => {
         ],
       ]);
 
-      const argsRender = self.google.accounts.id.renderButton.args;
-      expect(argsRender).to.deep.equal([
+      const argsRender = self.google.accounts.id.renderButton.mock.calls;
+      expect(argsRender).toEqual([
         [
           self.document.getElementById(SIGN_IN_WITH_GOOGLE_BUTTON_ID),
           {
@@ -847,17 +841,17 @@ describes.realWin('GaaMeteringRegwall', () => {
       self.document.documentElement.lang = 'pt-br';
 
       GaaMeteringRegwall.render_({useNativeMode: true});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       GaaMeteringRegwall.createNativeRegistrationButton({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['pt-br']
       );
     });
@@ -866,42 +860,42 @@ describes.realWin('GaaMeteringRegwall', () => {
       self.document.documentElement.lang = 'non-supported';
 
       GaaMeteringRegwall.render_({useNativeMode: true});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       GaaMeteringRegwall.createNativeRegistrationButton({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['en']
       );
     });
 
     it('resolves with GAA user', async () => {
       GaaMeteringRegwall.render_({useNativeMode: true});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Show button.
       const gaaUserPromise = GaaMeteringRegwall.createNativeRegistrationButton({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Click button.
       self.document.getElementById(SIGN_IN_WITH_GOOGLE_BUTTON_ID).click();
 
       // Simulate the click resolving.
-      const args = self.google.accounts.id.initialize.args;
+      const args = self.google.accounts.id.initialize.mock.calls;
       args[0][0].callback(SIGN_IN_WITH_GOOGLE_JWT);
 
       // Send JWT.
-      expect(await gaaUserPromise).to.deep.equal(SIGN_IN_WITH_GOOGLE_JWT);
+      expect(await gaaUserPromise).toEqual(SIGN_IN_WITH_GOOGLE_JWT);
     });
   });
 
@@ -911,12 +905,12 @@ describes.realWin('GaaMeteringRegwall', () => {
         GaaMeteringRegwall.createNative3PRegistrationButton({
           authorizationUrl: GOOGLE_3P_AUTH_URL,
         })
-      ).to.be.undefined;
+      ).toBeUndefined();
     });
 
     it('renders third party Google Sign-In button', async () => {
       GaaMeteringRegwall.render_({useNativeMode: true});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       GaaMeteringRegwall.createNative3PRegistrationButton({
@@ -927,14 +921,14 @@ describes.realWin('GaaMeteringRegwall', () => {
         '#' + GOOGLE_3P_SIGN_IN_BUTTON_ID
       );
       assert(buttonDiv);
-      expect(buttonDiv.tabIndex).to.equal(0);
+      expect(buttonDiv.tabIndex).toBe(0);
     });
 
     it('renders supported i18n languages', async () => {
       self.document.documentElement.lang = 'pt-br';
 
       GaaMeteringRegwall.render_({useNativeMode: true});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       GaaMeteringRegwall.createNative3PRegistrationButton({
@@ -942,7 +936,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       });
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['pt-br']
       );
     });
@@ -951,7 +945,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       self.document.documentElement.lang = 'non-supported';
 
       GaaMeteringRegwall.render_({useNativeMode: true});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       GaaMeteringRegwall.createNative3PRegistrationButton({
@@ -959,7 +953,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       });
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['en']
       );
     });
@@ -967,7 +961,7 @@ describes.realWin('GaaMeteringRegwall', () => {
     it('should open an authorizationUrl in the same window on click', async () => {
       // Show button.
       GaaMeteringRegwall.render_({useNativeMode: true});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       GaaMeteringRegwall.createNative3PRegistrationButton({
@@ -976,13 +970,10 @@ describes.realWin('GaaMeteringRegwall', () => {
 
       // Click button.
       self.document.getElementById(GOOGLE_3P_SIGN_IN_BUTTON_ID).click();
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
-      expect(self.open).to.have.been.calledWithExactly(
-        GOOGLE_3P_AUTH_URL,
-        '_parent'
-      );
+      expect(self.open).toHaveBeenCalledWith(GOOGLE_3P_AUTH_URL, '_parent');
     });
   });
 
@@ -993,20 +984,20 @@ describes.realWin('GaaMeteringRegwall', () => {
       }
 
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
-      expect(findRegwallInDocument()).to.not.be.null;
+      expect(findRegwallInDocument()).not.toBeNull();
 
       GaaMeteringRegwall.remove();
-      expect(findRegwallInDocument()).to.be.null;
+      expect(findRegwallInDocument()).toBeNull();
     });
   });
 
   describe('signOut', () => {
     it('tells GSI to sign user out', async () => {
       const promise = GaaMeteringRegwall.signOut();
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await promise;
 
-      expect(signOutFake).to.be.called;
+      expect(signOutFake).toHaveBeenCalled();
     });
   });
 
@@ -1016,7 +1007,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       const mockIframeEl = self.document.createElement('div');
       mockIframeEl.id = GOOGLE_SIGN_IN_IFRAME_ID;
       mockIframeEl.contentWindow = {
-        postMessage: sandbox.fake(),
+        postMessage: vi.fn(),
       };
       self.document.body.appendChild(mockIframeEl);
 
@@ -1026,7 +1017,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       });
       mockIframeEl.onload();
 
-      expect(mockIframeEl.contentWindow.postMessage).to.be.calledWithExactly(
+      expect(mockIframeEl.contentWindow.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_INTRODUCTION,
           stamp: POST_MESSAGE_STAMP,
@@ -1041,7 +1032,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       // Show Regwall.
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
       await tick();
-      logEvent.resetHistory();
+      logEvent.mockClear();
 
       // Send button click post message.
       postMessage({
@@ -1051,7 +1042,7 @@ describes.realWin('GaaMeteringRegwall', () => {
 
       // Wait for logging.
       await new Promise((resolve) => {
-        logEvent = sandbox.fake(resolve);
+        logEvent = vi.fn(resolve);
       });
 
       // Verify analytics event.
@@ -1067,7 +1058,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       // Show Regwall.
       GaaMeteringRegwall.show({iframeUrl: SIWG_IFRAME_URL});
       await tick();
-      logEvent.resetHistory();
+      logEvent.mockClear();
 
       // Send button click post message.
       postMessage({
@@ -1077,7 +1068,7 @@ describes.realWin('GaaMeteringRegwall', () => {
 
       // Wait for logging.
       await new Promise((resolve) => {
-        logEvent = sandbox.fake(resolve);
+        logEvent = vi.fn(resolve);
       });
 
       // Verify analytics event.
@@ -1093,7 +1084,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       // Show Regwall.
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
       await tick();
-      logEvent.resetHistory();
+      logEvent.mockClear();
 
       // Send button click post message.
       postMessage({
@@ -1103,7 +1094,7 @@ describes.realWin('GaaMeteringRegwall', () => {
 
       // Wait for logging.
       await new Promise((resolve) => {
-        logEvent = sandbox.fake(resolve);
+        logEvent = vi.fn(resolve);
       });
 
       // Verify analytics event.
@@ -1117,7 +1108,7 @@ describes.realWin('GaaMeteringRegwall', () => {
     });
 
     it('only logs click once if show is called multiple times', async () => {
-      logEvent = sandbox.fake();
+      logEvent = vi.fn();
 
       // Show Regwall.
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
@@ -1127,7 +1118,7 @@ describes.realWin('GaaMeteringRegwall', () => {
       GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
       await tick();
 
-      logEvent.resetHistory();
+      logEvent.mockClear();
 
       const messageListener = new Promise((resolve) => {
         addEventListener('message', resolve);
@@ -1153,7 +1144,7 @@ describes.realWin('GaaMeteringRegwall', () => {
 
   describe('getPublisherNameFromPageConfig_', () => {
     it('gets the publisher name from object page config', () => {
-      expect(GaaMeteringRegwall.getPublisherNameFromPageConfig_()).to.equal(
+      expect(GaaMeteringRegwall.getPublisherNameFromPageConfig_()).toBe(
         PUBLISHER_NAME
       );
     });
@@ -1165,7 +1156,7 @@ describes.realWin('GaaMeteringRegwall', () => {
         </script>
       `;
 
-      expect(GaaMeteringRegwall.getPublisherNameFromPageConfig_()).to.equal(
+      expect(GaaMeteringRegwall.getPublisherNameFromPageConfig_()).toBe(
         PUBLISHER_NAME
       );
     });
@@ -1180,7 +1171,7 @@ describes.realWin('GaaMeteringRegwall', () => {
         </script>
       `;
 
-      expect(GaaMeteringRegwall.getPublisherNameFromPageConfig_()).to.equal(
+      expect(GaaMeteringRegwall.getPublisherNameFromPageConfig_()).toBe(
         PUBLISHER_NAME
       );
     });

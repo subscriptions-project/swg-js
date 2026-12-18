@@ -42,28 +42,28 @@ describes.realWin('LoadingView', (env) => {
     });
 
     it('should have rendered the loading indicator in <BODY>', () => {
-      expect(loadingView).to.exist;
-      assert.isFunction(loadingView.show);
-      assert.isFunction(loadingView.hide);
+      expect(loadingView).toBeTruthy();
+      expect(typeof loadingView.show).toBe('function');
+      expect(typeof loadingView.hide).toBe('function');
 
       // Should have injected styles applied.
       const loadingTagStyles = win.getComputedStyle(loadingContainer);
 
-      expect(loadingTagStyles.bottom).to.equal('0px');
+      expect(loadingTagStyles.bottom).toBe('0px');
     });
 
     it('should have hidden loading indicator', () => {
-      expect(loadingContainer.getAttribute('style')).to.equal(hiddenStyle);
+      expect(loadingContainer.getAttribute('style')).toBe(hiddenStyle);
     });
 
     it('should show the loading indicator when called show()', () => {
       loadingView.show();
-      expect(loadingContainer.getAttribute('style')).to.equal('');
+      expect(loadingContainer.getAttribute('style')).toBe('');
     });
 
     it('should have hidden loading indicator when called hide()', () => {
       loadingView.hide();
-      expect(loadingContainer.getAttribute('style')).to.equal(hiddenStyle);
+      expect(loadingContainer.getAttribute('style')).toBe(hiddenStyle);
     });
   });
 
@@ -75,8 +75,8 @@ describes.realWin('LoadingView', (env) => {
     });
 
     it('adds additionalClasses to loading container', () => {
-      expect(loadingContainer).to.have.class('foo');
-      expect(loadingContainer).to.have.class('bar');
+      expect(loadingContainer.classList.contains('foo')).toBe(true);
+      expect(loadingContainer.classList.contains('bar')).toBe(true);
     });
   });
 });

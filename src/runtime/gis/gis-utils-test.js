@@ -23,7 +23,7 @@ import {
 import {InterventionType} from '../../api/intervention-type';
 import {XhrFetcher} from '../fetcher';
 
-describes.sandboxed('gis-utils', () => {
+describe('gis-utils', () => {
   describe('getGisMode', () => {
     let gisInteropManagerReady;
     let gisInteropManagerNotReady;
@@ -46,7 +46,7 @@ describes.sandboxed('gis-utils', () => {
           InterventionType.TYPE_REGISTRATION_WALL,
           gisInteropManagerNotReady
         )
-      ).to.equal(GisMode.GisModeDisabled);
+      ).toBe(GisMode.GisModeDisabled);
     });
 
     it('returns GisModeDisabled when action is not TYPE_REGISTRATION_WALL', () => {
@@ -55,7 +55,7 @@ describes.sandboxed('gis-utils', () => {
           InterventionType.TYPE_NEWSLETTER_SIGNUP,
           gisInteropManagerReady
         )
-      ).to.equal(GisMode.GisModeDisabled);
+      ).toBe(GisMode.GisModeDisabled);
     });
 
     it('returns GisModeOverlay when action is TYPE_REGISTRATION_WALL and gisInteropManager is ready', () => {
@@ -64,7 +64,7 @@ describes.sandboxed('gis-utils', () => {
           InterventionType.TYPE_REGISTRATION_WALL,
           gisInteropManagerReady
         )
-      ).to.equal(GisMode.GisModeOverlay);
+      ).toBe(GisMode.GisModeOverlay);
     });
 
     it('returns GisModeOverlay when gisInterop parameter is true, even if gisInteropManager is not ready', () => {
@@ -74,7 +74,7 @@ describes.sandboxed('gis-utils', () => {
           gisInteropManagerNotReady,
           true
         )
-      ).to.equal(GisMode.GisModeOverlay);
+      ).toBe(GisMode.GisModeOverlay);
     });
 
     it('returns GisModeOverlay when gisInteropManager.isConnectionExpected() is true', () => {
@@ -87,7 +87,7 @@ describes.sandboxed('gis-utils', () => {
           InterventionType.TYPE_REGISTRATION_WALL,
           managerWithExpectedConnection
         )
-      ).to.equal(GisMode.GisModeOverlay);
+      ).toBe(GisMode.GisModeOverlay);
     });
   });
 
@@ -99,11 +99,11 @@ describes.sandboxed('gis-utils', () => {
 
     beforeEach(() => {
       storageMock = {
-        get: sandbox.stub().resolves('fakeSwgUserToken'),
-        set: sandbox.stub().resolves(),
+        get: vi.fn().mockResolvedValue('fakeSwgUserToken'),
+        set: vi.fn().mockResolvedValue(),
       };
       entitlementsManagerMock = {
-        updateEntitlements: sandbox.stub().resolves(),
+        updateEntitlements: vi.fn().mockResolvedValue(),
       };
       deps = {
         win: () => globalThis,
@@ -114,9 +114,11 @@ describes.sandboxed('gis-utils', () => {
         entitlementsManager: () => entitlementsManagerMock,
       };
 
-      sendPostStub = sandbox.stub(XhrFetcher.prototype, 'sendPost').resolves({
-        swgUserToken: 'newSwgUserToken',
-      });
+      sendPostStub = vi
+        .spyOn(XhrFetcher.prototype, 'sendPost')
+        .mockResolvedValue({
+          swgUserToken: 'newSwgUserToken',
+        });
     });
 
     it('constructs URL correctly and calls sendPost', async () => {
@@ -128,18 +130,18 @@ describes.sandboxed('gis-utils', () => {
 
       await mixRrmGisTokens(deps, params);
 
-      expect(sendPostStub).to.have.been.calledOnce;
-      const [url, message] = sendPostStub.firstCall.args;
+      expect(sendPostStub).toHaveBeenCalledTimes(1);
+      const [url, message] = sendPostStub.mock.calls[0];
 
-      expect(url).to.contain('/publication/pub1/mixrrmgistokens');
-      expect(url).to.contain('sut=fakeSwgUserToken');
-      expect(url).to.contain('id_token=fakeIdToken');
-      expect(url).to.contain('gis_client_id=fakeClientId');
-      expect(url).to.contain('gis_origin=fakeGisOrigin');
-      expect(url).to.contain('rrm_origin=');
+      expect(url).toContain('/publication/pub1/mixrrmgistokens');
+      expect(url).toContain('sut=fakeSwgUserToken');
+      expect(url).toContain('id_token=fakeIdToken');
+      expect(url).toContain('gis_client_id=fakeClientId');
+      expect(url).toContain('gis_origin=fakeGisOrigin');
+      expect(url).toContain('rrm_origin=');
 
-      expect(message.toArray()).to.deep.equal([]);
-      expect(message.label()).to.equal('MixRrmGisTokens');
+      expect(message.toArray()).toEqual([]);
+      expect(message.label()).toBe('MixRrmGisTokens');
     });
 
     it('returns the response without updating entitlements', async () => {
@@ -150,9 +152,8 @@ describes.sandboxed('gis-utils', () => {
 
       const response = await mixRrmGisTokens(deps, params);
 
-      expect(response.swgUserToken).to.equal('newSwgUserToken');
-      expect(entitlementsManagerMock.updateEntitlements).to.not.have.been
-        .called;
+      expect(response.swgUserToken).toBe('newSwgUserToken');
+      expect(entitlementsManagerMock.updateEntitlements).not.toHaveBeenCalled();
     });
   });
 
@@ -167,29 +168,29 @@ describes.sandboxed('gis-utils', () => {
 
     beforeEach(() => {
       managerMock = {
-        isRegwallClickPending: sandbox.stub().returns(false),
-        setRegwallClickPending: sandbox.stub(),
-        triggerCompleteLogin: sandbox.stub().resolves(false),
+        isRegwallClickPending: vi.fn().mockReturnValue(false),
+        setRegwallClickPending: vi.fn(),
+        triggerCompleteLogin: vi.fn().mockResolvedValue(false),
       };
 
       loadingViewMock = {
-        show: sandbox.stub(),
-        hide: sandbox.stub(),
+        show: vi.fn(),
+        hide: vi.fn(),
       };
 
       containerMock = {
         style: {
-          setProperty: sandbox.stub(),
+          setProperty: vi.fn(),
         },
       };
 
       entitlementsManagerMock = {
-        updateEntitlements: sandbox.stub().resolves(),
+        updateEntitlements: vi.fn().mockResolvedValue(),
       };
 
       dialogMock = {
-        getLoadingView: sandbox.stub().returns(loadingViewMock),
-        getContainer: sandbox.stub().returns(containerMock),
+        getLoadingView: vi.fn().mockReturnValue(loadingViewMock),
+        getContainer: vi.fn().mockReturnValue(containerMock),
       };
 
       deps = {
@@ -198,66 +199,70 @@ describes.sandboxed('gis-utils', () => {
           getPublicationId: () => 'pub1',
         }),
         storage: () => ({
-          get: sandbox.stub().resolves('fakeSwgUserToken'),
-          set: sandbox.stub().resolves(),
+          get: vi.fn().mockResolvedValue('fakeSwgUserToken'),
+          set: vi.fn().mockResolvedValue(),
         }),
         entitlementsManager: () => entitlementsManagerMock,
-        gisInteropManager: sandbox.stub().returns(managerMock),
-        dialogManager: sandbox.stub().returns({
-          getDialog: sandbox.stub().returns(dialogMock),
+        gisInteropManager: vi.fn().mockReturnValue(managerMock),
+        dialogManager: vi.fn().mockReturnValue({
+          getDialog: vi.fn().mockReturnValue(dialogMock),
         }),
       };
 
-      sendPostStub = sandbox.stub(XhrFetcher.prototype, 'sendPost').resolves({
-        swgUserToken: 'newSwgUserToken',
-      });
+      sendPostStub = vi
+        .spyOn(XhrFetcher.prototype, 'sendPost')
+        .mockResolvedValue({
+          swgUserToken: 'newSwgUserToken',
+        });
     });
 
     it('handles Regwall flow successfully', async () => {
-      managerMock.isRegwallClickPending.returns(true);
-      managerMock.triggerCompleteLogin.resolves(true);
+      managerMock.isRegwallClickPending.mockReturnValue(true);
+      managerMock.triggerCompleteLogin.mockResolvedValue(true);
 
       const response = {credential: 'fakeIdToken'};
       const params = {gisClientId: 'fakeClientId'};
 
       const result = await processGisCredentialInternal(deps, response, params);
 
-      expect(result).to.deep.equal({fromRrm: true});
-      expect(loadingViewMock.show).to.have.been.calledOnce;
-      expect(containerMock.style.setProperty).to.have.been.calledWith(
+      expect(result).toEqual({fromRrm: true});
+      expect(loadingViewMock.show).toHaveBeenCalledTimes(1);
+      expect(containerMock.style.setProperty).toHaveBeenCalledWith(
         'display',
         'none',
         'important'
       );
-      expect(managerMock.setRegwallClickPending).to.have.been.calledWith(false);
-      expect(managerMock.triggerCompleteLogin).to.have.been.calledWith(
+      expect(managerMock.setRegwallClickPending).toHaveBeenCalledWith(false);
+      expect(managerMock.triggerCompleteLogin).toHaveBeenCalledWith(
         'newSwgUserToken'
       );
       // Should NOT hide loading view because keepLoading should be true
-      expect(loadingViewMock.hide).to.not.have.been.called;
+      expect(loadingViewMock.hide).not.toHaveBeenCalled();
       // The regwall refreshes entitlements after it completes the login.
-      expect(entitlementsManagerMock.updateEntitlements).to.not.have.been
-        .called;
+      expect(entitlementsManagerMock.updateEntitlements).not.toHaveBeenCalled();
     });
 
     it('handles Regwall flow failure in triggerCompleteLogin', async () => {
-      managerMock.isRegwallClickPending.returns(true);
-      managerMock.triggerCompleteLogin.resolves(false); // Failed to handle
+      managerMock.isRegwallClickPending.mockReturnValue(true);
+      managerMock.triggerCompleteLogin.mockResolvedValue(false); // Failed to handle
 
       const response = {credential: 'fakeIdToken'};
       const params = {gisClientId: 'fakeClientId'};
 
       const result = await processGisCredentialInternal(deps, response, params);
 
-      expect(result).to.deep.equal({fromRrm: false});
-      expect(loadingViewMock.show).to.have.been.calledOnce;
-      expect(managerMock.setRegwallClickPending).to.have.been.calledWith(false);
-      expect(
-        entitlementsManagerMock.updateEntitlements
-      ).to.have.been.calledOnceWith('newSwgUserToken');
+      expect(result).toEqual({fromRrm: false});
+      expect(loadingViewMock.show).toHaveBeenCalledTimes(1);
+      expect(managerMock.setRegwallClickPending).toHaveBeenCalledWith(false);
+      expect(entitlementsManagerMock.updateEntitlements).toHaveBeenCalledTimes(
+        1
+      );
+      expect(entitlementsManagerMock.updateEntitlements).toHaveBeenCalledWith(
+        'newSwgUserToken'
+      );
       // Should hide loading view because keepLoading should be false
-      expect(loadingViewMock.hide).to.have.been.calledOnce;
-      expect(containerMock.style.setProperty).to.have.been.calledWith(
+      expect(loadingViewMock.hide).toHaveBeenCalledTimes(1);
+      expect(containerMock.style.setProperty).toHaveBeenCalledWith(
         'display',
         'block',
         'important'
@@ -265,57 +270,59 @@ describes.sandboxed('gis-utils', () => {
     });
 
     it('handles Regwall flow when no swgUserToken is returned', async () => {
-      managerMock.isRegwallClickPending.returns(true);
-      sendPostStub.resolves({});
+      managerMock.isRegwallClickPending.mockReturnValue(true);
+      sendPostStub.mockResolvedValue({});
 
       const response = {credential: 'fakeIdToken'};
       const params = {gisClientId: 'fakeClientId'};
 
       const result = await processGisCredentialInternal(deps, response, params);
 
-      expect(result).to.deep.equal({fromRrm: false});
-      expect(loadingViewMock.show).to.have.been.calledOnce;
-      expect(managerMock.setRegwallClickPending).to.have.been.calledWith(false);
-      expect(managerMock.triggerCompleteLogin).to.not.have.been.called;
-      expect(entitlementsManagerMock.updateEntitlements).to.not.have.been
-        .called;
-      expect(loadingViewMock.hide).to.have.been.calledOnce;
+      expect(result).toEqual({fromRrm: false});
+      expect(loadingViewMock.show).toHaveBeenCalledTimes(1);
+      expect(managerMock.setRegwallClickPending).toHaveBeenCalledWith(false);
+      expect(managerMock.triggerCompleteLogin).not.toHaveBeenCalled();
+      expect(entitlementsManagerMock.updateEntitlements).not.toHaveBeenCalled();
+      expect(loadingViewMock.hide).toHaveBeenCalledTimes(1);
     });
 
     it('handles Non-Regwall flow', async () => {
-      managerMock.isRegwallClickPending.returns(false);
+      managerMock.isRegwallClickPending.mockReturnValue(false);
 
       const response = {credential: 'fakeIdToken'};
       const params = {gisClientId: 'fakeClientId'};
 
       const result = await processGisCredentialInternal(deps, response, params);
 
-      expect(result).to.deep.equal({fromRrm: false});
-      expect(loadingViewMock.show).to.not.have.been.called;
-      expect(containerMock.style.setProperty).to.not.have.been.called;
-      expect(managerMock.setRegwallClickPending).to.not.have.been.called;
-      expect(managerMock.triggerCompleteLogin).to.not.have.been.called;
-      expect(
-        entitlementsManagerMock.updateEntitlements
-      ).to.have.been.calledOnceWith('newSwgUserToken');
+      expect(result).toEqual({fromRrm: false});
+      expect(loadingViewMock.show).not.toHaveBeenCalled();
+      expect(containerMock.style.setProperty).not.toHaveBeenCalled();
+      expect(managerMock.setRegwallClickPending).not.toHaveBeenCalled();
+      expect(managerMock.triggerCompleteLogin).not.toHaveBeenCalled();
+      expect(entitlementsManagerMock.updateEntitlements).toHaveBeenCalledTimes(
+        1
+      );
+      expect(entitlementsManagerMock.updateEntitlements).toHaveBeenCalledWith(
+        'newSwgUserToken'
+      );
       // Should NOT manipulate loading view
-      expect(loadingViewMock.hide).to.not.have.been.called;
+      expect(loadingViewMock.hide).not.toHaveBeenCalled();
     });
 
     it('cleans up UI on error', async () => {
-      managerMock.isRegwallClickPending.returns(true);
-      sendPostStub.rejects(new Error('Network error'));
+      managerMock.isRegwallClickPending.mockReturnValue(true);
+      sendPostStub.mockRejectedValue(new Error('Network error'));
 
       const response = {credential: 'fakeIdToken'};
       const params = {gisClientId: 'fakeClientId'};
 
       await expect(
         processGisCredentialInternal(deps, response, params)
-      ).to.eventually.be.rejectedWith('Network error');
+      ).rejects.toThrow('Network error');
 
       // Should hide loading view and restore container
-      expect(loadingViewMock.hide).to.have.been.calledOnce;
-      expect(containerMock.style.setProperty).to.have.been.calledWith(
+      expect(loadingViewMock.hide).toHaveBeenCalledTimes(1);
+      expect(containerMock.style.setProperty).toHaveBeenCalledWith(
         'display',
         'block',
         'important'

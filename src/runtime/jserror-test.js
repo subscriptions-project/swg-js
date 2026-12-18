@@ -27,7 +27,7 @@ describes.realWin('JsError', (env) => {
     doc = env.win.document;
     jsError = new JsError(resolveDoc(doc));
     elements = [];
-    sandbox.stub(doc, 'createElement').callsFake((name) => {
+    vi.spyOn(doc, 'createElement').mockImplementation((name) => {
       const element = {name};
       elements.push(element);
       return element;
@@ -38,18 +38,16 @@ describes.realWin('JsError', (env) => {
     const error = new Error('broken');
 
     await jsError.error(error);
-    expect(elements).to.have.length(1);
-    expect(elements[0].name).to.equal('img');
+    expect(elements).toHaveLength(1);
+    expect(elements[0].name).toBe('img');
     const src = parseUrl(elements[0].src);
     const params = parseQueryString(src.search);
-    expect(src.origin).to.equal('https://news.google.com');
-    expect(src.pathname).to.equal('/swg/_/SubscribewithgoogleClientUi/jserror');
-    expect(params['script']).to.equal(
-      'https://news.google.com/swg/js/v1/swg.js'
-    );
-    expect(params['error']).to.equal('Error: broken');
-    expect(params['trace']).to.match(/browserify.js/);
-    expect(error.reported).to.be.true;
+    expect(src.origin).toBe('https://news.google.com');
+    expect(src.pathname).toBe('/swg/_/SubscribewithgoogleClientUi/jserror');
+    expect(params['script']).toBe('https://news.google.com/swg/js/v1/swg.js');
+    expect(params['error']).toBe('Error: broken');
+    expect(params['trace']).toMatch(/jserror-test\.js/);
+    expect(error.reported).toBe(true);
   });
 
   it('should ignore an already reported error', async () => {
@@ -57,54 +55,48 @@ describes.realWin('JsError', (env) => {
     error.reported = true;
 
     await jsError.error(error);
-    expect(elements).to.have.length(0);
+    expect(elements).toHaveLength(0);
   });
 
   it('should concatenate all args', async () => {
     const error = new Error('broken');
 
     await jsError.error('A', error, 'B');
-    expect(elements).to.have.length(1);
-    expect(elements[0].name).to.equal('img');
+    expect(elements).toHaveLength(1);
+    expect(elements[0].name).toBe('img');
     const src = parseUrl(elements[0].src);
     const params = parseQueryString(src.search);
-    expect(src.origin).to.equal('https://news.google.com');
-    expect(src.pathname).to.equal('/swg/_/SubscribewithgoogleClientUi/jserror');
-    expect(params['script']).to.equal(
-      'https://news.google.com/swg/js/v1/swg.js'
-    );
-    expect(params['error']).to.equal('Error: A B: broken');
-    expect(params['trace']).to.match(/browserify.js/);
+    expect(src.origin).toBe('https://news.google.com');
+    expect(src.pathname).toBe('/swg/_/SubscribewithgoogleClientUi/jserror');
+    expect(params['script']).toBe('https://news.google.com/swg/js/v1/swg.js');
+    expect(params['error']).toBe('Error: A B: broken');
+    expect(params['trace']).toMatch(/jserror-test\.js/);
   });
 
   it('should create an error if one not provided', async () => {
     await jsError.error('A', 'B');
-    expect(elements).to.have.length(1);
-    expect(elements[0].name).to.equal('img');
+    expect(elements).toHaveLength(1);
+    expect(elements[0].name).toBe('img');
     const src = parseUrl(elements[0].src);
     const params = parseQueryString(src.search);
-    expect(src.origin).to.equal('https://news.google.com');
-    expect(src.pathname).to.equal('/swg/_/SubscribewithgoogleClientUi/jserror');
-    expect(params['script']).to.equal(
-      'https://news.google.com/swg/js/v1/swg.js'
-    );
-    expect(params['error']).to.equal('Error: A B');
-    expect(params['trace']).to.match(/browserify.js/);
+    expect(src.origin).toBe('https://news.google.com');
+    expect(src.pathname).toBe('/swg/_/SubscribewithgoogleClientUi/jserror');
+    expect(params['script']).toBe('https://news.google.com/swg/js/v1/swg.js');
+    expect(params['error']).toBe('Error: A B');
+    expect(params['trace']).toMatch(/jserror-test\.js/);
   });
 
   it('should handle DOMExceptions', async () => {
     const error = new DOMException('whateva');
 
     await jsError.error(error);
-    expect(elements).to.have.length(1);
-    expect(elements[0].name).to.equal('img');
+    expect(elements).toHaveLength(1);
+    expect(elements[0].name).toBe('img');
     const src = parseUrl(elements[0].src);
     const params = parseQueryString(src.search);
-    expect(src.origin).to.equal('https://news.google.com');
-    expect(src.pathname).to.equal('/swg/_/SubscribewithgoogleClientUi/jserror');
-    expect(params['script']).to.equal(
-      'https://news.google.com/swg/js/v1/swg.js'
-    );
-    expect(params['error']).to.equal('Error: whateva');
+    expect(src.origin).toBe('https://news.google.com');
+    expect(src.pathname).toBe('/swg/_/SubscribewithgoogleClientUi/jserror');
+    expect(params['script']).toBe('https://news.google.com/swg/js/v1/swg.js');
+    expect(params['error']).toBe('Error: whateva');
   });
 });

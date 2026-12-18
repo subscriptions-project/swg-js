@@ -42,6 +42,9 @@ import {Toast} from '../ui/toast';
 import {XhrFetcher} from './fetcher';
 import {createElement} from '../utils/dom';
 
+vi.mock('../utils/cta-utils', {spy: true});
+vi.mock('../utils/survey-utils', {spy: true});
+
 const CONTRIBUTION_INTERVENTION = {
   type: 'TYPE_CONTRIBUTION',
   configurationId: 'contribution_config_id',
@@ -75,20 +78,17 @@ describes.realWin('InlineCtaApi', (env) => {
   let eventManager;
   let eventManagerCallback;
   let entitlementsManager;
-  let entitlementsManagerMock;
-  let clientConfigManagerMock;
-  let getArticleExpectation;
+  let clientConfigManager;
+  let callbacks;
+  let activityPort;
+  let storage;
+  let getArticleSpy;
   let entitlements;
-  let getEntitlementsExpectation;
+  let getEntitlementsSpy;
   let newsletterSnippet;
   let port;
-  let activitiesMock;
   let onResizeRequestCallback;
-  let storageMock;
-  let toast;
-  let toastOpenStub;
   let messageMap;
-  let callbacksMock;
   const productId = 'pub1:label1';
   const pubId = 'pub1';
 
@@ -106,23 +106,22 @@ describes.realWin('InlineCtaApi', (env) => {
     newsletterSnippet = createElement(win.document, 'div', {
       'rrm-inline-cta': 'newsletter_config_id',
     });
-    sandbox.stub(deps, 'win').returns(win);
+    vi.spyOn(deps, 'win').mockReturnValue(win);
 
     doc = new GlobalDoc(win);
-    sandbox.stub(deps, 'doc').returns(doc);
+    vi.spyOn(deps, 'doc').mockReturnValue(doc);
 
     pageConfig = new PageConfig(productId);
-    sandbox.stub(deps, 'pageConfig').returns(pageConfig);
+    vi.spyOn(deps, 'pageConfig').mockReturnValue(pageConfig);
 
     eventManager = new ClientEventManager(new Promise(() => {}));
-    sandbox.stub(deps, 'eventManager').returns(eventManager);
-    sandbox
-      .stub(eventManager, 'registerEventListener')
-      .callsFake((callback) => (eventManagerCallback = callback));
+    vi.spyOn(deps, 'eventManager').mockReturnValue(eventManager);
+    vi.spyOn(eventManager, 'registerEventListener').mockImplementation(
+      (callback) => (eventManagerCallback = callback)
+    );
 
-    const callbacks = new Callbacks();
-    callbacksMock = sandbox.mock(callbacks);
-    sandbox.stub(deps, 'callbacks').returns(callbacks);
+    callbacks = new Callbacks();
+    vi.spyOn(deps, 'callbacks').mockReturnValue(callbacks);
 
     fetcher = new XhrFetcher(win);
     entitlementsManager = new EntitlementsManager(
@@ -131,49 +130,48 @@ describes.realWin('InlineCtaApi', (env) => {
       fetcher,
       deps
     );
-    entitlementsManagerMock = sandbox.mock(entitlementsManager);
-    sandbox.stub(deps, 'entitlementsManager').returns(entitlementsManager);
+    vi.spyOn(deps, 'entitlementsManager').mockReturnValue(entitlementsManager);
 
-    const clientConfigManager = new ClientConfigManager(deps, pubId, fetcher);
-    clientConfigManagerMock = sandbox.mock(clientConfigManager);
-    sandbox.stub(deps, 'clientConfigManager').returns(clientConfigManager);
+    clientConfigManager = new ClientConfigManager(deps, pubId, fetcher);
+    vi.spyOn(deps, 'clientConfigManager').mockReturnValue(clientConfigManager);
 
-    const activityPort = new ActivityPorts(deps);
-    activitiesMock = sandbox.mock(activityPort);
-    sandbox.stub(deps, 'activities').returns(activityPort);
+    activityPort = new ActivityPorts(deps);
+    vi.spyOn(deps, 'activities').mockReturnValue(activityPort);
 
-    sandbox.stub(ActivityIframeView.prototype, 'on').callsFake((ctor, cb) => {
-      const messageType = new ctor();
-      const label = messageType.label();
-      messageMap[label] = cb;
-    });
+    vi.spyOn(ActivityIframeView.prototype, 'on').mockImplementation(
+      (ctor, cb) => {
+        const messageType = new ctor();
+        const label = messageType.label();
+        messageMap[label] = cb;
+      }
+    );
 
-    const storage = new Storage(win, pageConfig);
+    storage = new Storage(win, pageConfig);
     storage.set = () => Promise.resolve(null);
-    storageMock = sandbox.mock(storage);
-    sandbox.stub(deps, 'storage').returns(storage);
+    vi.spyOn(deps, 'storage').mockReturnValue(storage);
 
     inlineCtaApi = new InlineCtaApi(deps);
 
     port = new MockActivityPort();
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    sandbox.stub(port, 'onResizeRequest').callsFake((callback) => {
+    vi.spyOn(port, 'onResizeRequest').mockImplementation((callback) => {
       onResizeRequestCallback = callback;
       return true;
     });
-    sandbox.useFakeTimers(CURRENT_TIME);
+    vi.useFakeTimers();
+    vi.setSystemTime(CURRENT_TIME);
   });
 
   it('should be listening for events from the events manager', () => {
-    expect(eventManagerCallback).to.not.be.null;
+    expect(eventManagerCallback).not.toBeNull();
   });
 
   it('should not render CTA if no inline elements', async () => {
     await inlineCtaApi.attachInlineCtasWithAttribute({});
 
     const iframe = win.document.querySelector('iframe');
-    expect(iframe).to.equal(null);
+    expect(iframe).toBe(null);
   });
 
   describe('Helper Functions', () => {
@@ -187,7 +185,7 @@ describes.realWin('InlineCtaApi', (env) => {
         SURVEY_INTERVENTION.configurationId
       );
 
-      expect(url).to.equal(resultUrl);
+      expect(url).toBe(resultUrl);
     });
 
     it('clearInlineCta remove inline CTA from page', () => {
@@ -196,32 +194,30 @@ describes.realWin('InlineCtaApi', (env) => {
 
       inlineCtaApi.clearInlineCta_(newsletterSnippet);
 
-      expect(newsletterSnippet.firsChild).to.equal(undefined);
+      expect(newsletterSnippet.firsChild).toBe(undefined);
     });
   });
 
   describe('Non-mon CTA Rendering', () => {
+    let getClientConfigSpy;
+    let openIframeSpy;
+
     beforeEach(() => {
       win.document.body.appendChild(newsletterSnippet);
       entitlements = new Entitlements();
-      getEntitlementsExpectation =
-        entitlementsManagerMock.expects('getEntitlements');
-      getArticleExpectation = entitlementsManagerMock.expects('getArticle');
+      getEntitlementsSpy = vi.spyOn(entitlementsManager, 'getEntitlements');
+      getArticleSpy = vi.spyOn(entitlementsManager, 'getArticle');
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({
         uiPredicates,
         useUpdatedOfferFlows: true,
       });
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .returns(clientConfig)
-        .once();
-    });
-
-    afterEach(() => {
-      entitlementsManagerMock.verify();
-      clientConfigManagerMock.verify();
-      activitiesMock.verify();
+      getClientConfigSpy = vi
+        .spyOn(clientConfigManager, 'getClientConfig')
+        .mockReturnValue(clientConfig);
+      openIframeSpy = vi
+        .spyOn(activityPort, 'openIframe')
+        .mockResolvedValue(port);
     });
 
     it('should not show any CTA if there are no audience actions', async () => {
@@ -231,7 +227,11 @@ describes.realWin('InlineCtaApi', (env) => {
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const iframe = win.document.querySelector('iframe');
-      expect(iframe).to.equal(null);
+      expect(iframe).toBe(null);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if actions not match inline config', async () => {
@@ -241,7 +241,11 @@ describes.realWin('InlineCtaApi', (env) => {
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const iframe = win.document.querySelector('iframe');
-      expect(iframe).to.equal(null);
+      expect(iframe).toBe(null);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if no inline configId', async () => {
@@ -260,7 +264,11 @@ describes.realWin('InlineCtaApi', (env) => {
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const iframe = win.document.querySelector('iframe');
-      expect(iframe).to.equal(null);
+      expect(iframe).toBe(null);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if there are entitlements', async () => {
@@ -270,7 +278,11 @@ describes.realWin('InlineCtaApi', (env) => {
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const iframe = win.document.querySelector('iframe');
-      expect(iframe).to.equal(null);
+      expect(iframe).toBe(null);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if action type is not supported', async () => {
@@ -289,7 +301,11 @@ describes.realWin('InlineCtaApi', (env) => {
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const iframe = win.document.querySelector('iframe');
-      expect(iframe).to.equal(null);
+      expect(iframe).toBe(null);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).not.toHaveBeenCalled();
     });
 
     it('should not render CTA if action is not eligible', async () => {
@@ -306,23 +322,27 @@ describes.realWin('InlineCtaApi', (env) => {
           completions: [],
         },
       };
-      const getTimestampsStub = sandbox
-        .stub(CtaUtils, 'getTimestamps')
-        .resolves(mockTimestamps);
-      const isActionEligibleStub = sandbox
-        .stub(CtaUtils, 'isActionEligible')
-        .returns(false);
+      const getTimestampsStub = vi
+        .mocked(CtaUtils.getTimestamps)
+        .mockResolvedValueOnce(mockTimestamps);
+      const isActionEligibleStub = vi
+        .mocked(CtaUtils.isActionEligible)
+        .mockReturnValueOnce(false);
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
-      expect(getTimestampsStub).to.be.calledOnce;
-      expect(isActionEligibleStub).to.be.calledWith(
+      expect(getTimestampsStub).toHaveBeenCalledTimes(1);
+      expect(isActionEligibleStub).toHaveBeenCalledWith(
         SURVEY_INTERVENTION,
         deps,
         mockTimestamps
       );
       const iframe = win.document.querySelector('iframe');
-      expect(iframe).to.equal(null);
+      expect(iframe).toBe(null);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).not.toHaveBeenCalled();
     });
 
     it('should render CTA if action is active', async () => {
@@ -332,12 +352,15 @@ describes.realWin('InlineCtaApi', (env) => {
         SURVEY_INTERVENTION,
         NEWSLETTER_INTERVENTION,
       ]);
-      expectOpenIframe();
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
       const iframe = win.document.querySelector('iframe');
 
-      expect(iframe.nodeType).to.equal(1);
+      expect(iframe.nodeType).toBe(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should render CTA if config id is wrapped in quotation mark', async () => {
@@ -348,12 +371,15 @@ describes.realWin('InlineCtaApi', (env) => {
       win.document.body.append(quotatedSnippet);
       setEntitlements();
       setArticleResponse([NEWSLETTER_INTERVENTION]);
-      expectOpenIframe();
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const iframe = win.document.querySelector('iframe');
-      expect(iframe.nodeType).to.equal(1);
+      expect(iframe.nodeType).toBe(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
     });
 
     it('adjust CTA height on resize callback', async () => {
@@ -363,25 +389,29 @@ describes.realWin('InlineCtaApi', (env) => {
         SURVEY_INTERVENTION,
         NEWSLETTER_INTERVENTION,
       ]);
-      expectOpenIframe();
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
       const iframe = win.document.querySelector('iframe');
 
-      expect(port.onResizeRequest).to.have.been.calledOnce;
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(port.onResizeRequest).toHaveBeenCalledTimes(1);
       onResizeRequestCallback(100);
-      expect(iframe.style.height).to.equal('100px');
+      expect(iframe.style.height).toBe('100px');
     });
 
     it('opens iframe with language setting', async () => {
       setEntitlements();
       setArticleResponse([SURVEY_INTERVENTION, NEWSLETTER_INTERVENTION]);
-      clientConfigManagerMock
-        .expects('shouldForceLangInIframes')
-        .returns(true)
-        .once();
-      clientConfigManagerMock.expects('getLanguage').returns('pt-BR').twice();
-      const element = sandbox.match((arg) => arg.tagName == 'IFRAME');
+      const shouldForceLangInIframesSpy = vi
+        .spyOn(clientConfigManager, 'shouldForceLangInIframes')
+        .mockReturnValue(true);
+      const getLanguageSpy = vi
+        .spyOn(clientConfigManager, 'getLanguage')
+        .mockReturnValue('pt-BR');
+      const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
         'https://news.google.com/swg/ui/v1/newsletteriframe?_=_&origin=about%3Asrcdoc&configurationId=newsletter_config_id&isClosable=true&calledManually=false&previewEnabled=false&publicationId=pub1&ctaMode=CTA_MODE_INLINE&gisMode=GIS_MODE_DISABLED&hl=pt-BR';
       const resultArgs = {
@@ -389,12 +419,20 @@ describes.realWin('InlineCtaApi', (env) => {
         productType: 'UI_CONTRIBUTION',
         _client: 'SwG 0.0.0',
       };
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(element, resultUrl, resultArgs)
-        .resolves(port);
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
+
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(shouldForceLangInIframesSpy).toHaveBeenCalledTimes(1);
+      expect(getLanguageSpy).toHaveBeenCalledTimes(2);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        element,
+        resultUrl,
+        resultArgs
+      );
     });
 
     it('opens registration wall iframe with GIS_MODE_OVERLAY and cleans up on completion', async () => {
@@ -413,13 +451,15 @@ describes.realWin('InlineCtaApi', (env) => {
       const gisInteropManagerMock = {
         getState: () => 'WAITING_FOR_PING',
         isGisAllowed: () => true,
-        setCompleteLoginCallback: sandbox.stub(),
-        redirectOk: sandbox.stub(),
+        setCompleteLoginCallback: vi.fn(),
+        redirectOk: vi.fn(),
       };
-      sandbox.stub(deps, 'gisInteropManager').returns(gisInteropManagerMock);
-      sandbox.stub(deps, 'config').returns({gisInterop: true});
+      vi.spyOn(deps, 'gisInteropManager').mockReturnValue(
+        gisInteropManagerMock
+      );
+      vi.spyOn(deps, 'config').mockReturnValue({gisInterop: true});
 
-      const element = sandbox.match((arg) => arg.tagName == 'IFRAME');
+      const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
         'https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=about%3Asrcdoc&configurationId=regwall_config_id&isClosable=true&calledManually=false&previewEnabled=false&publicationId=pub1&ctaMode=CTA_MODE_INLINE&gisMode=GIS_MODE_OVERLAY';
       const resultArgs = {
@@ -427,19 +467,26 @@ describes.realWin('InlineCtaApi', (env) => {
         productType: 'UI_CONTRIBUTION',
         _client: 'SwG 0.0.0',
       };
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(element, resultUrl, resultArgs)
-        .resolves(port);
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        element,
+        resultUrl,
+        resultArgs
+      );
       expect(
         gisInteropManagerMock.setCompleteLoginCallback
-      ).to.have.been.calledWith(sandbox.match.func);
+      ).toHaveBeenCalledWith(expect.any(Function));
 
-      entitlementsManagerMock.expects('clear').resolves(null).once();
-      entitlementsManagerMock.expects('getEntitlements').resolves(null).once();
+      const clearSpy = vi
+        .spyOn(entitlementsManager, 'clear')
+        .mockResolvedValue(null);
+      getEntitlementsSpy.mockResolvedValue(null);
       const completeAudienceActionResponse = getCompleteAudienceActionResponse(
         /*alreadyCompleted*/ false
       );
@@ -447,66 +494,74 @@ describes.realWin('InlineCtaApi', (env) => {
         completeAudienceActionResponse
       );
 
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(2);
       expect(
         gisInteropManagerMock.setCompleteLoginCallback
-      ).to.have.been.calledWith(null);
-      expect(gisInteropManagerMock.redirectOk).to.have.been.calledOnce;
+      ).toHaveBeenCalledWith(null);
+      expect(gisInteropManagerMock.redirectOk).toHaveBeenCalledTimes(1);
     });
 
     it('handleSurveyDataTransferRequest called on SurveyDataTransferRequest', async () => {
       const surveyDataTransferRequest = new SurveyDataTransferRequest();
-      const handleSurveyDataTransferRequestSpy = sandbox.spy(
-        Utils,
-        'handleSurveyDataTransferRequest'
-      );
       setEntitlements();
       setArticleResponse([
         CONTRIBUTION_INTERVENTION,
         SURVEY_INTERVENTION,
         NEWSLETTER_INTERVENTION,
       ]);
-      expectOpenIframe();
       await inlineCtaApi.attachInlineCtasWithAttribute({});
       const messageCallback = messageMap[surveyDataTransferRequest.label()];
 
       messageCallback(surveyDataTransferRequest);
 
-      expect(handleSurveyDataTransferRequestSpy).to.be.called;
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(
+        vi.mocked(Utils.handleSurveyDataTransferRequest)
+      ).toHaveBeenCalled();
     });
   });
 
   describe('Contribution', () => {
+    let getClientConfigSpy;
+    let openIframeSpy;
+    let triggerFlowStartedSpy;
+    let triggerFlowCanceledSpy;
+
     beforeEach(() => {
       const contributionSnippet = createElement(win.document, 'div', {
         'rrm-inline-cta': CONTRIBUTION_INTERVENTION.configurationId,
       });
       win.document.body.appendChild(contributionSnippet);
       entitlements = new Entitlements();
-      getEntitlementsExpectation =
-        entitlementsManagerMock.expects('getEntitlements');
-      getArticleExpectation = entitlementsManagerMock.expects('getArticle');
+      getEntitlementsSpy = vi.spyOn(entitlementsManager, 'getEntitlements');
+      getArticleSpy = vi.spyOn(entitlementsManager, 'getArticle');
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({
         uiPredicates,
         useUpdatedOfferFlows: true,
       });
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .returns(clientConfig)
-        .once();
+      getClientConfigSpy = vi
+        .spyOn(clientConfigManager, 'getClientConfig')
+        .mockReturnValue(clientConfig);
+      openIframeSpy = vi
+        .spyOn(activityPort, 'openIframe')
+        .mockResolvedValue(port);
+      triggerFlowStartedSpy = vi
+        .spyOn(callbacks, 'triggerFlowStarted')
+        .mockImplementation(() => {});
+      triggerFlowCanceledSpy = vi
+        .spyOn(callbacks, 'triggerFlowCanceled')
+        .mockImplementation(() => {});
       setEntitlements();
       setArticleResponse([CONTRIBUTION_INTERVENTION]);
     });
 
-    afterEach(() => {
-      entitlementsManagerMock.verify();
-      clientConfigManagerMock.verify();
-      activitiesMock.verify();
-      callbacksMock.verify();
-    });
-
     it('opens iframe', async () => {
-      const element = sandbox.match((arg) => arg.tagName == 'IFRAME');
+      const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE';
       const resultArgs = {
@@ -520,17 +575,22 @@ describes.realWin('InlineCtaApi', (env) => {
         _client: 'SwG 0.0.0',
       };
 
-      callbacksMock.expects('triggerFlowStarted').once();
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(element, resultUrl, resultArgs)
-        .resolves(port);
-
       await inlineCtaApi.attachInlineCtasWithAttribute({});
+
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        element,
+        resultUrl,
+        resultArgs
+      );
     });
 
     it('opens iframe with configurationId when experiment enabled', async () => {
-      const element = sandbox.match((arg) => arg.tagName == 'IFRAME');
+      const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE&configurationId=contribution_config_id&origin=about%3Asrcdoc';
       const resultArgs = {
@@ -544,92 +604,106 @@ describes.realWin('InlineCtaApi', (env) => {
         _client: 'SwG 0.0.0',
       };
 
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION],
-            engineId: '123',
-          },
-          experimentConfig: {
-            experimentFlags: ['multi_instance_monetary_cta_experiment'],
-          },
-        })
-        .once();
-
-      callbacksMock.expects('triggerFlowStarted').once();
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(element, resultUrl, resultArgs)
-        .resolves(port);
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION],
+          engineId: '123',
+        },
+        experimentConfig: {
+          experimentFlags: ['multi_instance_monetary_cta_experiment'],
+        },
+      });
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
+
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        element,
+        resultUrl,
+        resultArgs
+      );
     });
 
     it('handles flow cancellation', async () => {
-      activitiesMock.expects('openIframe').resolves(port);
-
       // Trigger the cancellation callback.
       let onCancelCallback;
-      sandbox.stub(ActivityIframeView.prototype, 'onCancel').callsFake((cb) => {
-        onCancelCallback = cb;
-      });
+      vi.spyOn(ActivityIframeView.prototype, 'onCancel').mockImplementation(
+        (cb) => {
+          onCancelCallback = cb;
+        }
+      );
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
-      callbacksMock
-        .expects('triggerFlowCanceled')
-        .once()
-        .withExactArgs(SubscriptionFlows.SHOW_CONTRIBUTION_OPTIONS);
       onCancelCallback();
+
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledWith(
+        SubscriptionFlows.SHOW_CONTRIBUTION_OPTIONS
+      );
     });
 
     it('call startPayFlowSpy on sku selection', async () => {
-      callbacksMock.expects('triggerFlowStarted').once();
-      activitiesMock.expects('openIframe').resolves(port);
-
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const skuSelectedResponse = new SkuSelectedResponse();
       const messageCallback = messageMap[skuSelectedResponse.label()];
-      const startPayFlowSpy = sandbox.spy(CtaUtils, 'startContributionPayFlow');
 
       messageCallback(skuSelectedResponse);
 
-      expect(startPayFlowSpy).to.be.called;
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(CtaUtils.startContributionPayFlow)).toHaveBeenCalled();
     });
   });
 
   describe('Subscription', () => {
+    let getClientConfigSpy;
+    let openIframeSpy;
+    let triggerFlowStartedSpy;
+    let triggerFlowCanceledSpy;
+
     beforeEach(() => {
       const subscriptionSnippet = createElement(win.document, 'div', {
         'rrm-inline-cta': SUBSCRIPTION_INTERVENTION.configurationId,
       });
       win.document.body.appendChild(subscriptionSnippet);
       entitlements = new Entitlements();
-      getEntitlementsExpectation =
-        entitlementsManagerMock.expects('getEntitlements');
-      getArticleExpectation = entitlementsManagerMock.expects('getArticle');
+      getEntitlementsSpy = vi.spyOn(entitlementsManager, 'getEntitlements');
+      getArticleSpy = vi.spyOn(entitlementsManager, 'getArticle');
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({
         uiPredicates,
         useUpdatedOfferFlows: true,
       });
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .returns(clientConfig)
-        .once();
+      getClientConfigSpy = vi
+        .spyOn(clientConfigManager, 'getClientConfig')
+        .mockReturnValue(clientConfig);
+      openIframeSpy = vi
+        .spyOn(activityPort, 'openIframe')
+        .mockResolvedValue(port);
+      triggerFlowStartedSpy = vi
+        .spyOn(callbacks, 'triggerFlowStarted')
+        .mockImplementation(() => {});
+      triggerFlowCanceledSpy = vi
+        .spyOn(callbacks, 'triggerFlowCanceled')
+        .mockImplementation(() => {});
       setEntitlements();
       setArticleResponse([SUBSCRIPTION_INTERVENTION]);
     });
 
-    afterEach(() => {
-      entitlementsManagerMock.verify();
-      clientConfigManagerMock.verify();
-      activitiesMock.verify();
-      callbacksMock.verify();
-    });
-
     it('opens iframe for subscription', async () => {
-      const element = sandbox.match((arg) => arg.tagName == 'IFRAME');
+      const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE';
       const resultArgs = {
@@ -644,30 +718,35 @@ describes.realWin('InlineCtaApi', (env) => {
         skus: null,
         isClosable: false,
       };
-
-      callbacksMock.expects('triggerFlowStarted').once();
-      activitiesMock
-        .expects('addDefaultArguments')
-        .withExactArgs({
-          showNative: false,
-          productType: 'SUBSCRIPTION',
-          list: 'default',
-          skus: null,
-          isClosable: false,
-          supportsEventManager: true,
-        })
-        .returns(resultArgs)
-        .once();
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(element, resultUrl, resultArgs)
-        .resolves(port);
+      const addDefaultArgumentsSpy = vi
+        .spyOn(activityPort, 'addDefaultArguments')
+        .mockReturnValue(resultArgs);
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
+
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(addDefaultArgumentsSpy).toHaveBeenCalledTimes(1);
+      expect(addDefaultArgumentsSpy).toHaveBeenCalledWith({
+        showNative: false,
+        productType: 'SUBSCRIPTION',
+        list: 'default',
+        skus: null,
+        isClosable: false,
+        supportsEventManager: true,
+      });
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        element,
+        resultUrl,
+        resultArgs
+      );
     });
 
     it('opens iframe for subscription with configurationId when experiment enabled', async () => {
-      const element = sandbox.match((arg) => arg.tagName == 'IFRAME');
+      const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE&configurationId=subscription_config_id&origin=about%3Asrcdoc';
       const resultArgs = {
@@ -683,102 +762,125 @@ describes.realWin('InlineCtaApi', (env) => {
         isClosable: false,
       };
 
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SUBSCRIPTION_INTERVENTION],
-            engineId: '123',
-          },
-          experimentConfig: {
-            experimentFlags: ['multi_instance_monetary_cta_experiment'],
-          },
-        })
-        .once();
-
-      callbacksMock.expects('triggerFlowStarted').once();
-      activitiesMock.expects('addDefaultArguments').returns(resultArgs).once();
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(element, resultUrl, resultArgs)
-        .resolves(port);
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SUBSCRIPTION_INTERVENTION],
+          engineId: '123',
+        },
+        experimentConfig: {
+          experimentFlags: ['multi_instance_monetary_cta_experiment'],
+        },
+      });
+      const addDefaultArgumentsSpy = vi
+        .spyOn(activityPort, 'addDefaultArguments')
+        .mockReturnValue(resultArgs);
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
+
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(addDefaultArgumentsSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        element,
+        resultUrl,
+        resultArgs
+      );
     });
 
     it('handles flow cancellation', async () => {
-      activitiesMock.expects('addDefaultArguments').returns({}).once();
-      activitiesMock.expects('openIframe').resolves(port);
+      const addDefaultArgumentsSpy = vi
+        .spyOn(activityPort, 'addDefaultArguments')
+        .mockReturnValue({});
 
       // Trigger the cancellation callback.
       let onCancelCallback;
-      sandbox.stub(ActivityIframeView.prototype, 'onCancel').callsFake((cb) => {
-        onCancelCallback = cb;
-      });
+      vi.spyOn(ActivityIframeView.prototype, 'onCancel').mockImplementation(
+        (cb) => {
+          onCancelCallback = cb;
+        }
+      );
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
-      callbacksMock
-        .expects('triggerFlowCanceled')
-        .once()
-        .withExactArgs(SubscriptionFlows.SHOW_OFFERS);
       onCancelCallback();
+
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(addDefaultArgumentsSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledWith(
+        SubscriptionFlows.SHOW_OFFERS
+      );
     });
 
     it('call startSubscriptionPayFlow on sku selection', async () => {
-      callbacksMock.expects('triggerFlowStarted').once();
-      activitiesMock.expects('addDefaultArguments').returns({}).once();
-      activitiesMock.expects('openIframe').resolves(port);
+      const addDefaultArgumentsSpy = vi
+        .spyOn(activityPort, 'addDefaultArguments')
+        .mockReturnValue({});
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const skuSelectedResponse = new SkuSelectedResponse();
       const messageCallback = messageMap[skuSelectedResponse.label()];
-      const startPayFlowSpy = sandbox.spy(CtaUtils, 'startSubscriptionPayFlow');
 
       messageCallback(skuSelectedResponse);
 
-      expect(startPayFlowSpy).to.be.called;
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(addDefaultArgumentsSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(CtaUtils.startSubscriptionPayFlow)).toHaveBeenCalled();
     });
 
     it('call startNativeFlow on ViewSubscriptionsResponse', async () => {
-      callbacksMock.expects('triggerFlowStarted').once();
-      activitiesMock.expects('addDefaultArguments').returns({}).once();
-      activitiesMock.expects('openIframe').resolves(port);
+      const addDefaultArgumentsSpy = vi
+        .spyOn(activityPort, 'addDefaultArguments')
+        .mockReturnValue({});
 
       await inlineCtaApi.attachInlineCtasWithAttribute({});
 
       const viewSubscriptionsResponse = new ViewSubscriptionsResponse();
       const messageCallback = messageMap[viewSubscriptionsResponse.label()];
-      const startPayFlowSpy = sandbox.spy(CtaUtils, 'startNativeFlow');
 
       messageCallback(viewSubscriptionsResponse);
 
-      expect(startPayFlowSpy).to.be.called;
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(addDefaultArgumentsSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(CtaUtils.startNativeFlow)).toHaveBeenCalled();
     });
   });
 
   describe('Action Completion', () => {
-    beforeEach(() => {
-      entitlementsManagerMock.expects('clear').resolves(null).once();
-      entitlementsManagerMock.expects('getEntitlements').resolves(null).once();
-      storageMock
-        .expects('set')
-        .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-        .once();
-      storageMock
-        .expects('set')
-        .withExactArgs(StorageKeys.READ_TIME, EXPECTED_TIME_STRING, false)
-        .once();
-      expectOpenIframe();
-    });
+    let clearSpy;
+    let storageSetSpy;
+    let openIframeSpy;
 
-    afterEach(() => {
-      entitlementsManagerMock.verify();
-      storageMock.verify();
+    beforeEach(() => {
+      clearSpy = vi.spyOn(entitlementsManager, 'clear').mockResolvedValue(null);
+      getEntitlementsSpy = vi
+        .spyOn(entitlementsManager, 'getEntitlements')
+        .mockResolvedValue(null);
+      storageSetSpy = vi.spyOn(storage, 'set').mockResolvedValue(null);
+      openIframeSpy = vi
+        .spyOn(activityPort, 'openIframe')
+        .mockResolvedValue(port);
     });
 
     it('newsletter action on completion new sign up', async () => {
       win.document.body.appendChild(newsletterSnippet);
-      const toastOpenStub = sandbox.stub(Toast.prototype, 'open');
+      const toastOpenStub = vi
+        .spyOn(Toast.prototype, 'open')
+        .mockImplementation(() => {});
       await inlineCtaApi.renderInlineCtaWithAttribute_(newsletterSnippet, [
         CONTRIBUTION_INTERVENTION,
         SURVEY_INTERVENTION,
@@ -792,15 +894,32 @@ describes.realWin('InlineCtaApi', (env) => {
 
       messageCallback(completeAudienceActionResponse);
 
-      expect(toastOpenStub).not.to.be.called;
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledTimes(2);
+      expect(storageSetSpy).toHaveBeenNthCalledWith(
+        1,
+        StorageKeys.USER_TOKEN,
+        'fake user token',
+        true
+      );
+      expect(storageSetSpy).toHaveBeenNthCalledWith(
+        2,
+        StorageKeys.READ_TIME,
+        EXPECTED_TIME_STRING,
+        false
+      );
+      expect(toastOpenStub).not.toHaveBeenCalled();
       const iframe = win.document.querySelector('iframe');
-      expect(iframe.nodeType).to.equal(1);
+      expect(iframe.nodeType).toBe(1);
     });
 
     it('newsletter action on completion already signed up before', async () => {
-      toastOpenStub = sandbox
-        .stub(Toast.prototype, 'open')
-        .callsFake(function () {
+      let toast;
+      const toastOpenStub = vi
+        .spyOn(Toast.prototype, 'open')
+        .mockImplementation(function () {
           toast = this;
         });
       await inlineCtaApi.renderInlineCtaWithAttribute_(newsletterSnippet, [
@@ -816,32 +935,42 @@ describes.realWin('InlineCtaApi', (env) => {
 
       messageCallback(completeAudienceActionResponse);
 
-      expect(toastOpenStub).to.be.called;
-      expect(toast).not.to.be.null;
-      expect(toast.src_).to.contain('flavor=custom');
-      expect(decodeURI(toast.src_)).to.contain('You have signed up before.');
-      expect(newsletterSnippet.firsChild).to.equal(undefined);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledTimes(2);
+      expect(storageSetSpy).toHaveBeenNthCalledWith(
+        1,
+        StorageKeys.USER_TOKEN,
+        'fake user token',
+        true
+      );
+      expect(storageSetSpy).toHaveBeenNthCalledWith(
+        2,
+        StorageKeys.READ_TIME,
+        EXPECTED_TIME_STRING,
+        false
+      );
+      expect(toastOpenStub).toHaveBeenCalled();
+      expect(toast).not.toBeNull();
+      expect(toast.src_).toContain('flavor=custom');
+      expect(decodeURI(toast.src_)).toContain('You have signed up before.');
+      expect(newsletterSnippet.firsChild).toBe(undefined);
     });
   });
 
   function setEntitlements(enablesThis = false) {
-    sandbox.stub(entitlements, 'enablesThis').returns(enablesThis);
-    getEntitlementsExpectation.resolves(entitlements).once();
+    vi.spyOn(entitlements, 'enablesThis').mockReturnValue(enablesThis);
+    getEntitlementsSpy.mockResolvedValue(entitlements);
   }
 
   function setArticleResponse(actions = []) {
-    getArticleExpectation
-      .resolves({
-        audienceActions: {
-          actions,
-          engineId: '123',
-        },
-      })
-      .once();
-  }
-
-  function expectOpenIframe() {
-    activitiesMock.expects('openIframe').resolves(port);
+    getArticleSpy.mockResolvedValue({
+      audienceActions: {
+        actions,
+        engineId: '123',
+      },
+    });
   }
 
   function getCompleteAudienceActionResponse(alreadyCompleted) {

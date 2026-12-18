@@ -40,7 +40,7 @@ describes.realWin('PayClient', (env) => {
   let win;
   let pageConfig;
   let runtime;
-  let analyticsService, analyticsMock;
+  let analyticsService;
   let resultStub;
   let payClient;
   let payClientStubs;
@@ -58,44 +58,40 @@ describes.realWin('PayClient', (env) => {
       verifier: 'test_verifier',
     };
     redirectVerifierHelperStubs = {
-      restoreKey: sandbox
-        .stub(RedirectVerifierHelper.prototype, 'restoreKey')
-        .callsFake(() => redirectVerifierHelperResults.restoreKey),
-      prepare: sandbox.stub(RedirectVerifierHelper.prototype, 'prepare'),
-      useVerifier: sandbox
-        .stub(RedirectVerifierHelper.prototype, 'useVerifier')
-        .callsFake((callback) => {
+      restoreKey: vi
+        .spyOn(RedirectVerifierHelper.prototype, 'restoreKey')
+        .mockImplementation(() => redirectVerifierHelperResults.restoreKey),
+      prepare: vi
+        .spyOn(RedirectVerifierHelper.prototype, 'prepare')
+        .mockImplementation(() => {}),
+      useVerifier: vi
+        .spyOn(RedirectVerifierHelper.prototype, 'useVerifier')
+        .mockImplementation((callback) => {
           callback(redirectVerifierHelperResults.verifier);
         }),
     };
     payClientStubs = {
-      create: sandbox
-        .stub(PayClient.prototype, 'createClient_')
-        .callsFake((options, googleTransactionId, handler) => {
+      create: vi
+        .spyOn(PayClient.prototype, 'createClient_')
+        .mockImplementation((options, googleTransactionId, handler) => {
           responseHandler = handler;
           return new PaymentsAsyncClient({});
         }),
-      loadPaymentData: sandbox.stub(
-        PaymentsAsyncClient.prototype,
-        'loadPaymentData'
-      ),
+      loadPaymentData: vi
+        .spyOn(PaymentsAsyncClient.prototype, 'loadPaymentData')
+        .mockImplementation(() => {}),
     };
 
     googleTransactionId = GOOGLE_TRANSACTION_ID;
     analyticsService = runtime.analytics();
-    analyticsMock = sandbox.mock(analyticsService);
-    sandbox.stub(analyticsService, 'getTransactionId').callsFake(() => {
+    vi.spyOn(analyticsService, 'getTransactionId').mockImplementation(() => {
       return googleTransactionId;
     });
 
     payClient = new PayClient(runtime);
 
-    resultStub = sandbox.stub();
+    resultStub = vi.fn();
     payClient.onResponse(resultStub);
-  });
-
-  afterEach(() => {
-    analyticsMock.verify();
   });
 
   /**
@@ -104,13 +100,13 @@ describes.realWin('PayClient', (env) => {
    */
   function withResult(result) {
     responseHandler(result);
-    expect(resultStub).to.be.calledOnce;
-    return resultStub.args[0][0];
+    expect(resultStub).toHaveBeenCalledTimes(1);
+    return resultStub.mock.calls[0][0];
   }
 
   it('should initialize correctly', () => {
-    expect(payClient.getType()).to.equal('PAYJS');
-    expect(redirectVerifierHelperStubs.prepare).to.be.calledOnce;
+    expect(payClient.getType()).toBe('PAYJS');
+    expect(redirectVerifierHelperStubs.prepare).toHaveBeenCalledTimes(1);
     const ClientWrapper = function (handler) {
       this.handleResponse_ = handler;
       this.response_ = null;
@@ -118,11 +114,11 @@ describes.realWin('PayClient', (env) => {
     const wrapper = new ClientWrapper(payClient.handleResponse_);
     const expectedResponse = Promise.resolve(INTEGR_DATA_OBJ);
     wrapper.handleResponse_(expectedResponse);
-    expect(payClient.response_).to.not.equal(expectedResponse);
+    expect(payClient.response_).not.toBe(expectedResponse);
   });
 
   it('initializes Payments client correctly upon redirect', () => {
-    sandbox.reset();
+    vi.clearAllMocks();
     win = Object.assign({}, env.win, {
       location: {
         hash: ENCODED_WA_RES_REDIRECT_HASH,
@@ -131,14 +127,14 @@ describes.realWin('PayClient', (env) => {
     });
     pageConfig = new PageConfig('pub1:label1');
     runtime = new ConfiguredRuntime(win, pageConfig);
-    expect(payClient.getType()).to.equal('PAYJS');
-    expect(payClientStubs.create).to.be.calledOnce;
-    expect(redirectVerifierHelperStubs.restoreKey).to.be.calledOnce;
-    expect(redirectVerifierHelperStubs.prepare).to.be.calledOnce;
+    expect(payClient.getType()).toBe('PAYJS');
+    expect(payClientStubs.create).toHaveBeenCalledTimes(1);
+    expect(redirectVerifierHelperStubs.restoreKey).toHaveBeenCalledTimes(1);
+    expect(redirectVerifierHelperStubs.prepare).toHaveBeenCalledTimes(1);
   });
 
   it('does not initialize Payments client with bad redirect', () => {
-    sandbox.reset();
+    vi.clearAllMocks();
     win = Object.assign({}, env.win, {
       location: {
         hash: '#__WA_RES__=%7B%7D',
@@ -147,13 +143,13 @@ describes.realWin('PayClient', (env) => {
     });
     pageConfig = new PageConfig('pub1:label1');
     runtime = new ConfiguredRuntime(win, pageConfig);
-    expect(payClient.getType()).to.equal('PAYJS');
-    expect(payClientStubs.create).to.not.be.called;
-    expect(redirectVerifierHelperStubs.restoreKey).to.not.be.called;
+    expect(payClient.getType()).toBe('PAYJS');
+    expect(payClientStubs.create).not.toHaveBeenCalled();
+    expect(redirectVerifierHelperStubs.restoreKey).not.toHaveBeenCalled();
     const el = win.document.head.querySelector(
       'link[rel="preconnect prefetch"][href*="/pay?"]'
     );
-    expect(el).to.not.exist;
+    expect(el).toBeFalsy();
   });
 
   it('does not initialize Payments client upon start with redirect', () => {
@@ -165,25 +161,31 @@ describes.realWin('PayClient', (env) => {
     });
     pageConfig = new PageConfig('pub1:label1');
     runtime = new ConfiguredRuntime(win, pageConfig);
-    sandbox.reset();
-    expect(payClient.getType()).to.equal('PAYJS');
-    expect(payClientStubs.create).to.not.be.called;
-    expect(redirectVerifierHelperStubs.restoreKey).to.not.be.called;
+    vi.clearAllMocks();
+    expect(payClient.getType()).toBe('PAYJS');
+    expect(payClientStubs.create).not.toHaveBeenCalled();
+    expect(redirectVerifierHelperStubs.restoreKey).not.toHaveBeenCalled();
   });
 
   it('should have valid flow constructed', () => {
     payClient.start({
       'paymentArgs': {'a': 1},
     });
-    expect(payClientStubs.create).to.be.calledOnce.calledWith({
-      'environment': 'TEST',
-      'i': {
-        'redirectKey': 'test_restore_key',
+    expect(payClientStubs.create).toHaveBeenCalledTimes(1);
+    expect(payClientStubs.create).toHaveBeenCalledWith(
+      {
+        'environment': 'TEST',
+        'i': {
+          'redirectKey': 'test_restore_key',
+        },
       },
-    });
-    expect(redirectVerifierHelperStubs.restoreKey).to.be.calledOnce;
-    expect(redirectVerifierHelperStubs.useVerifier).to.be.calledOnce;
-    expect(payClientStubs.loadPaymentData).to.be.calledOnce.calledWith({
+      GOOGLE_TRANSACTION_ID,
+      expect.any(Function)
+    );
+    expect(redirectVerifierHelperStubs.restoreKey).toHaveBeenCalledTimes(1);
+    expect(redirectVerifierHelperStubs.useVerifier).toHaveBeenCalledTimes(1);
+    expect(payClientStubs.loadPaymentData).toHaveBeenCalledTimes(1);
+    expect(payClientStubs.loadPaymentData).toHaveBeenCalledWith({
       'paymentArgs': {'a': 1},
       'i': {
         'redirectVerifier': redirectVerifierHelperResults.verifier,
@@ -202,8 +204,9 @@ describes.realWin('PayClient', (env) => {
         forceRedirect: true,
       }
     );
-    expect(redirectVerifierHelperStubs.useVerifier).to.be.calledOnce;
-    expect(payClientStubs.loadPaymentData).to.be.calledOnce.calledWith({
+    expect(redirectVerifierHelperStubs.useVerifier).toHaveBeenCalledTimes(1);
+    expect(payClientStubs.loadPaymentData).toHaveBeenCalledTimes(1);
+    expect(payClientStubs.loadPaymentData).toHaveBeenCalledWith({
       'paymentArgs': {'a': 1},
       'forceRedirect': true,
       'i': {
@@ -217,7 +220,7 @@ describes.realWin('PayClient', (env) => {
   it('should accept a correct payment response', async () => {
     payClient.start({});
     const data = await withResult(Promise.resolve(INTEGR_DATA_OBJ));
-    expect(data).to.deep.equal(INTEGR_DATA_OBJ);
+    expect(data).toEqual(INTEGR_DATA_OBJ);
   });
 
   it('accepts a correct payment response', async () => {
@@ -225,7 +228,7 @@ describes.realWin('PayClient', (env) => {
     tmpPayClient.onResponse(resultStub);
     tmpPayClient.start({});
     const data = await withResult(Promise.resolve(INTEGR_DATA_OBJ));
-    expect(data).to.deep.equal(INTEGR_DATA_OBJ);
+    expect(data).toEqual(INTEGR_DATA_OBJ);
   });
 
   it('should preserve the paymentRequest in correct response', async () => {
@@ -234,7 +237,7 @@ describes.realWin('PayClient', (env) => {
     const data = await withResult(Promise.resolve(INTEGR_DATA_OBJ));
     const expectedData = Object.assign({}, INTEGR_DATA_OBJ);
     expectedData['paymentRequest'] = paymentArgs;
-    expect(data).to.deep.equal(expectedData);
+    expect(data).toEqual(expectedData);
   });
 
   it('handles cancellation', async () => {
@@ -248,22 +251,24 @@ describes.realWin('PayClient', (env) => {
     });
     responseHandler(Promise.reject({'statusCode': 'CANCELED'}));
 
-    await expect(responsePromise)
-      .to.be.rejectedWith(/AbortError/)
-      .and.eventually.have.property('productType').be.null;
+    await expect(responsePromise).rejects.toThrow(/AbortError/);
+    const err = await responsePromise.catch((e) => e);
+    expect(err.productType).toBeNull();
   });
 
   it('handles cancellation with request present', async () => {
     payClient.start({i: {productType: 'DUMMY_PRODUCT_TYPE'}});
-    await expect(withResult(Promise.reject({'statusCode': 'CANCELED'})))
-      .to.be.rejectedWith(/AbortError/)
-      .and.eventually.have.property('productType')
-      .equal('DUMMY_PRODUCT_TYPE');
+    const responsePromise = withResult(
+      Promise.reject({'statusCode': 'CANCELED'})
+    );
+    await expect(responsePromise).rejects.toThrow(/AbortError/);
+    const err = await responsePromise.catch((e) => e);
+    expect(err.productType).toBe('DUMMY_PRODUCT_TYPE');
   });
 
   it('should accept other errors', async () => {
     payClient.start({});
-    await expect(withResult(Promise.reject('intentional'))).to.be.rejectedWith(
+    await expect(withResult(Promise.reject('intentional'))).rejects.toThrow(
       /intentional/
     );
   });
@@ -271,20 +276,20 @@ describes.realWin('PayClient', (env) => {
   it('should return response on initialization', async () => {
     payClient.start({});
     const data = await withResult(Promise.resolve(INTEGR_DATA_OBJ));
-    expect(data).to.deep.equal(INTEGR_DATA_OBJ);
+    expect(data).toEqual(INTEGR_DATA_OBJ);
 
     const response = await new Promise((resolve) => {
       payClient.onResponse(resolve);
     });
-    expect(response).to.deep.equal(INTEGR_DATA_OBJ);
+    expect(response).toEqual(INTEGR_DATA_OBJ);
   });
 
   it('sets Google transaction ID on PaymentsAsyncClient', () => {
-    payClientStubs.create.restore();
+    payClientStubs.create.mockRestore();
     PaymentsAsyncClient.googleTransactionId_ = '';
 
     payClient.start({});
-    expect(PaymentsAsyncClient.googleTransactionId_).to.equal(
+    expect(PaymentsAsyncClient.googleTransactionId_).toBe(
       GOOGLE_TRANSACTION_ID
     );
   });
@@ -295,13 +300,14 @@ describes.realWin('PayClient', (env) => {
 
   //     beforeEach(() => {
   //       top = win;
-  //       sandbox.stub(payClient, 'top_').callsFake(() => top);
+  //       vi.spyOn(payClient, 'top_').mockImplementation(() => top);
   //     });
 
   //     native removed see b/298029927
   //     it('should enable native mode', () => {
   //       payClient.start({});
-  //       expect(payClientStubs.loadPaymentData).to.be.calledOnce.calledWith({
+  //       expect(payClientStubs.loadPaymentData).toHaveBeenCalledTimes(1);
+  //       expect(payClientStubs.loadPaymentData).toHaveBeenCalledWith({
   //         'i': {
   //           'redirectVerifier': redirectVerifierHelperResults.verifier,
   //           'disableNative': false,
@@ -312,7 +318,8 @@ describes.realWin('PayClient', (env) => {
   //     it('should disable native mode for iframes', () => {
   //       top = {};
   //       payClient.start({});
-  //       expect(payClientStubs.loadPaymentData).to.be.calledOnce.calledWith({
+  //       expect(payClientStubs.loadPaymentData).toHaveBeenCalledTimes(1);
+  //       expect(payClientStubs.loadPaymentData).toHaveBeenCalledWith({
   //         'i': {
   //           'redirectVerifier': redirectVerifierHelperResults.verifier,
   //           'disableNative': true,
@@ -322,7 +329,8 @@ describes.realWin('PayClient', (env) => {
 
   //     it('should force disable native mode', () => {
   //       payClient.start({}, {forceDisableNative: true});
-  //       expect(payClientStubs.loadPaymentData).to.be.calledOnce.calledWith({
+  //       expect(payClientStubs.loadPaymentData).toHaveBeenCalledTimes(1);
+  //       expect(payClientStubs.loadPaymentData).toHaveBeenCalledWith({
   //         'i': {
   //           'redirectVerifier': redirectVerifierHelperResults.verifier,
   //           'disableNative': true,
@@ -332,7 +340,7 @@ describes.realWin('PayClient', (env) => {
   //   });
 });
 
-describes.sandboxed('RedirectVerifierHelper', () => {
+describe('RedirectVerifierHelper', () => {
   const TEST_KEY = 'AQIDBAUGBwgJCgsMDQ4PEA==';
   const TEST_VERIFIER = 'QlJKRUNCVkhDeGhLRGh0TkVSNVFGQj4+';
 
@@ -392,14 +400,14 @@ describes.sandboxed('RedirectVerifierHelper', () => {
 
   it('should create key/verifier pair', async () => {
     const verifier = await useVerifierPromise();
-    expect(verifier).to.equal(TEST_VERIFIER);
-    expect(helper.restoreKey()).to.equal(TEST_KEY);
+    expect(verifier).toBe(TEST_VERIFIER);
+    expect(helper.restoreKey()).toBe(TEST_KEY);
   });
 
   it('should resolve verifier sync after prepare', async () => {
     await helper.prepare();
-    expect(useVerifierSync()).to.equal(TEST_VERIFIER);
-    expect(helper.restoreKey()).to.equal(TEST_KEY);
+    expect(useVerifierSync()).toBe(TEST_VERIFIER);
+    expect(helper.restoreKey()).toBe(TEST_KEY);
   });
 
   it('handles localStorage throwing errors', async () => {
@@ -410,59 +418,63 @@ describes.sandboxed('RedirectVerifierHelper', () => {
     });
     await helper.prepare();
 
-    expect(useVerifierSync()).to.be.null;
+    expect(useVerifierSync()).toBeNull();
   });
 
   it('should tolerate storage failures', async () => {
-    sandbox.stub(localStorage, 'setItem').callsFake(() => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw new Error('intentional');
     });
 
     const verifier = await useVerifierPromise();
-    expect(verifier).to.be.null;
-    expect(helper.restoreKey()).to.be.null;
+    expect(verifier).toBeNull();
+    expect(helper.restoreKey()).toBeNull();
   });
 
   it('should tolerate random values failures', async () => {
-    sandbox.stub(crypto, 'getRandomValues').throws(new Error('intentional'));
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation(() => {
+      throw new Error('intentional');
+    });
 
     const verifier = await useVerifierPromise();
-    expect(verifier).to.be.null;
-    expect(helper.restoreKey()).to.be.null;
+    expect(verifier).toBeNull();
+    expect(helper.restoreKey()).toBeNull();
   });
 
   it('should tolerate hashing failures', async () => {
-    sandbox.stub(subtle, 'digest').rejects('intentional');
+    vi.spyOn(subtle, 'digest').mockRejectedValue('intentional');
 
     const verifier = await useVerifierPromise();
-    expect(verifier).to.be.null;
-    expect(helper.restoreKey()).to.be.null;
+    expect(verifier).toBeNull();
+    expect(helper.restoreKey()).toBeNull();
   });
 
   it('should tolerate storage retrieval failures', () => {
-    sandbox.stub(localStorage, 'getItem').throws(new Error('intentional'));
-    expect(helper.restoreKey()).to.be.null;
+    vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('intentional');
+    });
+    expect(helper.restoreKey()).toBeNull();
   });
 
   describe('not supported', () => {
     it('should default to null if crypto not supported', () => {
       delete win.crypto;
-      expect(useVerifierSync()).to.be.null;
+      expect(useVerifierSync()).toBeNull();
     });
 
     it('should default to null if subtle not supported', () => {
       delete crypto.subtle;
-      expect(useVerifierSync()).to.be.null;
+      expect(useVerifierSync()).toBeNull();
     });
 
     it('should default to null if digest not supported', () => {
       delete subtle.digest;
-      expect(useVerifierSync()).to.be.null;
+      expect(useVerifierSync()).toBeNull();
     });
 
     it('should default to null if storage not supported', () => {
       delete win.localStorage;
-      expect(useVerifierSync()).to.be.null;
+      expect(useVerifierSync()).toBeNull();
     });
   });
 });

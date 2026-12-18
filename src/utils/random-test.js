@@ -26,10 +26,10 @@ function testRand(maxVal) {
 
   for (let i = NUM_ROUNDS; i > 0; i--) {
     const vals = getRandomInts(NUM_PER_ROUND, maxVal);
-    expect(vals.length).to.equal(NUM_PER_ROUND);
+    expect(vals.length).toBe(NUM_PER_ROUND);
     for (let j = 0; j < NUM_PER_ROUND; j++) {
-      expect(vals[j] >= 0).to.be.true;
-      expect(vals[j]).to.be.lessThan(maxVal);
+      expect(vals[j] >= 0).toBe(true);
+      expect(vals[j]).toBeLessThan(maxVal);
       if (vals[j] > maxFound) {
         maxFound = vals[j];
       }
@@ -44,10 +44,10 @@ function testRand(maxVal) {
   // number generator.
 
   // Expect at least 1 value higher than 70% of max value.
-  expect(maxFound).to.be.greaterThan(maxVal * RAND_FACTOR);
+  expect(maxFound).toBeGreaterThan(maxVal * RAND_FACTOR);
 
   // Expect at least 1 value lower than 30% of max value.
-  expect(minFound).to.be.lessThan(maxVal * (1 - RAND_FACTOR));
+  expect(minFound).toBeLessThan(maxVal * (1 - RAND_FACTOR));
 }
 
 describe('getRandomInts', () => {

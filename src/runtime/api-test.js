@@ -19,32 +19,33 @@ import {Entitlement, Entitlements} from '../api/entitlements';
 import {PurchaseData, SubscribeResponse} from '../api/subscribe-response';
 import {UserData} from '../api/user-data';
 
-describes.sandboxed('Entitlements', () => {
+describe('Entitlements', () => {
   let ackSpy;
 
   beforeEach(() => {
-    ackSpy = sandbox.spy();
+    ackSpy = vi.fn();
   });
 
   it('should return properties', () => {
     const ents = new Entitlements('service1', 'RaW', [], null, ackSpy);
-    expect(ents.service).to.equal('service1');
-    expect(ents.raw).to.equal('RaW');
-    expect(ents.entitlements).to.deep.equal([]);
-    expect(ents.enablesAny()).to.be.false;
+    expect(ents.service).toBe('service1');
+    expect(ents.raw).toBe('RaW');
+    expect(ents.entitlements).toEqual([]);
+    expect(ents.enablesAny()).toBe(false);
   });
 
   it('should ack receipt', () => {
     const ents = new Entitlements('service1', 'RaW', [], null, ackSpy);
-    expect(ackSpy).to.not.be.called;
+    expect(ackSpy).not.toHaveBeenCalled();
     ents.ack();
-    expect(ackSpy).to.be.calledOnce.calledWithExactly(ents);
+    expect(ackSpy).toHaveBeenCalledTimes(1);
+    expect(ackSpy).toHaveBeenCalledWith(ents);
 
     const clone = ents.clone();
-    expect(ackSpy).to.be.calledOnce;
+    expect(ackSpy).toHaveBeenCalledTimes(1);
     clone.ack();
-    expect(ackSpy).to.be.calledTwice;
-    expect(ackSpy.args[1][0]).to.equal(clone);
+    expect(ackSpy).toHaveBeenCalledTimes(2);
+    expect(ackSpy.mock.calls[1][0]).toBe(clone);
   });
 
   it('should test products', () => {
@@ -67,53 +68,53 @@ describes.sandboxed('Entitlements', () => {
       ),
     ];
     const ents = new Entitlements('service1', 'RaW', list, 'product1', ackSpy);
-    expect(ents.enablesAny()).to.be.true;
-    expect(ents.enablesThis()).to.be.true;
-    expect(ents.enables('product1')).to.be.true;
-    expect(ents.enables('product2')).to.be.true;
-    expect(ents.enables('product3')).to.be.true;
-    expect(ents.enables('product4')).to.be.false;
-    expect(ents.getEntitlementFor('product1')).to.equal(list[0]);
-    expect(ents.getEntitlementFor('product2')).to.equal(list[0]);
-    expect(ents.getEntitlementFor('product3')).to.equal(list[1]);
-    expect(ents.getEntitlementFor('product4')).to.be.null;
-    expect(ents.getEntitlementForThis()).to.equal(list[0]);
+    expect(ents.enablesAny()).toBe(true);
+    expect(ents.enablesThis()).toBe(true);
+    expect(ents.enables('product1')).toBe(true);
+    expect(ents.enables('product2')).toBe(true);
+    expect(ents.enables('product3')).toBe(true);
+    expect(ents.enables('product4')).toBe(false);
+    expect(ents.getEntitlementFor('product1')).toBe(list[0]);
+    expect(ents.getEntitlementFor('product2')).toBe(list[0]);
+    expect(ents.getEntitlementFor('product3')).toBe(list[1]);
+    expect(ents.getEntitlementFor('product4')).toBeNull();
+    expect(ents.getEntitlementForThis()).toBe(list[0]);
 
-    expect(ents.enablesAny('source1')).to.be.true;
-    expect(ents.enablesAny('source2')).to.be.true;
-    expect(ents.enablesAny('source3')).to.be.false; // Unknown source.
-    expect(ents.enablesThis('source1')).to.be.true;
-    expect(ents.enablesThis('source2')).to.be.false; // No "product1".
-    expect(ents.enablesThis('source3')).to.be.false; // Unknown source.
-    expect(ents.enables('product1', 'source1')).to.be.true;
-    expect(ents.enables('product1', 'source2')).to.be.false; // No "product1"
-    expect(ents.enables('product2', 'source1')).to.be.true;
-    expect(ents.enables('product2', 'source2')).to.be.true;
-    expect(ents.enables('product3', 'source1')).to.be.false; // No "product3"
-    expect(ents.enables('product3', 'source2')).to.be.true;
-    expect(ents.enables('product4', 'source1')).to.be.false; // No "product4".
-    expect(ents.enables('product4', 'source2')).to.be.false; // No "product4".
-    expect(ents.getEntitlementFor('product1', 'source1')).to.equal(list[0]);
-    expect(ents.getEntitlementFor('product1', 'source2')).to.be.null;
-    expect(ents.getEntitlementFor('product2', 'source1')).to.equal(list[0]);
-    expect(ents.getEntitlementFor('product2', 'source2')).to.equal(list[1]);
-    expect(ents.getEntitlementFor('product3', 'source1')).to.be.null;
-    expect(ents.getEntitlementFor('product3', 'source2')).to.equal(list[1]);
-    expect(ents.getEntitlementFor('product4', 'source1')).to.be.null;
-    expect(ents.getEntitlementFor('product4', 'source2')).to.be.null;
-    expect(ents.getEntitlementForThis('source1')).to.equal(list[0]);
-    expect(ents.getEntitlementForThis('source2')).to.be.null; // No "product1".
-    expect(ents.getEntitlementForThis('source3')).to.be.null; // No source.
+    expect(ents.enablesAny('source1')).toBe(true);
+    expect(ents.enablesAny('source2')).toBe(true);
+    expect(ents.enablesAny('source3')).toBe(false); // Unknown source.
+    expect(ents.enablesThis('source1')).toBe(true);
+    expect(ents.enablesThis('source2')).toBe(false); // No "product1".
+    expect(ents.enablesThis('source3')).toBe(false); // Unknown source.
+    expect(ents.enables('product1', 'source1')).toBe(true);
+    expect(ents.enables('product1', 'source2')).toBe(false); // No "product1"
+    expect(ents.enables('product2', 'source1')).toBe(true);
+    expect(ents.enables('product2', 'source2')).toBe(true);
+    expect(ents.enables('product3', 'source1')).toBe(false); // No "product3"
+    expect(ents.enables('product3', 'source2')).toBe(true);
+    expect(ents.enables('product4', 'source1')).toBe(false); // No "product4".
+    expect(ents.enables('product4', 'source2')).toBe(false); // No "product4".
+    expect(ents.getEntitlementFor('product1', 'source1')).toBe(list[0]);
+    expect(ents.getEntitlementFor('product1', 'source2')).toBeNull();
+    expect(ents.getEntitlementFor('product2', 'source1')).toBe(list[0]);
+    expect(ents.getEntitlementFor('product2', 'source2')).toBe(list[1]);
+    expect(ents.getEntitlementFor('product3', 'source1')).toBeNull();
+    expect(ents.getEntitlementFor('product3', 'source2')).toBe(list[1]);
+    expect(ents.getEntitlementFor('product4', 'source1')).toBeNull();
+    expect(ents.getEntitlementFor('product4', 'source2')).toBeNull();
+    expect(ents.getEntitlementForThis('source1')).toBe(list[0]);
+    expect(ents.getEntitlementForThis('source2')).toBeNull(); // No "product1".
+    expect(ents.getEntitlementForThis('source3')).toBeNull(); // No source.
 
     // Change current product.
     ents.product_ = 'product2';
-    expect(ents.getEntitlementForThis('source1')).to.equal(list[0]);
-    expect(ents.getEntitlementForThis('source2')).to.equal(list[1]);
+    expect(ents.getEntitlementForThis('source1')).toBe(list[0]);
+    expect(ents.getEntitlementForThis('source2')).toBe(list[1]);
 
     // Just source.
-    expect(ents.getEntitlementForSource('source1')).to.equal(list[0]);
-    expect(ents.getEntitlementForSource('source2')).to.equal(list[1]);
-    expect(ents.getEntitlementForSource('source3')).to.be.null; // No source.
+    expect(ents.getEntitlementForSource('source1')).toBe(list[0]);
+    expect(ents.getEntitlementForSource('source2')).toBe(list[1]);
+    expect(ents.getEntitlementForSource('source3')).toBeNull(); // No source.
   });
 
   it('should match products by wildcard in entitlement', () => {
@@ -134,22 +135,22 @@ describes.sandboxed('Entitlements', () => {
       'pub:product1',
       ackSpy
     );
-    expect(ents.enablesAny()).to.be.true;
-    expect(ents.enablesThis()).to.be.true;
-    expect(ents.enables('pub:product1')).to.be.true;
-    expect(ents.enables('pub:product2')).to.be.true;
-    expect(ents.enables('product3')).to.be.false; // Empty publication.
-    expect(ents.enables('otr:product4')).to.be.false; // Different publication.
-    expect(ents.getEntitlementFor('pub:product1')).to.equal(list[0]);
-    expect(ents.getEntitlementFor('pub:product2')).to.equal(list[0]);
-    expect(ents.getEntitlementFor('product3')).to.be.null;
-    expect(ents.getEntitlementFor('otr:product4')).to.be.null;
-    expect(ents.getEntitlementForThis()).to.equal(list[0]);
+    expect(ents.enablesAny()).toBe(true);
+    expect(ents.enablesThis()).toBe(true);
+    expect(ents.enables('pub:product1')).toBe(true);
+    expect(ents.enables('pub:product2')).toBe(true);
+    expect(ents.enables('product3')).toBe(false); // Empty publication.
+    expect(ents.enables('otr:product4')).toBe(false); // Different publication.
+    expect(ents.getEntitlementFor('pub:product1')).toBe(list[0]);
+    expect(ents.getEntitlementFor('pub:product2')).toBe(list[0]);
+    expect(ents.getEntitlementFor('product3')).toBeNull();
+    expect(ents.getEntitlementFor('otr:product4')).toBeNull();
+    expect(ents.getEntitlementForThis()).toBe(list[0]);
 
-    expect(ents.enablesAny('source1')).to.be.true;
-    expect(ents.enablesAny('source2')).to.be.false; // Unknown source.
-    expect(ents.enablesThis('source1')).to.be.true;
-    expect(ents.enablesThis('source2')).to.be.false; // Unknown source.
+    expect(ents.enablesAny('source1')).toBe(true);
+    expect(ents.enablesAny('source2')).toBe(false); // Unknown source.
+    expect(ents.enablesThis('source1')).toBe(true);
+    expect(ents.enablesThis('source2')).toBe(false); // Unknown source.
   });
 
   it('should match products by wildcard in product id', () => {
@@ -164,21 +165,21 @@ describes.sandboxed('Entitlements', () => {
       ),
     ];
     const ents = new Entitlements('service1', 'RaW', list, 'pub:*', ackSpy);
-    expect(ents.enablesAny()).to.be.true;
-    expect(ents.enablesThis()).to.be.true;
-    expect(ents.enables('pub:product1')).to.be.false;
-    expect(ents.enables('pub:*')).to.be.true;
-    expect(ents.enables('product3')).to.be.false; // Empty publication.
-    expect(ents.enables('otr:*')).to.be.false; // Different publication.
-    expect(ents.getEntitlementFor('pub:*')).to.equal(list[0]);
-    expect(ents.getEntitlementFor('product3')).to.be.null;
-    expect(ents.getEntitlementFor('otr:product4')).to.be.null;
-    expect(ents.getEntitlementForThis()).to.equal(list[0]);
+    expect(ents.enablesAny()).toBe(true);
+    expect(ents.enablesThis()).toBe(true);
+    expect(ents.enables('pub:product1')).toBe(false);
+    expect(ents.enables('pub:*')).toBe(true);
+    expect(ents.enables('product3')).toBe(false); // Empty publication.
+    expect(ents.enables('otr:*')).toBe(false); // Different publication.
+    expect(ents.getEntitlementFor('pub:*')).toBe(list[0]);
+    expect(ents.getEntitlementFor('product3')).toBeNull();
+    expect(ents.getEntitlementFor('otr:product4')).toBeNull();
+    expect(ents.getEntitlementForThis()).toBe(list[0]);
 
-    expect(ents.enablesAny('source1')).to.be.true;
-    expect(ents.enablesAny('source2')).to.be.false; // Unknown source.
-    expect(ents.enablesThis('source1')).to.be.true;
-    expect(ents.enablesThis('source2')).to.be.false; // Unknown source.
+    expect(ents.enablesAny('source1')).toBe(true);
+    expect(ents.enablesAny('source2')).toBe(false); // Unknown source.
+    expect(ents.enablesThis('source1')).toBe(true);
+    expect(ents.enablesThis('source2')).toBe(false); // Unknown source.
   });
 
   it('should clone', () => {
@@ -202,8 +203,8 @@ describes.sandboxed('Entitlements', () => {
     ];
     const ents = new Entitlements('service1', 'RaW', list, 'product1', ackSpy);
     const cloned = ents.clone();
-    expect(cloned.raw).to.equal('RaW');
-    expect(cloned.json()).to.deep.equal({
+    expect(cloned.raw).toBe('RaW');
+    expect(cloned.json()).toEqual({
       service: 'service1',
       entitlements: [
         {
@@ -243,8 +244,8 @@ describes.sandboxed('Entitlements', () => {
       ),
     ];
     const ents = new Entitlements('service1', 'RaW', list, null, ackSpy);
-    expect(ents.enablesAny()).to.be.true;
-    expect(ents.enablesThis()).to.be.false;
+    expect(ents.enablesAny()).toBe(true);
+    expect(ents.enablesThis()).toBe(false);
   });
 
   describe('parseListFromJson', () => {
@@ -254,8 +255,8 @@ describes.sandboxed('Entitlements', () => {
         subscriptionToken: 'token1',
         readerId: 'readerId',
       });
-      expect(list).to.have.length(1);
-      expect(list[0].json()).to.deep.equal({
+      expect(list).toHaveLength(1);
+      expect(list[0].json()).toEqual({
         source: '',
         products: ['product1'],
         subscriptionToken: 'token1',
@@ -268,8 +269,8 @@ describes.sandboxed('Entitlements', () => {
         products: ['product1', 'product2'],
         subscriptionToken: 'token1',
       });
-      expect(list).to.have.length(1);
-      expect(list[0].json()).to.deep.equal({
+      expect(list).toHaveLength(1);
+      expect(list[0].json()).toEqual({
         source: '',
         products: ['product1', 'product2'],
         subscriptionToken: 'token1',
@@ -288,14 +289,14 @@ describes.sandboxed('Entitlements', () => {
           subscriptionToken: 'token2',
         },
       ]);
-      expect(list).to.have.length(2);
-      expect(list[0].json()).to.deep.equal({
+      expect(list).toHaveLength(2);
+      expect(list[0].json()).toEqual({
         source: '',
         products: ['product1', 'product2'],
         subscriptionToken: 'token1',
         readerId: undefined,
       });
-      expect(list[1].json()).to.deep.equal({
+      expect(list[1].json()).toEqual({
         source: '',
         products: ['product2', 'product3'],
         subscriptionToken: 'token2',
@@ -307,7 +308,7 @@ describes.sandboxed('Entitlements', () => {
       const list = Entitlement.parseListFromJson({
         product: 'product1',
       });
-      expect(list[0].source).to.equal('');
+      expect(list[0].source).toBe('');
     });
 
     it('should parse a non-empty source', () => {
@@ -315,7 +316,7 @@ describes.sandboxed('Entitlements', () => {
         source: 'pub1',
         product: 'product1',
       });
-      expect(list[0].source).to.equal('pub1');
+      expect(list[0].source).toBe('pub1');
     });
   });
 });
@@ -328,29 +329,29 @@ describe('PurchaseData', () => {
   });
 
   it('should correctly initialize', () => {
-    expect(pd.raw).to.equal('RAW');
-    expect(pd.data).to.equal('RAW');
-    expect(pd.signature).to.equal('SIG');
+    expect(pd.raw).toBe('RAW');
+    expect(pd.data).toBe('RAW');
+    expect(pd.signature).toBe('SIG');
   });
 
   it('should clone correctly', () => {
     const clone = pd.clone();
-    expect(clone).to.not.equal(pd);
-    expect(clone).to.deep.equal(pd);
-    expect(clone.raw).to.equal('RAW');
-    expect(clone.data).to.equal('RAW');
-    expect(clone.signature).to.equal('SIG');
+    expect(clone).not.toBe(pd);
+    expect(clone).toEqual(pd);
+    expect(clone.raw).toBe('RAW');
+    expect(clone.data).toBe('RAW');
+    expect(clone.signature).toBe('SIG');
   });
 
   it('should export json', () => {
-    expect(pd.json()).to.deep.equal({
+    expect(pd.json()).toEqual({
       'data': 'RAW',
       'signature': 'SIG',
     });
   });
 });
 
-describes.sandboxed('SubscribeResponse', () => {
+describe('SubscribeResponse', () => {
   let sr, pd, ud, entitlements, complete, promise;
 
   beforeEach(() => {
@@ -365,9 +366,9 @@ describes.sandboxed('SubscribeResponse', () => {
   it('should still support absent entitlements', () => {
     // TODO(dvoytenko, #400): cleanup once entitlements is launched everywhere.
     sr = new SubscribeResponse('SR_RAW', pd, ud, null, null, complete);
-    expect(sr.entitlements).to.be.null;
-    expect(sr.clone().entitlements).to.be.null;
-    expect(sr.json()).to.deep.equal({
+    expect(sr.entitlements).toBeNull();
+    expect(sr.clone().entitlements).toBeNull();
+    expect(sr.json()).toEqual({
       'purchaseData': pd.json(),
       'userData': ud.json(),
       'entitlements': null,
@@ -375,30 +376,30 @@ describes.sandboxed('SubscribeResponse', () => {
       'oldSku': null,
       'swgUserToken': null,
     });
-    expect(sr.complete()).to.equal(promise);
+    expect(sr.complete()).toBe(promise);
   });
 
   it('should initialize correctly', () => {
-    expect(sr.raw).to.equal('SR_RAW');
-    expect(sr.purchaseData).to.equal(pd);
-    expect(sr.userData).to.equal(ud);
-    expect(sr.entitlements).to.equal(entitlements);
-    expect(sr.complete()).to.equal(promise);
+    expect(sr.raw).toBe('SR_RAW');
+    expect(sr.purchaseData).toBe(pd);
+    expect(sr.userData).toBe(ud);
+    expect(sr.entitlements).toBe(entitlements);
+    expect(sr.complete()).toBe(promise);
   });
 
   it('should clone', () => {
     const clone = sr.clone();
-    expect(clone).to.not.equal(sr);
-    expect(clone).to.deep.equal(sr);
-    expect(clone.raw).to.equal('SR_RAW');
-    expect(clone.purchaseData).to.equal(pd);
-    expect(clone.userData).to.equal(ud);
-    expect(clone.entitlements).to.equal(entitlements);
-    expect(clone.complete()).to.equal(promise);
+    expect(clone).not.toBe(sr);
+    expect(clone).toEqual(sr);
+    expect(clone.raw).toBe('SR_RAW');
+    expect(clone.purchaseData).toBe(pd);
+    expect(clone.userData).toBe(ud);
+    expect(clone.entitlements).toBe(entitlements);
+    expect(clone.complete()).toBe(promise);
   });
 
   it('should export json', () => {
-    expect(sr.json()).to.deep.equal({
+    expect(sr.json()).toEqual({
       'purchaseData': pd.json(),
       'userData': ud.json(),
       'entitlements': entitlements.json(),
@@ -425,32 +426,32 @@ describe('UserData', () => {
   });
 
   it('should correctly initialize', () => {
-    expect(userData.idToken).to.equal('ID_TOKEN');
-    expect(userData.id).to.equal('id1');
-    expect(userData.email).to.equal('id1@email.org');
-    expect(userData.emailVerified).to.equal(true);
-    expect(userData.name).to.equal('Id One');
-    expect(userData.givenName).to.equal('Id');
-    expect(userData.familyName).to.equal('One');
-    expect(userData.pictureUrl).to.equal('https://example.org/avatar/test');
+    expect(userData.idToken).toBe('ID_TOKEN');
+    expect(userData.id).toBe('id1');
+    expect(userData.email).toBe('id1@email.org');
+    expect(userData.emailVerified).toBe(true);
+    expect(userData.name).toBe('Id One');
+    expect(userData.givenName).toBe('Id');
+    expect(userData.familyName).toBe('One');
+    expect(userData.pictureUrl).toBe('https://example.org/avatar/test');
   });
 
   it('should clone correctly', () => {
     const clone = userData.clone();
-    expect(clone).to.not.equal(userData);
-    expect(clone).to.deep.equal(userData);
-    expect(clone.idToken).to.equal('ID_TOKEN');
-    expect(clone.id).to.equal('id1');
-    expect(clone.email).to.equal('id1@email.org');
-    expect(userData.emailVerified).to.equal(true);
-    expect(clone.name).to.equal('Id One');
-    expect(clone.givenName).to.equal('Id');
-    expect(clone.familyName).to.equal('One');
-    expect(clone.pictureUrl).to.equal('https://example.org/avatar/test');
+    expect(clone).not.toBe(userData);
+    expect(clone).toEqual(userData);
+    expect(clone.idToken).toBe('ID_TOKEN');
+    expect(clone.id).toBe('id1');
+    expect(clone.email).toBe('id1@email.org');
+    expect(userData.emailVerified).toBe(true);
+    expect(clone.name).toBe('Id One');
+    expect(clone.givenName).toBe('Id');
+    expect(clone.familyName).toBe('One');
+    expect(clone.pictureUrl).toBe('https://example.org/avatar/test');
   });
 
   it('should export json', () => {
-    expect(userData.json()).to.deep.equal({
+    expect(userData.json()).toEqual({
       'id': 'id1',
       'email': 'id1@email.org',
       'emailVerified': true,
@@ -462,7 +463,7 @@ describe('UserData', () => {
   });
 });
 
-describes.sandboxed('DeferredAccountCreationResponse', () => {
+describe('DeferredAccountCreationResponse', () => {
   let ents, dacr, pd, pd2, ud, complete, promise;
 
   beforeEach(() => {
@@ -482,26 +483,26 @@ describes.sandboxed('DeferredAccountCreationResponse', () => {
   });
 
   it('should initialize correctly', () => {
-    expect(dacr.entitlements).to.equal(ents);
-    expect(dacr.userData).to.equal(ud);
-    expect(dacr.purchaseDataList).to.deep.equal([pd, pd2]);
-    expect(dacr.purchaseData).to.equal(pd);
-    expect(dacr.complete()).to.equal(promise);
+    expect(dacr.entitlements).toBe(ents);
+    expect(dacr.userData).toBe(ud);
+    expect(dacr.purchaseDataList).toEqual([pd, pd2]);
+    expect(dacr.purchaseData).toBe(pd);
+    expect(dacr.complete()).toBe(promise);
   });
 
   it('should clone', () => {
     const clone = dacr.clone();
-    expect(clone).to.not.equal(dacr);
-    expect(clone).to.deep.equal(dacr);
-    expect(clone.entitlements).to.equal(ents);
-    expect(clone.purchaseDataList).to.deep.equal([pd, pd2]);
-    expect(clone.purchaseData).to.equal(pd);
-    expect(clone.userData).to.equal(ud);
-    expect(clone.complete()).to.equal(promise);
+    expect(clone).not.toBe(dacr);
+    expect(clone).toEqual(dacr);
+    expect(clone.entitlements).toBe(ents);
+    expect(clone.purchaseDataList).toEqual([pd, pd2]);
+    expect(clone.purchaseData).toBe(pd);
+    expect(clone.userData).toBe(ud);
+    expect(clone.complete()).toBe(promise);
   });
 
   it('should export json', () => {
-    expect(dacr.json()).to.deep.equal({
+    expect(dacr.json()).toEqual({
       'entitlements': ents.json(),
       'userData': ud.json(),
       'purchaseDataList': [pd.json(), pd2.json()],

@@ -24,32 +24,26 @@ import {XhrFetcher} from './fetcher';
 describes.realWin('ClientConfigManager', (env) => {
   let clientConfigManager;
   let fetcher;
-  let fetcherMock;
   let deps;
-  let depsMock;
-  let entitlementsManagerMock;
+  let entitlementsManagerStub;
 
   beforeEach(() => {
     deps = new MockDeps();
     deps.config = () => ({});
 
     fetcher = new XhrFetcher(env.win);
-    fetcherMock = sandbox.mock(fetcher);
-    depsMock = sandbox.mock(deps);
-    entitlementsManagerMock = depsMock.expects('entitlementsManager').returns({
-      getArticle: () => Promise.resolve(),
-    });
+    entitlementsManagerStub = vi
+      .spyOn(deps, 'entitlementsManager')
+      .mockReturnValue({
+        getArticle: () => Promise.resolve(),
+      });
     clientConfigManager = new ClientConfigManager(deps, 'pubId', fetcher);
-    sandbox.stub(self.console, 'warn');
-  });
-
-  afterEach(() => {
-    fetcherMock.verify();
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
   });
 
   it('getClientConfig should return default config', async () => {
     const clientConfig = await clientConfigManager.getClientConfig();
-    expect(clientConfig).to.deep.equal(new ClientConfig({}));
+    expect(clientConfig).toEqual(new ClientConfig({}));
   });
 
   it('getClientConfig should include skipAccountCreation override if specified', async () => {
@@ -57,7 +51,7 @@ describes.realWin('ClientConfigManager', (env) => {
       skipAccountCreationScreen: true,
     });
     const clientConfig = await clientConfigManager.getClientConfig();
-    expect(clientConfig).to.deep.equal(
+    expect(clientConfig).toEqual(
       new ClientConfig({
         skipAccountCreationScreen: true,
       })
@@ -67,21 +61,23 @@ describes.realWin('ClientConfigManager', (env) => {
   it('fetchClientConfig should fetch the client config', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({autoPromptConfig: {impressionConfig: {maxImpressions: 1}}})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({
+        autoPromptConfig: {impressionConfig: {maxImpressions: 1}},
+      });
 
     let clientConfig = await clientConfigManager.fetchClientConfig();
     const expectedAutoPromptConfig = new AutoPromptConfig({maxImpressions: 1});
     const expectedClientConfig = new ClientConfig({
       autoPromptConfig: expectedAutoPromptConfig,
     });
-    expect(clientConfig).to.deep.equal(expectedClientConfig);
+    expect(clientConfig).toEqual(expectedClientConfig);
 
     clientConfig = await clientConfigManager.getClientConfig();
-    expect(clientConfig).to.deep.equal(expectedClientConfig);
+    expect(clientConfig).toEqual(expectedClientConfig);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('fetchClientConfig should include skipAccountCreationScreen override', async () => {
@@ -90,11 +86,11 @@ describes.realWin('ClientConfigManager', (env) => {
     });
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({autoPromptConfig: {impressionConfig: {maxImpressions: 1}}})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({
+        autoPromptConfig: {impressionConfig: {maxImpressions: 1}},
+      });
 
     let clientConfig = await clientConfigManager.fetchClientConfig();
     const expectedAutoPromptConfig = new AutoPromptConfig({maxImpressions: 1});
@@ -102,10 +98,12 @@ describes.realWin('ClientConfigManager', (env) => {
       autoPromptConfig: expectedAutoPromptConfig,
       skipAccountCreationScreen: true,
     });
-    expect(clientConfig).to.deep.equal(expectedClientConfig);
+    expect(clientConfig).toEqual(expectedClientConfig);
 
     clientConfig = await clientConfigManager.getClientConfig();
-    expect(clientConfig).to.deep.equal(expectedClientConfig);
+    expect(clientConfig).toEqual(expectedClientConfig);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('fetchClientConfig should use article from entitlementsManager if provided', async () => {
@@ -114,19 +112,19 @@ describes.realWin('ClientConfigManager', (env) => {
         autoPromptConfig: new AutoPromptConfig({maxImpressions: 1}),
       }),
     };
-    entitlementsManagerMock.returns({
+    entitlementsManagerStub.mockReturnValue({
       getArticle: () => Promise.resolve(article),
     });
 
     const clientConfig = await clientConfigManager.fetchClientConfig();
 
-    expect(clientConfig).to.deep.equal(article.clientConfig);
+    expect(clientConfig).toEqual(article.clientConfig);
   });
 
   it('fetchClientConfig should wait on the readyPromise before fetching if provided', async () => {
     let sequence = 0;
     const readyPromise = Promise.resolve().then(() => sequence++);
-    entitlementsManagerMock.returns({
+    entitlementsManagerStub.mockReturnValue({
       getArticle: () =>
         new Promise((resolve) => {
           sequence++;
@@ -138,60 +136,59 @@ describes.realWin('ClientConfigManager', (env) => {
 
     await clientConfigManager.fetchClientConfig(readyPromise);
 
-    expect(sequence).to.equal(
-      2,
-      '2 sequenced promises should have been called'
-    );
-    expect(await readyPromise).to.equal(
-      0,
+    expect(sequence, '2 sequenced promises should have been called').toBe(2);
+    expect(
+      await readyPromise,
       'readyPromise should have been called first'
-    );
+    ).toBe(0);
   });
 
   it('fetchClientConfig should throw an error for undefined publication ID', async () => {
     clientConfigManager = new ClientConfigManager(deps, undefined, fetcher);
-    fetcherMock.expects('fetchCredentialedJson').never();
+    const fetchSpy = vi.spyOn(fetcher, 'fetchCredentialedJson');
 
     expect(() => {
       clientConfigManager.fetchClientConfig();
-    }).to.throw('fetchClientConfig requires publicationId');
+    }).toThrow('fetchClientConfig requires publicationId');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('getAutoPromptConfig should return undefined if the autoPromptConfig is not present in the response', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({});
 
     const autoPromptConfig = await clientConfigManager.getAutoPromptConfig();
-    expect(autoPromptConfig).to.be.undefined;
+    expect(autoPromptConfig).toBeUndefined();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('getAutoPromptConfig should return AutoPromptConfig object even if part of the config is missing', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({autoPromptConfig: {impressionConfig: {maxImpressions: 3}}})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({
+        autoPromptConfig: {impressionConfig: {maxImpressions: 3}},
+      });
 
     const autoPromptConfig = await clientConfigManager.getAutoPromptConfig();
-    expect(autoPromptConfig.impressionConfig.maxImpressions).to.equal(3);
-    expect(autoPromptConfig.clientDisplayTrigger).to.not.be.undefined;
-    expect(autoPromptConfig.explicitDismissalConfig).to.not.be.undefined;
+    expect(autoPromptConfig.impressionConfig.maxImpressions).toBe(3);
+    expect(autoPromptConfig.clientDisplayTrigger).not.toBeUndefined();
+    expect(autoPromptConfig.explicitDismissalConfig).not.toBeUndefined();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('getAutoPromptConfig should return AutoPromptConfig object', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({
         autoPromptConfig: {
           clientDisplayTrigger: {displayDelaySeconds: 2},
           explicitDismissalConfig: {
@@ -205,31 +202,30 @@ describes.realWin('ClientConfigManager', (env) => {
             maxImpressionsResultingHideSeconds: 8,
           },
         },
-      })
-      .once();
+      });
 
     const autoPromptConfig = await clientConfigManager.getAutoPromptConfig();
-    expect(autoPromptConfig.clientDisplayTrigger.displayDelaySeconds).to.equal(
-      2
+    expect(autoPromptConfig.clientDisplayTrigger.displayDelaySeconds).toBe(2);
+    expect(autoPromptConfig.explicitDismissalConfig.backOffSeconds).toBe(3);
+    expect(autoPromptConfig.explicitDismissalConfig.maxDismissalsPerWeek).toBe(
+      4
     );
-    expect(autoPromptConfig.explicitDismissalConfig.backOffSeconds).to.equal(3);
-    expect(
-      autoPromptConfig.explicitDismissalConfig.maxDismissalsPerWeek
-    ).to.equal(4);
     expect(
       autoPromptConfig.explicitDismissalConfig.maxDismissalsResultingHideSeconds
-    ).to.equal(5);
-    expect(autoPromptConfig.impressionConfig.backOffSeconds).to.equal(6);
-    expect(autoPromptConfig.impressionConfig.maxImpressions).to.equal(7);
+    ).toBe(5);
+    expect(autoPromptConfig.impressionConfig.backOffSeconds).toBe(6);
+    expect(autoPromptConfig.impressionConfig.maxImpressions).toBe(7);
     expect(
       autoPromptConfig.impressionConfig.maxImpressionsResultingHideSeconds
-    ).to.equal(8);
+    ).toBe(8);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('getClientConfig should return a Promise with an empty config if fetchClientConfig is not called', async () => {
     const clientConfig = await clientConfigManager.getClientConfig();
     const expectedClientConfig = new ClientConfig({usePrefixedHostPath: true});
-    expect(clientConfig).to.deep.equal(expectedClientConfig);
+    expect(clientConfig).toEqual(expectedClientConfig);
   });
 
   describe('when `deps.config().paySwgVersion` override exists', () => {
@@ -241,84 +237,81 @@ describes.realWin('ClientConfigManager', (env) => {
     it('prefers override, before fetching client config', async () => {
       const clientConfig = await clientConfigManager.getClientConfig();
 
-      expect(clientConfig.paySwgVersion).to.equal('123');
+      expect(clientConfig.paySwgVersion).toBe('123');
     });
 
     it('prefers override, after fetching client config', async () => {
       // Mock response.
       const expectedUrl =
         'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-      fetcherMock
-        .expects('fetchCredentialedJson')
-        .withExactArgs(expectedUrl)
-        .resolves({paySwgVersion: '999'})
-        .once();
+      const fetchSpy = vi
+        .spyOn(fetcher, 'fetchCredentialedJson')
+        .mockResolvedValue({paySwgVersion: '999'});
 
       const clientConfig = await clientConfigManager.fetchClientConfig();
 
-      expect(clientConfig.paySwgVersion).to.equal('123');
+      expect(clientConfig.paySwgVersion).toBe('123');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
     });
 
     it('overrides `useUpdatedOfferFlows` to true', async () => {
       // Mock response.
       const expectedUrl =
         'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-      fetcherMock
-        .expects('fetchCredentialedJson')
-        .withExactArgs(expectedUrl)
-        .resolves({useUpdatedOfferFlows: false})
-        .once();
+      const fetchSpy = vi
+        .spyOn(fetcher, 'fetchCredentialedJson')
+        .mockResolvedValue({useUpdatedOfferFlows: false});
 
       const clientConfig = await clientConfigManager.fetchClientConfig();
-      expect(clientConfig.useUpdatedOfferFlows).to.be.true;
+      expect(clientConfig.useUpdatedOfferFlows).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
     });
   });
 
   it('should return default client options if unspecified', () => {
-    sandbox
-      .mock(self, 'matchMedia')
-      .expects('matchMedia')
-      .withExactArgs('(prefers-color-scheme: dark)')
-      .returns({matches: false})
-      .atMost(1);
+    const matchMediaSpy = vi
+      .spyOn(self, 'matchMedia')
+      .mockReturnValue({matches: false});
 
-    expect(clientConfigManager.getLanguage()).to.equal('en');
-    expect(clientConfigManager.getTheme()).to.equal(ClientTheme.LIGHT);
+    expect(clientConfigManager.getLanguage()).toBe('en');
+    expect(clientConfigManager.getTheme()).toBe(ClientTheme.LIGHT);
+    expect(matchMediaSpy).toHaveBeenCalledTimes(1);
+    expect(matchMediaSpy).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
   });
 
   it('should default theme to dark if the user prefers it', () => {
-    const mockMatchMedia = sandbox
-      .mock(self, 'matchMedia')
-      .expects('matchMedia')
-      .withExactArgs('(prefers-color-scheme: dark)')
-      .returns({matches: true});
+    const matchMediaSpy = vi
+      .spyOn(self, 'matchMedia')
+      .mockReturnValue({matches: true});
 
-    expect(clientConfigManager.getTheme()).to.equal(ClientTheme.DARK);
+    expect(clientConfigManager.getTheme()).toBe(ClientTheme.DARK);
 
-    mockMatchMedia.verify();
+    expect(matchMediaSpy).toHaveBeenCalledTimes(1);
+    expect(matchMediaSpy).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
   });
 
   it('should return the language set in the constructor', () => {
-    sandbox
-      .mock(self, 'matchMedia')
-      .expects('matchMedia')
-      .withExactArgs('(prefers-color-scheme: dark)')
-      .returns({matches: false})
-      .atMost(1);
+    const matchMediaSpy = vi
+      .spyOn(self, 'matchMedia')
+      .mockReturnValue({matches: false});
 
     clientConfigManager = new ClientConfigManager(deps, 'pubId', fetcher, {
       lang: 'fr',
     });
-    expect(clientConfigManager.getLanguage()).to.equal('fr');
-    expect(clientConfigManager.getTheme()).to.equal(ClientTheme.LIGHT);
+    expect(clientConfigManager.getLanguage()).toBe('fr');
+    expect(clientConfigManager.getTheme()).toBe(ClientTheme.LIGHT);
+    expect(matchMediaSpy).toHaveBeenCalledTimes(1);
+    expect(matchMediaSpy).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
   });
 
   it('should return the theme set in the constructor', () => {
     clientConfigManager = new ClientConfigManager(deps, 'pubId', fetcher, {
       theme: ClientTheme.DARK,
     });
-    expect(clientConfigManager.getTheme()).to.equal(ClientTheme.DARK);
-    expect(clientConfigManager.getLanguage()).to.equal('en');
+    expect(clientConfigManager.getTheme()).toBe(ClientTheme.DARK);
+    expect(clientConfigManager.getLanguage()).toBe('en');
   });
 
   describe('shouldAllowScroll', () => {
@@ -351,9 +344,7 @@ describes.realWin('ClientConfigManager', (env) => {
           fetcher,
           testCase.clientOptions
         );
-        expect(clientConfigManager.shouldAllowScroll()).to.equal(
-          testCase.expected
-        );
+        expect(clientConfigManager.shouldAllowScroll()).toBe(testCase.expected);
       });
     }
   });
@@ -400,7 +391,7 @@ describes.realWin('ClientConfigManager', (env) => {
           fetcher,
           testCase.clientOptions
         );
-        expect(clientConfigManager.shouldForceLangInIframes()).to.equal(
+        expect(clientConfigManager.shouldForceLangInIframes()).toBe(
           testCase.expected
         );
       });
@@ -413,7 +404,7 @@ describes.realWin('ClientConfigManager', (env) => {
     });
 
     const shouldEnableButton = await clientConfigManager.shouldEnableButton();
-    expect(shouldEnableButton).to.equal(false);
+    expect(shouldEnableButton).toBe(false);
   });
 
   it('shouldEnableButton should return true if ClientConfig has UI predicate canDisplayButton set to be true', async () => {
@@ -423,89 +414,89 @@ describes.realWin('ClientConfigManager', (env) => {
 
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({
         uiPredicates: {
           canDisplayButton: true,
         },
-      })
-      .once();
+      });
 
     const data = await clientConfigManager.shouldEnableButton();
-    expect(data).to.be.true;
+    expect(data).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('shouldEnableButton should return undefined if ClientConfig has UI predicate canDisplayButton is not set', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({});
 
     const data = await clientConfigManager.shouldEnableButton();
-    expect(data).to.be.undefined;
+    expect(data).toBeUndefined();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('getClientConfig should have paySwgVersion after fetch', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({paySwgVersion: '2'})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({paySwgVersion: '2'});
 
     const clientConfig = await clientConfigManager.fetchClientConfig();
-    expect(clientConfig.paySwgVersion).to.equal('2');
+    expect(clientConfig.paySwgVersion).toBe('2');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('getClientConfig should have useUpdatedOfferFlows after fetch', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({useUpdatedOfferFlows: true})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({useUpdatedOfferFlows: true});
 
     const clientConfig = await clientConfigManager.fetchClientConfig();
-    expect(clientConfig.useUpdatedOfferFlows).to.be.true;
+    expect(clientConfig.useUpdatedOfferFlows).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('getClientConfig should use default useUpdatedOfferFlows value after fetch if the response did not contain a useUpdatedOfferFlows value', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({useUpdatedOfferFlows: false})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({useUpdatedOfferFlows: false});
 
     const clientConfig = await clientConfigManager.fetchClientConfig();
-    expect(clientConfig.useUpdatedOfferFlows).to.be.false;
+    expect(clientConfig.useUpdatedOfferFlows).toBe(false);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('getClientConfig should have uiPredicates after fetch if the response did not contain a useUpdatedOfferFlows value', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({
         uiPredicates: {
           canDisplayAutoPrompt: true,
           canDisplayButton: true,
         },
-      })
-      .once();
+      });
 
     const clientConfig = await clientConfigManager.fetchClientConfig();
-    expect(clientConfig.uiPredicates.canDisplayButton).to.be.true;
-    expect(clientConfig.uiPredicates.canDisplayAutoPrompt).to.be.true;
+    expect(clientConfig.uiPredicates.canDisplayButton).toBe(true);
+    expect(clientConfig.uiPredicates.canDisplayAutoPrompt).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 
   it('getClientConfig should have attributionParams', async () => {
@@ -513,23 +504,21 @@ describes.realWin('ClientConfigManager', (env) => {
       'https://news.google.com/swg/_/api/v1/publication/pubId/clientconfiguration';
     const expectedDisplayName = 'Display Name';
     const expectedAvatarUrl = 'avatar.png';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({
         attributionParams: {
           displayName: expectedDisplayName,
           avatarUrl: expectedAvatarUrl,
         },
-      })
-      .once();
+      });
 
     const clientConfig = await clientConfigManager.fetchClientConfig();
-    expect(clientConfig.attributionParams.displayName).to.equal(
+    expect(clientConfig.attributionParams.displayName).toBe(
       expectedDisplayName
     );
-    expect(clientConfig.attributionParams.avatarUrl).to.equal(
-      expectedAvatarUrl
-    );
+    expect(clientConfig.attributionParams.avatarUrl).toBe(expectedAvatarUrl);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
   });
 });

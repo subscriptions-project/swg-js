@@ -39,16 +39,8 @@ const forbiddenTerms = {
   'describe\\.only': '',
   'describes.*\\.only': '',
   'it\\.only': '',
-  'Math.random[^;()]*=': 'Use Sinon to stub!!!',
-  'sinon\\.(spy|stub|mock)\\(': {
-    message: 'Use a sandbox instead to avoid repeated `#restore` calls',
-  },
-  '(\\w*([sS]py|[sS]tub|[mM]ock|clock).restore)': {
-    message: 'Use a sandbox instead to avoid repeated `#restore` calls',
-  },
-  'sinon\\.useFake\\w+': {
-    message: 'Use a sandbox instead to avoid repeated `#restore` calls',
-  },
+  'test\\.only': '',
+  'Math.random[^;()]*=': 'Use vi.spyOn(Math, "random") to stub!!!',
   'console\\.\\w+\\(': {
     message:
       'If you run against this, use console/*OK*/.log to ' +

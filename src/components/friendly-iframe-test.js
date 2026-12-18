@@ -46,7 +46,7 @@ describes.realWin('FriendlyIframe', (env) => {
 
   describe('friendlyIframe', () => {
     it('should have created a friendly iframe instance', async () => {
-      expect(friendlyIframe.isConnected()).to.be.false;
+      expect(friendlyIframe.isConnected()).toBe(false);
       doc.body.appendChild(friendlyIframe.getElement());
       await friendlyIframe.whenReady();
 
@@ -54,37 +54,33 @@ describes.realWin('FriendlyIframe', (env) => {
       const iframeDocument = friendlyIframe.getDocument();
       const iframeBody = friendlyIframe.getBody();
 
-      expect(iframe.getAttribute('src')).to.equal('about:blank');
-      expect(iframe.getAttribute('class')).to.equal('swg-dialog');
-      expect(iframe.getAttribute('title')).to.equal(
-        'Subscribe with Google CTA'
-      );
-      expect(iframeDocument.nodeType).to.equal(9 /* Document */);
-      expect(iframeDocument.nodeName).to.equal('#document');
-      expect(iframeBody.nodeType).to.equal(1 /* Element */);
-      expect(iframeBody.parentElement.nodeName).to.equal('HTML');
-      expect(iframeBody.nodeName).to.equal('BODY');
-      expect(friendlyIframe.isConnected()).to.be.true;
+      expect(iframe.getAttribute('src')).toBe('about:blank');
+      expect(iframe.getAttribute('class')).toBe('swg-dialog');
+      expect(iframe.getAttribute('title')).toBe('Subscribe with Google CTA');
+      expect(iframeDocument.nodeType).toBe(9);
+      expect(iframeDocument.nodeName).toBe('#document');
+      expect(iframeBody.nodeType).toBe(1);
+      expect(iframeBody.parentElement.nodeName).toBe('HTML');
+      expect(iframeBody.nodeName).toBe('BODY');
+      expect(friendlyIframe.isConnected()).toBe(true);
 
       setImportantStyles(iframe, importantStyles);
 
-      expect(getStyle(iframe, 'opacity')).to.equal('1');
-      expect(getStyle(iframe, 'display')).to.equal('block');
-      expect(getStyle(iframe, 'background-color')).to.equal(
-        'rgb(255, 255, 255)'
-      );
-      expect(getStyle(iframe, 'position')).to.equal('fixed');
-      expect(getStyle(iframe, 'bottom')).to.equal('0px');
+      expect(getStyle(iframe, 'opacity')).toBe('1');
+      expect(getStyle(iframe, 'display')).toBe('block');
+      expect(getStyle(iframe, 'background-color')).toBe('rgb(255, 255, 255)');
+      expect(getStyle(iframe, 'position')).toBe('fixed');
+      expect(getStyle(iframe, 'bottom')).toBe('0px');
     });
 
     it('throws if doc is missing', () => {
-      expect(() => friendlyIframe.getDocument()).to.throw('not loaded');
+      expect(() => friendlyIframe.getDocument()).toThrow('not loaded');
     });
 
     it('knows if iframe connected to doc', () => {
-      expect(friendlyIframe.isConnected()).to.be.false;
+      expect(friendlyIframe.isConnected()).toBe(false);
       doc.body.appendChild(friendlyIframe.getElement());
-      expect(friendlyIframe.isConnected()).to.be.true;
+      expect(friendlyIframe.isConnected()).toBe(true);
     });
   });
 });

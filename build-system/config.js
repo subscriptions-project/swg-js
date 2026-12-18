@@ -15,51 +15,14 @@
  */
 'use strict';
 
-const commonTestPaths = [
-  'test/_init_tests.js',
-  '!node_modules',
-  'test/chai-as-promised/chai-as-promised.js',
-  {
-    pattern: 'test/fixtures/*.html',
-    included: false,
-    nocache: false,
-    watched: true,
-  },
-  {
-    pattern: 'dist/**/*.js',
-    included: false,
-    nocache: false,
-    watched: true,
-  },
-  {
-    pattern: 'examples/**/*',
-    included: false,
-    nocache: false,
-    watched: true,
-  },
-  {
-    pattern: 'test/coverage/**/*',
-    included: false,
-    nocache: false,
-    watched: false,
-  },
-];
-
-const basicTestPaths = ['src/**/*-test.{js,ts}'];
-
-const unitTestPaths = commonTestPaths.concat(basicTestPaths);
-
 /** @const  */
 module.exports = {
-  commonTestPaths,
-  basicTestPaths,
-  unitTestPaths,
   lintGlobs: [
     '**/*.{js,ts}',
     '!**/*.extern.js',
     '!src/api/*.js', // Avoid "unused" prefixes in APIs.
     '!src/proto/*.js', // Auto generated code,
-    '!{node_modules,build,dist,third_party,tests_output}/**/*.*',
+    '!{node_modules,build,dist,third_party,tests_output,playwright-report,test-results}/**/*.*',
     '!{testing,examples}/**/*.*',
     '!eslint-rules/**/*.*',
     '!test/coverage/**/*.*',
@@ -69,12 +32,12 @@ module.exports = {
   ],
   jsonGlobs: [
     '**/*.json',
-    '!{node_modules,build,dist,third_party,build-system}/**/*.*',
+    '!{node_modules,build,dist,third_party,build-system,playwright-report,test-results}/**/*.*',
   ],
   presubmitGlobs: [
     '**/*.{css,js,ts}',
     '!**/*.stories.js',
-    '!{node_modules,build,dist}/**/*.*',
+    '!{node_modules,build,dist,playwright-report,test-results}/**/*.*',
     '!build-system/tasks/*.js',
     '!build-system/server/*.js',
     '!examples/sample-pub/**/*',

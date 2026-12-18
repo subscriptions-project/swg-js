@@ -22,15 +22,13 @@ import {PageConfig} from '../model/page-config';
 import {Theme} from './smart-button-api';
 import {resolveDoc} from '../model/doc';
 
-function expectOpenIframe(activitiesMock, port, args) {
-  activitiesMock
-    .expects('openIframe')
-    .withExactArgs(
-      sandbox.match((arg) => arg.tagName === 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/smartboxiframe?_=_',
-      args
-    )
-    .resolves(port);
+function expectOpenIframe(openIframeSpy, args) {
+  expect(openIframeSpy).toHaveBeenCalledTimes(1);
+  expect(openIframeSpy).toHaveBeenCalledWith(
+    expect.toSatisfy((arg) => arg.tagName === 'IFRAME'),
+    'https://news.google.com/swg/ui/v1/smartboxiframe?_=_',
+    args
+  );
 }
 
 describes.realWin('ButtonApi', (env) => {
@@ -39,8 +37,6 @@ describes.realWin('ButtonApi', (env) => {
   let runtime;
   let pageConfig;
   let port;
-  let analyticsMock;
-  let activitiesMock;
   let buttonApi;
   let handler;
   let events;
@@ -50,40 +46,33 @@ describes.realWin('ButtonApi', (env) => {
     doc = env.win.document;
     pageConfig = new PageConfig('pub1:label1', false);
     runtime = new ConfiguredRuntime(win, pageConfig);
-    analyticsMock = sandbox.mock(runtime.analytics());
-    activitiesMock = sandbox.mock(runtime.activities());
-    sandbox
-      .stub(ButtonApi.prototype, 'logSwgEvent_')
-      .callsFake((eventType, isFromUserAction, params) => {
+    vi.spyOn(ButtonApi.prototype, 'logSwgEvent_').mockImplementation(
+      (eventType, isFromUserAction, params) => {
         events.push({eventType, isFromUserAction, params});
-      });
+      }
+    );
     buttonApi = new ButtonApi(resolveDoc(doc), Promise.resolve(runtime));
     port = new MockActivityPort();
-    handler = sandbox.spy();
+    handler = vi.fn();
     events = [];
-  });
-
-  afterEach(() => {
-    activitiesMock.verify();
-    analyticsMock.verify();
   });
 
   describe('init', () => {
     it('should inject stylesheet', () => {
       buttonApi.init();
       const links = doc.querySelectorAll('link[href="/assets/swg-button.css"]');
-      expect(links).to.have.length(1);
+      expect(links).toHaveLength(1);
       const link = links[0];
-      expect(link.getAttribute('rel')).to.equal('stylesheet');
-      expect(link.getAttribute('type')).to.equal('text/css');
-      expect(link.getAttribute('href')).to.equal('/assets/swg-button.css');
+      expect(link.getAttribute('rel')).toBe('stylesheet');
+      expect(link.getAttribute('type')).toBe('text/css');
+      expect(link.getAttribute('href')).toBe('/assets/swg-button.css');
     });
 
     it('should inject stylesheet only once', () => {
       new ButtonApi(resolveDoc(doc), Promise.resolve(runtime)).init();
       buttonApi.init();
       const links = doc.querySelectorAll('link[href="/assets/swg-button.css"]');
-      expect(links).to.have.length(1);
+      expect(links).toHaveLength(1);
     });
 
     it('bails gracefully if document is headless', () => {
@@ -93,7 +82,7 @@ describes.realWin('ButtonApi', (env) => {
       buttonApi.init();
       const links = doc.querySelectorAll('link[href="/assets/swg-button.css"]');
 
-      expect(links).to.have.length(0);
+      expect(links).toHaveLength(0);
     });
   });
 
@@ -109,27 +98,27 @@ describes.realWin('ButtonApi', (env) => {
 
     afterEach(async () => {
       if (isDarkMode) {
-        expect(button).to.not.have.class('swg-button-light');
-        expect(button).to.have.class('swg-button-dark');
+        expect(button.classList.contains('swg-button-light')).toBe(false);
+        expect(button.classList.contains('swg-button-dark')).toBe(true);
       } else {
-        expect(button).to.have.class('swg-button-light');
-        expect(button).to.not.have.class('swg-button-dark');
+        expect(button.classList.contains('swg-button-light')).toBe(true);
+        expect(button.classList.contains('swg-button-dark')).toBe(false);
       }
 
-      expect(button.getAttribute('role')).to.equal('button');
-      expect(button.getAttribute('title')).to.equal(expectedTitle);
-      expect(handler).to.not.be.called;
+      expect(button.getAttribute('role')).toBe('button');
+      expect(button.getAttribute('title')).toBe(expectedTitle);
+      expect(handler).not.toHaveBeenCalled();
       await button.click();
-      expect(handler).to.be.calledOnce;
+      expect(handler).toHaveBeenCalledTimes(1);
 
-      expect(events.length).to.equal(2);
-      expect(events[0]).to.deep.equal({
+      expect(events.length).toBe(2);
+      expect(events[0]).toEqual({
         eventType: AnalyticsEvent.IMPRESSION_SWG_BUTTON,
         isFromUserAction: undefined,
         params: undefined,
       });
 
-      expect(events[1]).to.deep.equal({
+      expect(events[1]).toEqual({
         eventType: AnalyticsEvent.ACTION_SWG_BUTTON_CLICK,
         isFromUserAction: true,
         params: undefined,
@@ -138,9 +127,9 @@ describes.realWin('ButtonApi', (env) => {
 
     it('should create button w/o options', () => {
       button = buttonApi.create(handler);
-      expect(button.nodeType).to.equal(1);
-      expect(button.tagName).to.equal('BUTTON');
-      expect(button.ownerDocument).to.equal(doc);
+      expect(button.nodeType).toBe(1);
+      expect(button.tagName).toBe('BUTTON');
+      expect(button.ownerDocument).toBe(doc);
     });
 
     it('should attach button w/o options', () => {
@@ -185,19 +174,19 @@ describes.realWin('ButtonApi', (env) => {
       button.className = 'button1';
       buttonApi.attach(button, {theme: Theme.DARK}, handler);
       isDarkMode = true;
-      expect(button).to.have.class('button1');
+      expect(button.classList.contains('button1')).toBe(true);
     });
 
     it('should create button with lang', () => {
       button = buttonApi.create({lang: 'es'}, handler);
-      expect(button.lang).to.equal('es');
+      expect(button.lang).toBe('es');
       expectedTitle = 'Suscríbete con Google';
     });
 
     it('should attach button with lang', () => {
       button = doc.createElement('button');
       buttonApi.attach(button, {lang: 'es'}, handler);
-      expect(button.lang).to.equal('es');
+      expect(button.lang).toBe('es');
       expectedTitle = 'Suscríbete con Google';
     });
 
@@ -205,7 +194,7 @@ describes.realWin('ButtonApi', (env) => {
       button = doc.createElement('button');
       button.setAttribute('lang', 'fr');
       buttonApi.attach(button, {}, handler);
-      expect(button.lang).to.equal('fr');
+      expect(button.lang).toBe('fr');
       expectedTitle = "S'abonner avec Google";
     });
   });
@@ -213,27 +202,31 @@ describes.realWin('ButtonApi', (env) => {
   describe('SmartButton', () => {
     let button;
     let args;
+    let openIframeSpy;
 
     beforeEach(() => {
       button = doc.createElement('button');
       button.className = 'swg-smart-button';
-      expect(button.nodeType).to.equal(1);
+      expect(button.nodeType).toBe(1);
       args = runtime
         .activities()
         .addDefaultArguments({theme: 'light', lang: 'en'});
+      openIframeSpy = vi
+        .spyOn(runtime.activities(), 'openIframe')
+        .mockResolvedValue(port);
     });
 
     /**
      * Verifies clicks on button element (not via web-activities)
      * and the resulting events.
      */
-    async function verifyBasicClicksAndEvents() {
-      expect(handler).to.not.be.called;
+    async function verifyBasicClicksAndEvents(expectedArgs = args) {
+      expect(handler).not.toHaveBeenCalled();
       await button.click();
-      expect(handler).to.be.calledOnce;
-      activitiesMock.verify();
-      expect(events.length).to.equal(1);
-      expect(events[0]).to.deep.equal({
+      expect(handler).toHaveBeenCalledTimes(1);
+      expectOpenIframe(openIframeSpy, expectedArgs);
+      expect(events.length).toBe(1);
+      expect(events[0]).toEqual({
         eventType: AnalyticsEvent.ACTION_SWG_BUTTON_CLICK,
         isFromUserAction: true,
         params: undefined,
@@ -241,14 +234,12 @@ describes.realWin('ButtonApi', (env) => {
     }
 
     it('work with no options', async () => {
-      expectOpenIframe(activitiesMock, port, args);
       buttonApi.attachSmartButton(runtime, button, {}, handler);
 
       await verifyBasicClicksAndEvents();
     });
 
     it('work without options parameter', async () => {
-      expectOpenIframe(activitiesMock, port, args);
       buttonApi.attachSmartButton(runtime, button, handler);
 
       await verifyBasicClicksAndEvents();
@@ -260,32 +251,27 @@ describes.realWin('ButtonApi', (env) => {
         lang: 'fr',
         messageTextColor: '#411',
       };
-      expectOpenIframe(activitiesMock, port, Object.assign(args, myArgs));
       buttonApi.attachSmartButton(runtime, button, myArgs, handler);
 
-      await verifyBasicClicksAndEvents();
+      await verifyBasicClicksAndEvents(Object.assign(args, myArgs));
     });
 
     it('work set with default theme when invalid value', async () => {
-      expectOpenIframe(activitiesMock, port, args);
       buttonApi.attachSmartButton(runtime, button, {theme: 'INVALID'}, handler);
 
       await verifyBasicClicksAndEvents();
     });
 
     it('handles click events from web-activities', async () => {
-      expectOpenIframe(
-        activitiesMock,
-        {
-          // Mock click message.
-          on: (_, callback) => callback({getIsClicked: () => true}),
-        },
-        args
-      );
+      openIframeSpy.mockResolvedValue({
+        // Mock click message.
+        on: (_, callback) => callback({getIsClicked: () => true}),
+      });
 
-      expect(handler).to.not.be.called;
+      expect(handler).not.toHaveBeenCalled();
       await buttonApi.attachSmartButton(runtime, button, handler);
-      expect(handler).to.be.calledOnce;
+      expect(handler).toHaveBeenCalledTimes(1);
+      expectOpenIframe(openIframeSpy, args);
     });
   });
 
@@ -308,13 +294,13 @@ describes.realWin('ButtonApi', (env) => {
       // Set up and insert a subscription button.
       subscriptionButton = doc.createElement('button');
       subscriptionButton.setAttribute('swg-standard-button', 'subscription');
-      expect(subscriptionButton.nodeType).to.equal(1);
+      expect(subscriptionButton.nodeType).toBe(1);
       doc.body.appendChild(subscriptionButton);
 
       // Set up and insert a contribution button.
       contributionButton = doc.createElement('button');
       contributionButton.setAttribute('swg-standard-button', 'contribution');
-      expect(contributionButton.nodeType).to.equal(1);
+      expect(contributionButton.nodeType).toBe(1);
       doc.body.appendChild(contributionButton);
 
       // Set up and insert a random, non-SwG button.
@@ -329,86 +315,104 @@ describes.realWin('ButtonApi', (env) => {
       );
       doc.body.appendChild(decoyButtonWithIncorrectAttributeValue);
 
-      subscriptionHandler = sandbox.spy();
-      contributionHandler = sandbox.spy();
+      subscriptionHandler = vi.fn();
+      contributionHandler = vi.fn();
     });
 
     afterEach(async () => {
       // Check theme.
       if (isDarkMode) {
-        expect(subscriptionButton).to.not.have.class('swg-button-v2-light');
-        expect(subscriptionButton).to.have.class('swg-button-v2-dark');
-        expect(contributionButton).to.not.have.class('swg-button-v2-light');
-        expect(contributionButton).to.have.class('swg-button-v2-dark');
+        expect(
+          subscriptionButton.classList.contains('swg-button-v2-light')
+        ).toBe(false);
+        expect(
+          subscriptionButton.classList.contains('swg-button-v2-dark')
+        ).toBe(true);
+        expect(
+          contributionButton.classList.contains('swg-button-v2-light')
+        ).toBe(false);
+        expect(
+          contributionButton.classList.contains('swg-button-v2-dark')
+        ).toBe(true);
       } else {
-        expect(subscriptionButton).to.have.class('swg-button-v2-light');
-        expect(subscriptionButton).to.not.have.class('swg-button-v2-dark');
-        expect(contributionButton).to.have.class('swg-button-v2-light');
-        expect(contributionButton).to.not.have.class('swg-button-v2-dark');
+        expect(
+          subscriptionButton.classList.contains('swg-button-v2-light')
+        ).toBe(true);
+        expect(
+          subscriptionButton.classList.contains('swg-button-v2-dark')
+        ).toBe(false);
+        expect(
+          contributionButton.classList.contains('swg-button-v2-light')
+        ).toBe(true);
+        expect(
+          contributionButton.classList.contains('swg-button-v2-dark')
+        ).toBe(false);
       }
-      expect(decoyButtonWithNoAttributes).to.not.have.class(
-        'swg-button-v2-light'
-      );
-      expect(decoyButtonWithNoAttributes).to.not.have.class(
-        'swg-button-v2-dark'
-      );
-      expect(decoyButtonWithIncorrectAttributeValue).to.not.have.class(
-        'swg-button-v2-light'
-      );
-      expect(decoyButtonWithIncorrectAttributeValue).to.not.have.class(
-        'swg-button-v2-dark'
-      );
+      expect(
+        decoyButtonWithNoAttributes.classList.contains('swg-button-v2-light')
+      ).toBe(false);
+      expect(
+        decoyButtonWithNoAttributes.classList.contains('swg-button-v2-dark')
+      ).toBe(false);
+      expect(
+        decoyButtonWithIncorrectAttributeValue.classList.contains(
+          'swg-button-v2-light'
+        )
+      ).toBe(false);
+      expect(
+        decoyButtonWithIncorrectAttributeValue.classList.contains(
+          'swg-button-v2-dark'
+        )
+      ).toBe(false);
 
       // Check textContent.
-      expect(subscriptionButton.textContent).to.equal(
-        expectedSubscriptionTitle
+      expect(subscriptionButton.textContent).toBe(expectedSubscriptionTitle);
+      expect(contributionButton.textContent).toBe(expectedContributionTitle);
+      expect(decoyButtonWithNoAttributes.textContent).toHaveLength(0);
+      expect(decoyButtonWithIncorrectAttributeValue.textContent).toHaveLength(
+        0
       );
-      expect(contributionButton.textContent).to.equal(
-        expectedContributionTitle
-      );
-      expect(decoyButtonWithNoAttributes.textContent).to.be.empty;
-      expect(decoyButtonWithIncorrectAttributeValue.textContent).to.be.empty;
 
       // Check click handling.
-      expect(subscriptionHandler).to.not.be.called;
-      expect(contributionHandler).to.not.be.called;
+      expect(subscriptionHandler).not.toHaveBeenCalled();
+      expect(contributionHandler).not.toHaveBeenCalled();
       await subscriptionButton.click();
-      expect(subscriptionHandler).to.be.calledOnce;
-      expect(contributionHandler).to.not.be.called;
+      expect(subscriptionHandler).toHaveBeenCalledTimes(1);
+      expect(contributionHandler).not.toHaveBeenCalled();
       await contributionButton.click();
-      expect(subscriptionHandler).to.be.calledOnce;
-      expect(contributionHandler).to.be.calledOnce;
+      expect(subscriptionHandler).toHaveBeenCalledTimes(1);
+      expect(contributionHandler).toHaveBeenCalledTimes(1);
       await decoyButtonWithNoAttributes.click();
-      expect(subscriptionHandler).to.be.calledOnce;
-      expect(contributionHandler).to.be.calledOnce;
+      expect(subscriptionHandler).toHaveBeenCalledTimes(1);
+      expect(contributionHandler).toHaveBeenCalledTimes(1);
       await decoyButtonWithIncorrectAttributeValue.click();
-      expect(subscriptionHandler).to.be.calledOnce;
-      expect(contributionHandler).to.be.calledOnce;
-      expect(events.length).to.equal(4);
+      expect(subscriptionHandler).toHaveBeenCalledTimes(1);
+      expect(contributionHandler).toHaveBeenCalledTimes(1);
+      expect(events.length).toBe(4);
 
       // Expect a subscription button impression.
-      expect(events[0]).to.deep.equal({
+      expect(events[0]).toEqual({
         eventType: AnalyticsEvent.IMPRESSION_SHOW_OFFERS_SWG_BUTTON,
         isFromUserAction: undefined,
         params: undefined,
       });
 
       // Expect a contribution button impression.
-      expect(events[1]).to.deep.equal({
+      expect(events[1]).toEqual({
         eventType: AnalyticsEvent.IMPRESSION_SHOW_CONTRIBUTIONS_SWG_BUTTON,
         isFromUserAction: undefined,
         params: undefined,
       });
 
       // Expect one event from the subscription button click.
-      expect(events[2]).to.deep.equal({
+      expect(events[2]).toEqual({
         eventType: AnalyticsEvent.ACTION_SWG_BUTTON_SHOW_OFFERS_CLICK,
         isFromUserAction: true,
         params: undefined,
       });
 
       // Expect one event from the contribution button click.
-      expect(events[3]).to.deep.equal({
+      expect(events[3]).toEqual({
         eventType: AnalyticsEvent.ACTION_SWG_BUTTON_SHOW_CONTRIBUTIONS_CLICK,
         isFromUserAction: true,
         params: undefined,

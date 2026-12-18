@@ -41,15 +41,13 @@ TOAST_CLOSE_REQUEST.setClose(true);
 describes.realWin('MeterToastApi', (env) => {
   let win;
   let runtime;
-  let activitiesMock;
-  let callbacksMock;
-  let eventManagerMock;
-  let storageMock;
+  let openIframeSpy;
+  let triggerFlowStartedSpy;
+  let logSwgEventSpy;
   let pageConfig;
   let messageMap;
   let meterToastApi;
   let port;
-  let dialogManagerMock;
   let onConsumeCallbackFake;
   let mediaQueryChangedCallback;
   let isMobile;
@@ -58,7 +56,7 @@ describes.realWin('MeterToastApi', (env) => {
 
   beforeEach(() => {
     win = env.win;
-    sandbox.stub(win, 'matchMedia').returns({
+    vi.spyOn(win, 'matchMedia').mockReturnValue({
       'matches': true,
       'addListener': (callback) => {
         mediaQueryChangedCallback = callback;
@@ -74,126 +72,122 @@ describes.realWin('MeterToastApi', (env) => {
       /* config */ undefined,
       clientOptions
     );
-    activitiesMock = sandbox.mock(runtime.activities());
-    callbacksMock = sandbox.mock(runtime.callbacks());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
+    triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
     const eventManager = new ClientEventManager(Promise.resolve());
-    eventManagerMock = sandbox.mock(eventManager);
-    sandbox.stub(runtime, 'eventManager').callsFake(() => eventManager);
-    const storage = runtime.storage();
-    storageMock = sandbox.mock(storage);
+    logSwgEventSpy = vi
+      .spyOn(eventManager, 'logSwgEvent')
+      .mockImplementation(() => {});
+    vi.spyOn(runtime, 'eventManager').mockImplementation(() => eventManager);
     meterToastApi = new MeterToastApi(runtime);
     isMobile = true;
-    sandbox.stub(meterToastApi, 'isMobile_').returns(isMobile);
-    onConsumeCallbackFake = sandbox.fake();
+    vi.spyOn(meterToastApi, 'isMobile_').mockReturnValue(isMobile);
+    onConsumeCallbackFake = vi.fn();
     meterToastApi.setOnConsumeCallback(onConsumeCallbackFake);
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    sandbox.stub(port, 'on').callsFake((ctor, callback) => {
+    vi.spyOn(port, 'on').mockImplementation((ctor, callback) => {
       const messageType = new ctor();
       const messageLabel = messageType.label();
       messageMap[messageLabel] = callback;
     });
-    sandbox.stub(self.console, 'warn');
-    sandbox.stub(self.console, 'error');
-  });
-
-  afterEach(() => {
-    activitiesMock.verify();
-    callbacksMock.verify();
-    dialogManagerMock.verify();
-    eventManagerMock.verify();
-    storageMock.verify();
-    self.console.warn.restore();
-    self.console.error.restore();
+    openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
+    vi.spyOn(self.console, 'error').mockImplementation(() => {});
   });
 
   it('should start the flow correctly without native subscribe or offers flow request', async () => {
-    callbacksMock.expects('triggerFlowStarted').once();
     const iframeArgs = meterToastApi.activityPorts_.addDefaultArguments({
       isClosable: true,
       hasSubscriptionCallback: runtime
         .callbacks()
         .hasSubscribeRequestCallback(),
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
-        iframeArgs
-      )
-      .resolves(port);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_METER_TOAST);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_OFFERED_METER);
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      iframeArgs
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_METER_TOAST
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.EVENT_OFFERED_METER
+    );
     const errorMessage =
       '[swg.js]: `setOnNativeSubscribeRequest` has not been ' +
       'set before starting the metering flow, so users will not be able to ' +
       'subscribe from the metering dialog directly. Please call ' +
       '`setOnNativeSubscribeRequest` with a subscription flow callback before ' +
       'starting metering.';
-    expect(self.console.warn).to.be.calledWithExactly(errorMessage);
+    expect(self.console.warn).toHaveBeenCalledWith(errorMessage);
   });
 
   it('should start the flow correctly with native subscribe request', async () => {
     runtime.callbacks().setOnSubscribeRequest(() => {});
-    callbacksMock.expects('triggerFlowStarted').once();
     const iframeArgs = meterToastApi.activityPorts_.addDefaultArguments({
       isClosable: true,
       hasSubscriptionCallback: runtime
         .callbacks()
         .hasSubscribeRequestCallback(),
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
-        iframeArgs
-      )
-      .resolves(port);
     meterToastApi = new MeterToastApi(runtime);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_METER_TOAST);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_OFFERED_METER);
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      iframeArgs
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_METER_TOAST
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.EVENT_OFFERED_METER
+    );
   });
 
   it('should start the flow correctly with offers flow request', async () => {
     runtime.callbacks().setOnOffersFlowRequest(() => {});
-    callbacksMock.expects('triggerFlowStarted').once();
     const iframeArgs = meterToastApi.activityPorts_.addDefaultArguments({
       isClosable: true,
       hasSubscriptionCallback: runtime
         .callbacks()
         .hasSubscribeRequestCallback(),
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
-        iframeArgs
-      )
-      .resolves(port);
     meterToastApi = new MeterToastApi(runtime);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_METER_TOAST);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_OFFERED_METER);
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      iframeArgs
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_METER_TOAST
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.EVENT_OFFERED_METER
+    );
   });
 
   [
@@ -205,7 +199,6 @@ describes.realWin('MeterToastApi', (env) => {
         meterClientType: MeterClientTypes.METERED_BY_GOOGLE,
         meterClientUserAttribute: userAttribute,
       });
-      callbacksMock.expects('triggerFlowStarted').once();
       const iframeArgs = meterToastApi.activityPorts_.addDefaultArguments({
         isClosable: true,
         hasSubscriptionCallback: runtime
@@ -213,221 +206,219 @@ describes.realWin('MeterToastApi', (env) => {
           .hasSubscribeRequestCallback(),
         meterType,
       });
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(
-          sandbox.match((arg) => arg.tagName == 'IFRAME'),
-          'https://news.google.com/swg/ui/v1/meteriframe?_=_&origin=about%3Asrcdoc',
-          iframeArgs
-        )
-        .resolves(port);
       await meterToastApiWithParams.start();
+      expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+        'https://news.google.com/swg/ui/v1/meteriframe?_=_&origin=about%3Asrcdoc',
+        iframeArgs
+      );
     });
   });
 
   it('should activate native subscribe request', async () => {
-    const nativeStub = sandbox.stub(
-      runtime.callbacks(),
-      'triggerSubscribeRequest'
-    );
-    activitiesMock.expects('openIframe').resolves(port);
+    const nativeStub = vi
+      .spyOn(runtime.callbacks(), 'triggerSubscribeRequest')
+      .mockImplementation(() => {});
     await meterToastApi.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     // Native message.
     const viewSubscriptionsResponse = new ViewSubscriptionsResponse();
     viewSubscriptionsResponse.setNative(true);
     const messageCallback = messageMap[viewSubscriptionsResponse.label()];
     messageCallback(viewSubscriptionsResponse);
-    expect(nativeStub).to.be.calledOnce.calledWithExactly();
+    expect(nativeStub).toHaveBeenCalledTimes(1);
+    expect(nativeStub).toHaveBeenCalledWith();
     // event listeners should be removed.
-    const messageStub = sandbox.stub(port, 'execute');
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await win.dispatchEvent(new Event('click'));
-    expect(messageStub).to.not.be.called;
-    expect(onConsumeCallbackFake).to.not.be.called;
+    expect(messageStub).not.toHaveBeenCalled();
+    expect(onConsumeCallbackFake).not.toHaveBeenCalled();
   });
 
   it('should activate offers flow request', async () => {
-    const callbackStub = sandbox.stub(
-      runtime.callbacks(),
-      'triggerOffersFlowRequest'
-    );
-    activitiesMock.expects('openIframe').resolves(port);
+    const callbackStub = vi
+      .spyOn(runtime.callbacks(), 'triggerOffersFlowRequest')
+      .mockImplementation(() => {});
     await meterToastApi.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     const viewSubscriptionsResponse = new ViewSubscriptionsResponse();
     viewSubscriptionsResponse.setNative(false);
     const messageCallback = messageMap[viewSubscriptionsResponse.label()];
     messageCallback(viewSubscriptionsResponse);
-    expect(callbackStub).to.be.calledOnce.calledWithExactly();
+    expect(callbackStub).toHaveBeenCalledTimes(1);
+    expect(callbackStub).toHaveBeenCalledWith();
     // event listeners should be removed.
-    const messageStub = sandbox.stub(port, 'execute');
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await win.dispatchEvent(new Event('click'));
-    expect(messageStub).to.not.be.called;
-    expect(onConsumeCallbackFake).to.not.be.called;
+    expect(messageStub).not.toHaveBeenCalled();
+    expect(onConsumeCallbackFake).not.toHaveBeenCalled();
   });
 
   it('should close iframe on click', async () => {
-    callbacksMock.expects('triggerFlowStarted').once();
-    const messageStub = sandbox.stub(port, 'execute');
-    activitiesMock.expects('openIframe').resolves(port);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     const $body = win.document.body;
-    expect($body.style.overflow).to.equal('hidden');
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
-        true
-      );
+    expect($body.style.overflow).toBe('hidden');
+    logSwgEventSpy.mockClear();
     await win.dispatchEvent(new Event('click'));
     // next three should have no effect
     await win.dispatchEvent(new Event('touchstart'));
     await win.dispatchEvent(new Event('mousedown'));
-    expect(messageStub).to.be.calledOnce.calledWith(TOAST_CLOSE_REQUEST);
-    expect(onConsumeCallbackFake).to.be.calledOnce;
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
+      true
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(TOAST_CLOSE_REQUEST);
+    expect(onConsumeCallbackFake).toHaveBeenCalledTimes(1);
   });
 
   it('should not close iframe on scroll events on mobile', async () => {
-    callbacksMock.expects('triggerFlowStarted').once();
-    const messageStub = sandbox.stub(port, 'execute');
-    activitiesMock.expects('openIframe').resolves(port);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     const $body = win.document.body;
-    expect($body.style.overflow).to.equal('hidden');
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
-        true
-      )
-      .never();
+    expect($body.style.overflow).toBe('hidden');
+    logSwgEventSpy.mockClear();
     await win.dispatchEvent(new Event('scroll'));
-    expect(messageStub).to.not.be.called;
-    expect(onConsumeCallbackFake).to.not.be.called;
+    expect(logSwgEventSpy).not.toHaveBeenCalled();
+    expect(messageStub).not.toHaveBeenCalled();
+    expect(onConsumeCallbackFake).not.toHaveBeenCalled();
   });
 
   it('should close iframe on long scroll events on desktop', async () => {
     win.scrollY = 0;
-    meterToastApi.isMobile_.restore();
-    sandbox.stub(meterToastApi, 'isMobile_').returns(false);
-    sandbox.stub(win, 'setTimeout').callsFake((callback, ms) => {
+    meterToastApi.isMobile_.mockRestore();
+    vi.spyOn(meterToastApi, 'isMobile_').mockReturnValue(false);
+    vi.spyOn(win, 'setTimeout').mockImplementation((callback, ms) => {
       if (ms != AUTO_PINGBACK_TIMEOUT) {
         callback();
       }
       return 5;
     });
-    callbacksMock.expects('triggerFlowStarted').once();
-    const messageStub = sandbox.stub(port, 'execute');
-    activitiesMock.expects('openIframe').resolves(port);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     const $body = win.document.body;
-    expect($body.style.overflow).to.equal('');
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
-        true
-      );
+    expect($body.style.overflow).toBe('');
+    logSwgEventSpy.mockClear();
     await win.dispatchEvent(new Event('scroll'));
-    expect(onConsumeCallbackFake).to.not.be.called;
+    expect(onConsumeCallbackFake).not.toHaveBeenCalled();
     win.pageYOffset = 10;
     await win.dispatchEvent(new Event('scroll'));
-    expect(onConsumeCallbackFake).to.not.be.called;
+    expect(onConsumeCallbackFake).not.toHaveBeenCalled();
     win.pageYOffset = 500;
     await win.dispatchEvent(new Event('scroll'));
-    expect(messageStub).to.be.calledOnce.calledWith(TOAST_CLOSE_REQUEST);
-    expect(onConsumeCallbackFake).to.be.calledOnce;
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
+      true
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(TOAST_CLOSE_REQUEST);
+    expect(onConsumeCallbackFake).toHaveBeenCalledTimes(1);
   });
 
   it('should call onConsume if port is rejected.', async () => {
-    meterToastApi.isMobile_.restore();
-    callbacksMock.expects('triggerFlowStarted').once();
+    meterToastApi.isMobile_.mockRestore();
     port.acceptResult = () => Promise.reject(new Error('rejected'));
-    activitiesMock.expects('openIframe').resolves(port);
-    const messageStub = sandbox.stub(port, 'execute');
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await meterToastApi.start();
     await tick(1);
-    expect(messageStub).to.not.be.called;
-    expect(onConsumeCallbackFake).to.be.calledOnce;
-    expect(self.console.error).to.be.calledWithExactly(
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(messageStub).not.toHaveBeenCalled();
+    expect(onConsumeCallbackFake).toHaveBeenCalledTimes(1);
+    expect(self.console.error).toHaveBeenCalledWith(
       '[swg.js]: Error occurred during meter toast handling: Error: rejected'
     );
   });
 
   it('should not throw on AbortError.', async () => {
-    meterToastApi.isMobile_.restore();
-    callbacksMock.expects('triggerFlowStarted').once();
+    meterToastApi.isMobile_.mockRestore();
     port.acceptResult = () =>
       Promise.reject(new DOMException('abort', 'AbortError'));
-    activitiesMock.expects('openIframe').resolves(port);
-    const messageStub = sandbox.stub(port, 'execute');
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await meterToastApi.start();
     await tick(1);
-    expect(messageStub).to.not.be.called;
-    expect(onConsumeCallbackFake).to.be.calledOnce;
-    expect(self.console.error).to.not.be.called;
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(messageStub).not.toHaveBeenCalled();
+    expect(onConsumeCallbackFake).toHaveBeenCalledTimes(1);
+    expect(self.console.error).not.toHaveBeenCalled();
   });
 
   it('should close iframe on touchstart', async () => {
-    callbacksMock.expects('triggerFlowStarted').once();
-    const messageStub = sandbox.stub(port, 'execute');
-    activitiesMock.expects('openIframe').resolves(port);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     const $body = win.document.body;
-    expect($body.style.overflow).to.equal('hidden');
+    expect($body.style.overflow).toBe('hidden');
     const toastCloseRequest = new ToastCloseRequest();
     toastCloseRequest.setClose(true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
-        true
-      );
+    logSwgEventSpy.mockClear();
     await win.dispatchEvent(new Event('touchstart'));
     // next three should have no effect
     await win.dispatchEvent(new Event('scroll'));
     await win.dispatchEvent(new Event('click'));
     await win.dispatchEvent(new Event('mousedown'));
-    expect(messageStub).to.be.calledOnce.calledWith(toastCloseRequest);
-    expect(onConsumeCallbackFake).to.be.calledOnce;
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
+      true
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(toastCloseRequest);
+    expect(onConsumeCallbackFake).toHaveBeenCalledTimes(1);
   });
 
   it('should close iframe on mousedown', async () => {
-    callbacksMock.expects('triggerFlowStarted').once();
-    const messageStub = sandbox.stub(port, 'execute');
-    activitiesMock.expects('openIframe').resolves(port);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
 
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     const $body = win.document.body;
-    expect($body.style.overflow).to.equal('hidden');
+    expect($body.style.overflow).toBe('hidden');
     const toastCloseRequest = new ToastCloseRequest();
     toastCloseRequest.setClose(true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
-        true
-      );
+    logSwgEventSpy.mockClear();
     await win.dispatchEvent(new Event('mousedown'));
     // next three should have no effect
     await win.dispatchEvent(new Event('scroll'));
     await win.dispatchEvent(new Event('touchstart'));
     await win.dispatchEvent(new Event('click'));
-    expect(messageStub).to.be.calledOnce.calledWith(toastCloseRequest);
-    expect(onConsumeCallbackFake).to.be.calledOnce;
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_METER_TOAST_CLOSED_BY_ARTICLE_INTERACTION,
+      true
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(toastCloseRequest);
+    expect(onConsumeCallbackFake).toHaveBeenCalledTimes(1);
   });
 
   it('removeCloseEventListener should remove all event listeners', async () => {
-    callbacksMock.expects('triggerFlowStarted').once();
-    const messageStub = sandbox.stub(port, 'execute');
-    activitiesMock.expects('openIframe').resolves(port);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await meterToastApi.start();
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     meterToastApi.removeCloseEventListener();
     await win.dispatchEvent(new Event('click'));
     await win.dispatchEvent(new Event('scroll'));
     await win.dispatchEvent(new Event('touchstart'));
     await win.dispatchEvent(new Event('mousedown'));
-    expect(messageStub).to.not.be.called;
+    expect(messageStub).not.toHaveBeenCalled();
     const $body = win.document.body;
-    expect($body.style.overflow).to.equal('visible');
+    expect($body.style.overflow).toBe('visible');
   });
 
   it('should update desktop UI for loading screen', async () => {
@@ -437,23 +428,21 @@ describes.realWin('MeterToastApi', (env) => {
         .callbacks()
         .hasSubscribeRequestCallback(),
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
-        iframeArgs
-      )
-      .resolves(port);
     await meterToastApi.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      iframeArgs
+    );
 
     const element = runtime
       .dialogManager()
       .getDialog()
       .getLoadingView()
       .getElement();
-    expect(getStyle(element, 'width')).to.equal(MINIMIZED_IFRAME_SIZE);
-    expect(getStyle(element, 'margin')).to.equal('auto');
+    expect(getStyle(element, 'width')).toBe(MINIMIZED_IFRAME_SIZE);
+    expect(getStyle(element, 'margin')).toBe('auto');
   });
 
   it('should update box shadow for iframe on mobile', async () => {
@@ -463,17 +452,15 @@ describes.realWin('MeterToastApi', (env) => {
         .callbacks()
         .hasSubscribeRequestCallback(),
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
-        iframeArgs
-      )
-      .resolves(port);
     await meterToastApi.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      iframeArgs
+    );
     const element = runtime.dialogManager().getDialog().getElement();
-    expect(getStyle(element, 'box-shadow')).to.equal(IFRAME_BOX_SHADOW);
+    expect(getStyle(element, 'box-shadow')).toBe(IFRAME_BOX_SHADOW);
   });
 
   it('changes box-shadow when media query match changes', async () => {
@@ -483,27 +470,25 @@ describes.realWin('MeterToastApi', (env) => {
         .callbacks()
         .hasSubscribeRequestCallback(),
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
-        iframeArgs
-      )
-      .resolves(port);
     await meterToastApi.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      iframeArgs
+    );
 
     // Initially has box shadow.
     const element = runtime.dialogManager().getDialog().getElement();
-    expect(getStyle(element, 'box-shadow')).to.equal(IFRAME_BOX_SHADOW);
+    expect(getStyle(element, 'box-shadow')).toBe(IFRAME_BOX_SHADOW);
 
     // Loses box shadow if match is false.
     mediaQueryChangedCallback({matches: false});
-    expect(getStyle(element, 'box-shadow')).to.equal('');
+    expect(getStyle(element, 'box-shadow')).toBe('');
 
     // Regains box shadow if match is true.
     mediaQueryChangedCallback({matches: true});
-    expect(getStyle(element, 'box-shadow')).to.equal(IFRAME_BOX_SHADOW);
+    expect(getStyle(element, 'box-shadow')).toBe(IFRAME_BOX_SHADOW);
   });
 
   [
@@ -547,15 +532,13 @@ describes.realWin('MeterToastApi', (env) => {
           .hasSubscribeRequestCallback(),
       });
 
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(
-          sandbox.match((arg) => arg.tagName == 'IFRAME'),
-          expectedPath,
-          iframeArgs
-        )
-        .resolves(port);
       await meterToast.start();
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+        expectedPath,
+        iframeArgs
+      );
     });
   });
 
@@ -568,7 +551,7 @@ describes.realWin('MeterToastApi', (env) => {
     };
     let run = new ConfiguredRuntime(Object.assign({}, win, window), pageConfig);
     meterToastApi = new MeterToastApi(run);
-    expect(meterToastApi.isMobile_()).to.be.true;
+    expect(meterToastApi.isMobile_()).toBe(true);
 
     window = {
       navigator: {
@@ -579,31 +562,34 @@ describes.realWin('MeterToastApi', (env) => {
     };
     run = new ConfiguredRuntime(Object.assign({}, win, window), pageConfig);
     meterToastApi = new MeterToastApi(run);
-    expect(meterToastApi.isMobile_()).to.be.false;
+    expect(meterToastApi.isMobile_()).toBe(false);
   });
 
   it('should trigger login flow for a subscriber', async () => {
-    const loginStub = sandbox.stub(runtime.callbacks(), 'triggerLoginRequest');
-    activitiesMock.expects('openIframe').resolves(port);
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
 
     await meterToastApi.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     const response = new AlreadySubscribedResponse();
     response.setSubscriberOrMember(true);
     const messageCallback = messageMap['AlreadySubscribedResponse'];
     messageCallback(response);
 
-    expect(loginStub).to.be.calledOnce.calledWithExactly({
+    expect(loginStub).toHaveBeenCalledTimes(1);
+    expect(loginStub).toHaveBeenCalledWith({
       linkRequested: false,
     });
   });
 
   it('should send an empty EntitlementsResponse to show the no entitlement found toast on Activity iFrame view', async () => {
-    activitiesMock.expects('openIframe').resolves(port);
-
     await meterToastApi.start();
-    const messageStub = sandbox.stub(port, 'execute');
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     await meterToastApi.showNoEntitlementFoundToast();
 
-    expect(messageStub).to.be.calledOnce.calledWith(new EntitlementsResponse());
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(new EntitlementsResponse());
   });
 });

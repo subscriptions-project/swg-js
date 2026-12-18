@@ -86,15 +86,11 @@ describes.realWin('Activity Components', (env) => {
       });
 
       it('should accept no arguments', () => {
-        expect(activityPorts.addDefaultArguments()).to.deep.equal(
-          expectedDefaults
-        );
+        expect(activityPorts.addDefaultArguments()).toEqual(expectedDefaults);
       });
 
       it('should fill in an empty object', () => {
-        expect(activityPorts.addDefaultArguments({})).to.deep.equal(
-          expectedDefaults
-        );
+        expect(activityPorts.addDefaultArguments({})).toEqual(expectedDefaults);
       });
 
       it('should add to an existing object', () => {
@@ -103,7 +99,7 @@ describes.realWin('Activity Components', (env) => {
         };
         const expectedObject = Object.assign({}, expectedDefaults, newArgs);
 
-        expect(activityPorts.addDefaultArguments(newArgs)).to.deep.equal(
+        expect(activityPorts.addDefaultArguments(newArgs)).toEqual(
           expectedObject
         );
       });
@@ -114,7 +110,7 @@ describes.realWin('Activity Components', (env) => {
         };
         const expectedObject = Object.assign({}, expectedDefaults, newArgs);
 
-        expect(activityPorts.addDefaultArguments(newArgs)).to.deep.equal(
+        expect(activityPorts.addDefaultArguments(newArgs)).toEqual(
           expectedObject
         );
       });
@@ -125,33 +121,31 @@ describes.realWin('Activity Components', (env) => {
           isPublisherRuntime: true,
         });
 
-        expect(activityPorts.addDefaultArguments()).to.deep.equal(
-          expectedObject
-        );
+        expect(activityPorts.addDefaultArguments()).toEqual(expectedObject);
       });
 
       it('should not add them to open', () => {
         let passedArgs = null;
-        sandbox
-          .stub(activityPorts.activityPorts_, 'open')
-          .callsFake((_requestId, _url, _target, args) => {
+        vi.spyOn(activityPorts.activityPorts_, 'open').mockImplementation(
+          (_requestId, _url, _target, args) => {
             passedArgs = args;
-          });
+          }
+        );
         activityPorts.open('', '', '');
 
-        expect(passedArgs).to.be.undefined;
+        expect(passedArgs).toBeUndefined();
       });
 
       it('should add them to open', () => {
         let passedArgs;
-        sandbox
-          .stub(activityPorts.activityPorts_, 'open')
-          .callsFake((_requestId, _url, _target, args) => {
+        vi.spyOn(activityPorts.activityPorts_, 'open').mockImplementation(
+          (_requestId, _url, _target, args) => {
             passedArgs = args;
-          });
+          }
+        );
         activityPorts.open('', '', '', null, {}, true);
 
-        expect(passedArgs).to.deep.equal(expectedDefaults);
+        expect(passedArgs).toEqual(expectedDefaults);
       });
 
       it('should not add them to openIframe', async () => {
@@ -161,16 +155,16 @@ describes.realWin('Activity Components', (env) => {
         const sentArgs = {
           a: 1,
         };
-        sandbox
-          .stub(activityPorts, 'openActivityIframePort_')
-          .callsFake((_iframe, _url, args) => {
+        vi.spyOn(activityPorts, 'openActivityIframePort_').mockImplementation(
+          (_iframe, _url, args) => {
             receivedArgs = args;
             return args;
-          });
+          }
+        );
 
         await activityPorts.openIframe(iframe, url, sentArgs);
 
-        expect(receivedArgs).to.deep.equal(sentArgs);
+        expect(receivedArgs).toEqual(sentArgs);
       });
 
       it('should add them to openIframe', async () => {
@@ -180,15 +174,15 @@ describes.realWin('Activity Components', (env) => {
         const sentArgs = {
           a: 1,
         };
-        sandbox
-          .stub(activityPorts, 'openActivityIframePort_')
-          .callsFake((_iframe, _url, args) => {
+        vi.spyOn(activityPorts, 'openActivityIframePort_').mockImplementation(
+          (_iframe, _url, args) => {
             receivedArgs = args;
             return args;
-          });
+          }
+        );
         await activityPorts.openIframe(iframe, url, sentArgs, true);
 
-        expect(receivedArgs).to.deep.equal(
+        expect(receivedArgs).toEqual(
           activityPorts.addDefaultArguments(sentArgs)
         );
       });
@@ -196,16 +190,16 @@ describes.realWin('Activity Components', (env) => {
 
     describe('function delegation', () => {
       it('should delegate openIframe to ActivityIframePort', async () => {
-        sandbox
-          .stub(ActivityIframePort.prototype, 'connect')
-          .callsFake(() => Promise.resolve());
+        vi.spyOn(ActivityIframePort.prototype, 'connect').mockImplementation(
+          () => Promise.resolve()
+        );
         const port = await activityPorts.openIframe(iframe, url);
 
-        expect(port instanceof ActivityIframePort).to.be.true;
+        expect(port instanceof ActivityIframePort).toBe(true);
       });
 
       it('should delegate open', () => {
-        sandbox.stub(WebActivityPorts.prototype, 'open').callsFake(() => {
+        vi.spyOn(WebActivityPorts.prototype, 'open').mockImplementation(() => {
           return {targetWin: null};
         });
         const opener = activityPorts.open(
@@ -215,7 +209,7 @@ describes.realWin('Activity Components', (env) => {
           {}
         );
 
-        expect(opener.targetWin).to.be.null;
+        expect(opener.targetWin).toBeNull();
       });
 
       it('must delegate onResult', async () => {
@@ -225,12 +219,12 @@ describes.realWin('Activity Components', (env) => {
         };
         let cb;
         let requestId;
-        sandbox
-          .stub(WebActivityPorts.prototype, 'onResult')
-          .callsFake((reqId, handler) => {
+        vi.spyOn(WebActivityPorts.prototype, 'onResult').mockImplementation(
+          (reqId, handler) => {
             requestId = reqId;
             cb = handler;
-          });
+          }
+        );
         activityPorts.onResult('result', resultHandler);
         const activityPort = new WebActivityPort();
         activityPort.acceptResult = () => {
@@ -240,27 +234,28 @@ describes.realWin('Activity Components', (env) => {
         };
         await cb(activityPort);
 
-        expect(requestId).to.equal('result');
-        expect(result.data).to.equal('test');
+        expect(requestId).toBe('result');
+        expect(result.data).toBe('test');
       });
 
       it('must delegate onRedirectError', () => {
         let actualHandler;
-        sandbox
-          .stub(WebActivityPorts.prototype, 'onRedirectError')
-          .callsFake((handler) => {
-            actualHandler = handler;
-          });
+        vi.spyOn(
+          WebActivityPorts.prototype,
+          'onRedirectError'
+        ).mockImplementation((handler) => {
+          actualHandler = handler;
+        });
 
-        const expectedHandler = sandbox.mock();
+        const expectedHandler = vi.fn();
         activityPorts.onRedirectError(expectedHandler);
 
-        expect(actualHandler).to.equal(expectedHandler);
+        expect(actualHandler).toBe(expectedHandler);
       });
 
       it('makes original activity ports available', () => {
         const original = activityPorts.getOriginalWebActivityPorts();
-        expect(original).to.be.instanceof(WebActivityPorts);
+        expect(original).toBeInstanceOf(WebActivityPorts);
       });
     });
 
@@ -269,9 +264,9 @@ describes.realWin('Activity Components', (env) => {
         const dummyPort = {
           onMessage: () => {},
         };
-        const openWithMessagingStub = sandbox
-          .stub(WebActivityPorts.prototype, 'openWithMessaging')
-          .returns(Promise.resolve(dummyPort));
+        const openWithMessagingStub = vi
+          .spyOn(WebActivityPorts.prototype, 'openWithMessaging')
+          .mockReturnValue(Promise.resolve(dummyPort));
 
         const result = await activityPorts.openPopupWithMessaging(
           'some_id',
@@ -281,27 +276,28 @@ describes.realWin('Activity Components', (env) => {
           {width: 100}
         );
 
-        expect(openWithMessagingStub).to.have.been.calledOnce;
-        expect(openWithMessagingStub).to.have.been.calledWith(
+        expect(openWithMessagingStub).toHaveBeenCalledTimes(1);
+        expect(openWithMessagingStub).toHaveBeenCalledWith(
           'some_id',
           '/someUrl',
           '_blank',
           {foo: 'bar'},
           {width: 100}
         );
-        expect(result instanceof ActivityPopupPort).to.be.true;
+        expect(result instanceof ActivityPopupPort).toBe(true);
       });
 
       it('injects default arguments if requested', async () => {
         const dummyPort = {
           onMessage: () => {},
         };
-        sandbox
-          .stub(WebActivityPorts.prototype, 'openWithMessaging')
-          .returns(Promise.resolve(dummyPort));
-        const addDefaultArgsStub = sandbox
-          .stub(activityPorts, 'addDefaultArguments')
-          .returns({injected: true});
+        vi.spyOn(
+          WebActivityPorts.prototype,
+          'openWithMessaging'
+        ).mockReturnValue(Promise.resolve(dummyPort));
+        const addDefaultArgsStub = vi
+          .spyOn(activityPorts, 'addDefaultArguments')
+          .mockReturnValue({injected: true});
 
         await activityPorts.openPopupWithMessaging(
           'id',
@@ -312,86 +308,83 @@ describes.realWin('Activity Components', (env) => {
           true
         );
 
-        expect(addDefaultArgsStub).to.have.been.calledOnce;
+        expect(addDefaultArgsStub).toHaveBeenCalledTimes(1);
         expect(
           WebActivityPorts.prototype.openWithMessaging
-        ).to.have.been.calledWith(
-          'id',
-          '/url',
-          '_blank',
-          {injected: true},
-          null
-        );
+        ).toHaveBeenCalledWith('id', '/url', '_blank', {injected: true}, null);
       });
     });
 
     describe('openIframe', () => {
       it('adds sut and publicationId', async () => {
-        const callMock = sandbox
-          .mock(activityPorts, 'openActivityIframePort_')
-          .expects('openActivityIframePort_')
-          .withExactArgs(
-            iframe,
-            `${url}?sut=${TOKEN}&publicationId=${publicationId}`,
-            {}
-          )
-          .once();
+        const openActivityIframePortSpy = vi
+          .spyOn(activityPorts, 'openActivityIframePort_')
+          .mockImplementation(() => {});
         await activityPorts.openIframe(iframe, url, {});
-        callMock.verify();
+        expect(openActivityIframePortSpy).toHaveBeenCalledTimes(1);
+        expect(openActivityIframePortSpy).toHaveBeenCalledWith(
+          iframe,
+          `${url}?sut=${TOKEN}&publicationId=${publicationId}`,
+          {}
+        );
       });
 
       it('does not add sut if it does not exist', async () => {
         deps.storage = () => ({get: () => Promise.resolve(null)});
-        const callMock = sandbox
-          .mock(activityPorts, 'openActivityIframePort_')
-          .expects('openActivityIframePort_')
-          .withExactArgs(iframe, `${url}?publicationId=${publicationId}`, {})
-          .once();
+        const openActivityIframePortSpy = vi
+          .spyOn(activityPorts, 'openActivityIframePort_')
+          .mockImplementation(() => {});
         await activityPorts.openIframe(iframe, url, {});
-        callMock.verify();
+        expect(openActivityIframePortSpy).toHaveBeenCalledTimes(1);
+        expect(openActivityIframePortSpy).toHaveBeenCalledWith(
+          iframe,
+          `${url}?publicationId=${publicationId}`,
+          {}
+        );
       });
 
       it('does not add publicationId if it does not exist', async () => {
         deps.pageConfig = () => new PageConfig('', false);
-        const callMock = sandbox
-          .mock(activityPorts, 'openActivityIframePort_')
-          .expects('openActivityIframePort_')
-          .withExactArgs(iframe, `${url}?sut=${TOKEN}`, {})
-          .once();
+        const openActivityIframePortSpy = vi
+          .spyOn(activityPorts, 'openActivityIframePort_')
+          .mockImplementation(() => {});
         await activityPorts.openIframe(iframe, url, {});
-        callMock.verify();
+        expect(openActivityIframePortSpy).toHaveBeenCalledTimes(1);
+        expect(openActivityIframePortSpy).toHaveBeenCalledWith(
+          iframe,
+          `${url}?sut=${TOKEN}`,
+          {}
+        );
       });
 
       it('does not replace or duplicate already existing sut', async () => {
-        const callMock = sandbox
-          .mock(activityPorts, 'openActivityIframePort_')
-          .expects('openActivityIframePort_')
-          .withExactArgs(
-            iframe,
-            `${url}?sut=Original&publicationId=${publicationId}`,
-            {}
-          )
-          .once();
+        const openActivityIframePortSpy = vi
+          .spyOn(activityPorts, 'openActivityIframePort_')
+          .mockImplementation(() => {});
         await activityPorts.openIframe(iframe, `${url}?sut=Original`, {});
-        callMock.verify();
+        expect(openActivityIframePortSpy).toHaveBeenCalledTimes(1);
+        expect(openActivityIframePortSpy).toHaveBeenCalledWith(
+          iframe,
+          `${url}?sut=Original&publicationId=${publicationId}`,
+          {}
+        );
       });
 
       it('does not replace or duplicate already existing publicationId', async () => {
-        const callMock = sandbox
-          .mock(activityPorts, 'openActivityIframePort_')
-          .expects('openActivityIframePort_')
-          .withExactArgs(
-            iframe,
-            `${url}?publicationId=Original&sut=${TOKEN}`,
-            {}
-          )
-          .once();
+        const openActivityIframePortSpy = vi
+          .spyOn(activityPorts, 'openActivityIframePort_')
+          .mockImplementation(() => {});
         await activityPorts.openIframe(
           iframe,
           `${url}?publicationId=Original`,
           {}
         );
-        callMock.verify();
+        expect(openActivityIframePortSpy).toHaveBeenCalledTimes(1);
+        expect(openActivityIframePortSpy).toHaveBeenCalledWith(
+          iframe,
+          `${url}?publicationId=Original&sut=${TOKEN}`,
+          {}
+        );
       });
     });
   });
@@ -409,8 +402,8 @@ describes.realWin('Activity Components', (env) => {
         onMessage: (cb) => {
           handler = cb;
         },
-        message: sandbox.spy(),
-        acceptResult: sandbox.stub().returns('accept!'),
+        message: vi.fn(),
+        acceptResult: vi.fn().mockReturnValue('accept!'),
       };
 
       analyticsRequest = new AnalyticsRequest();
@@ -420,48 +413,48 @@ describes.realWin('Activity Components', (env) => {
       analyticsRequest.setMeta(meta);
       serializedRequest = analyticsRequest.toArray();
 
-      sandbox.spy(popupPortMock, 'onMessage');
+      vi.spyOn(popupPortMock, 'onMessage');
 
       activityPopupPort = new ActivityPopupPort(popupPortMock, deps);
     });
 
     it('attaches message listener on construct', () => {
-      expect(popupPortMock.onMessage).to.have.been.calledOnce;
-      expect(handler).to.not.be.null;
+      expect(popupPortMock.onMessage).toHaveBeenCalledTimes(1);
+      expect(handler).not.toBeNull();
     });
 
     it('safely ignores payloads lacking a RESPONSE wrapper', () => {
       expect(() => {
         handler(undefined);
-      }).to.not.throw();
+      }).not.toThrow();
 
       expect(() => {
         handler({payload: 'unknown'});
-      }).to.not.throw();
+      }).not.toThrow();
     });
 
     it('throws if registering invalid listener types', () => {
       expect(() => {
         activityPopupPort.on(null, () => {});
-      }).to.throw(/Invalid data type/);
+      }).toThrow(/Invalid data type/);
     });
 
     it('throws if attempting duplicate callback registration', () => {
       // Constructor automatically populates AnalyticsRequest, so asking for it again triggers the duplicate block
       expect(() => {
         activityPopupPort.on(AnalyticsRequest, () => {});
-      }).to.throw(/duplicate callback for AnalyticsRequest/);
+      }).toThrow(/duplicate callback for AnalyticsRequest/);
     });
 
     it('delegates acceptResult', () => {
       const result = activityPopupPort.acceptResult();
-      expect(popupPortMock.acceptResult).to.have.been.calledOnce;
-      expect(result).to.equal('accept!');
+      expect(popupPortMock.acceptResult).toHaveBeenCalledTimes(1);
+      expect(result).toBe('accept!');
     });
 
     it('delegates execute via message', () => {
       activityPopupPort.execute(analyticsRequest);
-      expect(popupPortMock.message).to.have.been.calledWith({
+      expect(popupPortMock.message).toHaveBeenCalledWith({
         'REQUEST': serializedRequest,
       });
     });
@@ -469,18 +462,20 @@ describes.realWin('Activity Components', (env) => {
     it('auto registers logging and handles AnalyticsRequest onMessage', async () => {
       let event = null;
       let configurationId = null;
-      sandbox.stub(deps.eventManager(), 'logEvent').callsFake((clientEvent) => {
-        event = clientEvent.eventType;
-        configurationId = clientEvent.configurationId;
-      });
+      vi.spyOn(deps.eventManager(), 'logEvent').mockImplementation(
+        (clientEvent) => {
+          event = clientEvent.eventType;
+          configurationId = clientEvent.configurationId;
+        }
+      );
 
       // trigger the handler directly
       handler({
         'RESPONSE': serializedRequest,
       });
 
-      expect(event).to.equal(AnalyticsEvent.UNKNOWN);
-      expect(configurationId).to.equal(CONFIGURATION_ID);
+      expect(event).toBe(AnalyticsEvent.UNKNOWN);
+      expect(configurationId).toBe(CONFIGURATION_ID);
     });
   });
 
@@ -494,15 +489,17 @@ describes.realWin('Activity Components', (env) => {
     beforeEach(() => {
       handler = null;
       connected = false;
-      sandbox.stub(WebActivityIframePort.prototype, 'connect').callsFake(() => {
-        connected = true;
-        return Promise.resolve();
-      });
-      sandbox
-        .stub(WebActivityIframePort.prototype, 'onMessage')
-        .callsFake((args) => {
+      vi.spyOn(WebActivityIframePort.prototype, 'connect').mockImplementation(
+        () => {
+          connected = true;
+          return Promise.resolve();
+        }
+      );
+      vi.spyOn(WebActivityIframePort.prototype, 'onMessage').mockImplementation(
+        (args) => {
           handler = args;
-        });
+        }
+      );
 
       analyticsRequest = new AnalyticsRequest();
       analyticsRequest.setEvent(AnalyticsEvent.UNKNOWN);
@@ -515,75 +512,81 @@ describes.realWin('Activity Components', (env) => {
 
     it('must delegate connect, disconnect and ready', async () => {
       let ready = false;
-      sandbox
-        .stub(WebActivityIframePort.prototype, 'disconnect')
-        .callsFake(() => {
-          connected = false;
-        });
-      sandbox
-        .stub(WebActivityIframePort.prototype, 'whenReady')
-        .callsFake(() => {
+      vi.spyOn(
+        WebActivityIframePort.prototype,
+        'disconnect'
+      ).mockImplementation(() => {
+        connected = false;
+      });
+      vi.spyOn(WebActivityIframePort.prototype, 'whenReady').mockImplementation(
+        () => {
           ready = true;
           return Promise.resolve();
-        });
+        }
+      );
       await activityIframePort.connect();
-      expect(connected).to.be.true;
+      expect(connected).toBe(true);
 
       await activityIframePort.whenReady();
-      expect(ready).to.be.true;
+      expect(ready).toBe(true);
 
       activityIframePort.disconnect();
-      expect(connected).to.be.false;
+      expect(connected).toBe(false);
     });
 
     it('should delegate getMode and attach callback to connect', async () => {
       const value = 'Hi!';
-      sandbox.stub(WebActivityIframePort.prototype, 'getMode').returns(value);
-      expect(activityIframePort.getMode()).to.equal(value);
+      vi.spyOn(WebActivityIframePort.prototype, 'getMode').mockReturnValue(
+        value
+      );
+      expect(activityIframePort.getMode()).toBe(value);
 
-      expect(handler).to.be.null;
+      expect(handler).toBeNull();
       await activityIframePort.connect();
-      expect(handler).to.not.be.null;
+      expect(handler).not.toBeNull();
     });
 
     it('delegates acceptResult', async () => {
       const value = 'Hi!';
-      sandbox
-        .stub(WebActivityIframePort.prototype, 'acceptResult')
-        .returns(value);
-      expect(activityIframePort.acceptResult()).to.equal(value);
+      vi.spyOn(WebActivityIframePort.prototype, 'acceptResult').mockReturnValue(
+        value
+      );
+      expect(activityIframePort.acceptResult()).toBe(value);
     });
 
     it('should handle resize request and delegate resized', () => {
       let resized = false;
-      sandbox.stub(WebActivityIframePort.prototype, 'resized').callsFake(() => {
-        resized = true;
-      });
+      vi.spyOn(WebActivityIframePort.prototype, 'resized').mockImplementation(
+        () => {
+          resized = true;
+        }
+      );
       activityIframePort.resized();
-      expect(resized).to.be.true;
+      expect(resized).toBe(true);
 
       let handler = null;
-      sandbox
-        .stub(WebActivityIframePort.prototype, 'onResizeRequest')
-        .callsFake((arg) => {
-          handler = arg;
-        });
+      vi.spyOn(
+        WebActivityIframePort.prototype,
+        'onResizeRequest'
+      ).mockImplementation((arg) => {
+        handler = arg;
+      });
       let num;
 
-      expect(handler).to.be.null;
+      expect(handler).toBeNull();
       activityIframePort.onResizeRequest((n) => {
         num = n;
       });
-      expect(handler).to.not.be.null;
+      expect(handler).not.toBeNull();
 
       handler(1);
-      expect(num).to.equal(1);
+      expect(num).toBe(1);
     });
 
     it('should allow registering callback after connect', async () => {
-      expect(handler).to.be.null;
+      expect(handler).toBeNull();
       await activityIframePort.connect();
-      expect(handler).to.not.be.null;
+      expect(handler).not.toBeNull();
 
       handler({'sku': 'daily'});
       await tick();
@@ -594,53 +597,57 @@ describes.realWin('Activity Components', (env) => {
       let payload;
       let event = null;
       let configurationId = null;
-      sandbox
-        .stub(WebActivityIframePort.prototype, 'message')
-        .callsFake((args) => {
+      vi.spyOn(WebActivityIframePort.prototype, 'message').mockImplementation(
+        (args) => {
           payload = args;
-        });
-      sandbox.stub(deps.eventManager(), 'logEvent').callsFake((clientEvent) => {
-        event = clientEvent.eventType;
-        configurationId = clientEvent.configurationId;
-      });
+        }
+      );
+      vi.spyOn(deps.eventManager(), 'logEvent').mockImplementation(
+        (clientEvent) => {
+          event = clientEvent.eventType;
+          configurationId = clientEvent.configurationId;
+        }
+      );
       activityIframePort.execute(analyticsRequest);
-      expect(payload).to.deep.equal({'REQUEST': serializedRequest});
+      expect(payload).toEqual({'REQUEST': serializedRequest});
 
-      expect(handler).to.be.null;
+      expect(handler).toBeNull();
       await activityIframePort.connect();
-      expect(handler).to.not.be.null;
+      expect(handler).not.toBeNull();
 
       handler({'RESPONSE': serializedRequest});
-      expect(event).to.equal(AnalyticsEvent.UNKNOWN);
-      expect(configurationId).to.equal(CONFIGURATION_ID);
+      expect(event).toBe(AnalyticsEvent.UNKNOWN);
+      expect(configurationId).toBe(CONFIGURATION_ID);
     });
 
     it('should support on APIs and register logging', async () => {
-      expect(handler).to.be.null;
+      expect(handler).toBeNull();
       await activityIframePort.connect();
-      expect(handler).to.not.be.null;
+      expect(handler).not.toBeNull();
 
       let event;
       let configurationId = null;
-      sandbox.stub(deps.eventManager(), 'logEvent').callsFake((clientEvent) => {
-        event = clientEvent.eventType;
-        configurationId = clientEvent.configurationId;
-      });
+      vi.spyOn(deps.eventManager(), 'logEvent').mockImplementation(
+        (clientEvent) => {
+          event = clientEvent.eventType;
+          configurationId = clientEvent.configurationId;
+        }
+      );
       handler({'RESPONSE': serializedRequest});
-      expect(event).to.equal(AnalyticsEvent.UNKNOWN);
-      expect(configurationId).to.equal(CONFIGURATION_ID);
+      expect(event).toBe(AnalyticsEvent.UNKNOWN);
+      expect(configurationId).toBe(CONFIGURATION_ID);
     });
 
     it('should complain about multiple listeners', async () => {
       await activityIframePort.connect();
-      expect(() => activityIframePort.on(AnalyticsRequest, () => {})).to.throw(
+      expect(() => activityIframePort.on(AnalyticsRequest, () => {})).toThrow(
         /Invalid type or duplicate callback for /
       );
     });
 
     it('should complain about bad request types', async () => {
       class fakeMe {}
-      expect(() => activityIframePort.on(fakeMe, () => {})).to.throw(
+      expect(() => activityIframePort.on(fakeMe, () => {})).toThrow(
         /Invalid data type/
       );
     });

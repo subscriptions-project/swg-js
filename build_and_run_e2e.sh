@@ -8,11 +8,8 @@ npx vite build -- --target=publisher &
 wait
 
 # Run E2E tests and report failures.
-status=0
 if [[ "$1" == "update-screenshots" ]]; then
-    node build-system/tasks/e2e.js --update-screenshots || ((status++))
+    npx playwright test --update-snapshots
 else
-    node build-system/tasks/e2e.js || ((status++))
+    npx playwright test "$@"
 fi
-
-exit $status

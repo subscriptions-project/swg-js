@@ -32,52 +32,43 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
   const allowedOrigins = [location.origin];
   const clientId = 'client_id';
 
-  let clock;
-
   beforeEach(() => {
     // Mock clock.
-    clock = sandbox.useFakeTimers();
+    vi.useFakeTimers();
 
     self.google = {
       accounts: {
         id: {
-          initialize: sandbox.fake(),
-          renderButton: sandbox.fake(),
+          initialize: vi.fn(),
+          renderButton: vi.fn(),
         },
       },
     };
 
     // Mock query string.
-    sandbox.stub(QueryStringUtils, 'getQueryString');
-    QueryStringUtils.getQueryString.returns('?lang=en');
+    vi.spyOn(QueryStringUtils, 'getQueryString').mockImplementation(() => {});
+    QueryStringUtils.getQueryString.mockReturnValue('?lang=en');
 
     // Mock console.warn method.
-    sandbox.stub(self.console, 'warn');
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    if (self.postMessage.restore) {
-      self.postMessage.restore();
-    }
-    QueryStringUtils.getQueryString.restore();
-
     // Remove the injected style from GaaSignInWithGoogleButton.show.
     for (const style of [...self.document.head.querySelectorAll('style')]) {
       style.remove();
     }
-
-    self.console.warn.restore();
   });
 
   describe('show', () => {
     it('renders Sign-In with Google button', async () => {
       GaaSignInWithGoogleButton.show({clientId, allowedOrigins});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
-      const argsInit = self.google.accounts.id.initialize.args;
-      expect(typeof argsInit[0][0].callback).to.equal('function');
-      expect(argsInit).to.deep.equal([
+      const argsInit = self.google.accounts.id.initialize.mock.calls;
+      expect(typeof argsInit[0][0].callback).toBe('function');
+      expect(argsInit).toEqual([
         [
           {
             /* eslint-disable google-camelcase/google-camelcase */
@@ -90,12 +81,12 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
         ],
       ]);
 
-      const argsRender = self.google.accounts.id.renderButton.args;
+      const argsRender = self.google.accounts.id.renderButton.mock.calls;
       const buttonEl = self.document.getElementById(
         SIGN_IN_WITH_GOOGLE_BUTTON_ID
       );
 
-      expect(argsRender).to.deep.equal([
+      expect(argsRender).toEqual([
         [
           buttonEl,
           {
@@ -112,27 +103,27 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
     });
 
     it('renders supported i18n languages', async () => {
-      QueryStringUtils.getQueryString.returns('?lang=pt-br');
+      QueryStringUtils.getQueryString.mockReturnValue('?lang=pt-br');
 
       GaaSignInWithGoogleButton.show({clientId, allowedOrigins});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['pt-br']
       );
     });
 
     it('renders English by default, if "lang" URL param is missing', async () => {
-      QueryStringUtils.getQueryString.returns('?');
+      QueryStringUtils.getQueryString.mockReturnValue('?');
 
       GaaSignInWithGoogleButton.show({clientId, allowedOrigins});
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['en']
       );
     });
@@ -148,20 +139,20 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
       });
 
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Simulate a click event from SIWG.
-      self.google.accounts.id.renderButton.args[0][1].click_listener();
+      self.google.accounts.id.renderButton.mock.calls[0][1].click_listener();
 
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
       // Expect button click post message.
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_SIWG_BUTTON_CLICK,
           stamp: POST_MESSAGE_STAMP,
@@ -207,7 +198,7 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
       };
 
       // Mock JWT decoding function.
-      sandbox.stub(JwtHelper.prototype, 'decode').callsFake((unused) => {
+      vi.spyOn(JwtHelper.prototype, 'decode').mockImplementation((unused) => {
         return jwtDecoded.credential;
       });
 
@@ -222,21 +213,21 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
         command: POST_MESSAGE_COMMAND_INTRODUCTION,
       });
 
-      const args = self.google.accounts.id.initialize.args;
+      const args = self.google.accounts.id.initialize.mock.calls;
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
       // Send JWT.
       args[0][0].callback(jwtRaw);
 
       // Wait for post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_USER,
           jwtPayload: jwtDecoded.credential,
@@ -284,7 +275,7 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
       };
 
       // Mock JWT decoding function.
-      sandbox.stub(JwtHelper.prototype, 'decode').callsFake((unused) => {
+      vi.spyOn(JwtHelper.prototype, 'decode').mockImplementation((unused) => {
         return jwtDecoded.credential;
       });
 
@@ -300,21 +291,21 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
         command: POST_MESSAGE_COMMAND_INTRODUCTION,
       });
 
-      const args = self.google.accounts.id.initialize.args;
+      const args = self.google.accounts.id.initialize.mock.calls;
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
       // Send JWT.
       args[0][0].callback(jwtRaw);
 
       // Wait for post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_USER,
           jwtPayload: jwtDecoded.credential,
@@ -326,9 +317,9 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
     });
 
     it('sends errors to parent', async () => {
-      self.google.accounts.id.initialize = sandbox.fake.throws(
-        'Function not loaded'
-      );
+      self.google.accounts.id.initialize = vi.fn().mockImplementation(() => {
+        throw new Error('Function not loaded');
+      });
 
       GaaSignInWithGoogleButton.show({clientId, allowedOrigins});
 
@@ -339,17 +330,17 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
       });
 
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Wait for post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_ERROR,
           stamp: POST_MESSAGE_STAMP,
@@ -379,10 +370,10 @@ describes.realWin('GaaSignInWithGoogleButton', () => {
         });
 
         // Wait for promises and intervals to resolve.
-        clock.tick(100);
+        vi.advanceTimersByTime(100);
         await tick(10);
 
-        expect(self.console.warn).to.have.been.calledWithExactly(
+        expect(self.console.warn).toHaveBeenCalledWith(
           `[swg-gaa.js:GaaSignInWithGoogleButton.show]: You specified an invalid origin: ${invalidOrigin}`
         );
       }
