@@ -28,7 +28,6 @@ const {assets} = require('./build-system/tasks/assets');
 const {build, clean, watch} = require('./build-system/tasks/builders');
 const {changelog} = require('./build-system/tasks/changelog');
 const {checkRules} = require('./build-system/tasks/check-rules');
-const {e2e} = require('./build-system/tasks/e2e');
 const {lint} = require('./build-system/tasks/lint');
 const {publish} = require('./build-system/tasks/publish');
 const {serve} = require('./build-system/tasks/serve');
@@ -43,7 +42,6 @@ gulp.task('check-rules', checkRules);
 gulp.task('watch', watch);
 gulp.task('serve', serve);
 gulp.task('clean', clean);
-gulp.task('e2e', e2e);
 
 gulp.task('default', gulp.series(['watch', 'serve']));
 

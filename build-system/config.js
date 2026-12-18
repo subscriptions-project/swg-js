@@ -22,7 +22,7 @@ module.exports = {
     '!**/*.extern.js',
     '!src/api/*.js', // Avoid "unused" prefixes in APIs.
     '!src/proto/*.js', // Auto generated code,
-    '!{node_modules,build,dist,third_party,tests_output}/**/*.*',
+    '!{node_modules,build,dist,third_party,tests_output,playwright-report,test-results}/**/*.*',
     '!{testing,examples}/**/*.*',
     '!eslint-rules/**/*.*',
     '!test/coverage/**/*.*',
@@ -32,12 +32,12 @@ module.exports = {
   ],
   jsonGlobs: [
     '**/*.json',
-    '!{node_modules,build,dist,third_party,build-system}/**/*.*',
+    '!{node_modules,build,dist,third_party,build-system,playwright-report,test-results}/**/*.*',
   ],
   presubmitGlobs: [
     '**/*.{css,js,ts}',
     '!**/*.stories.js',
-    '!{node_modules,build,dist}/**/*.*',
+    '!{node_modules,build,dist,playwright-report,test-results}/**/*.*',
     '!build-system/tasks/*.js',
     '!build-system/server/*.js',
     '!examples/sample-pub/**/*',

@@ -105,7 +105,7 @@ Use the following Gulp commands:
 | `npx gulp watch`<sup>[[1]](#footnote-1)</sup> | Watches for changes in files, re-build.                                                                        |
 | `npm test`                                    | Runs unit tests in headless Chromium via Vitest.                                                               |
 | `npm run coverage`                            | Runs unit tests in code coverage mode. After running, the report will be available at test/coverage/index.html |
-| `npx gulp e2e`                                | Runs end-to-end tests in Chrome.                                                                               |
+| `npx playwright test`                         | Runs end-to-end tests in Chromium via Playwright (or `./build_and_run_e2e.sh` to build binaries first).        |
 | `npx gulp serve`                              | Serves Scenic site on http://localhost:8000/.                                                                  |
 | `npx gulp serve --quiet`                      | Same as `serve`, with logging silenced.                                                                        |
 
