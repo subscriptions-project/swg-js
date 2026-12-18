@@ -76,6 +76,12 @@ export default defineConfig({
         'src/proto/api_messages.ts',
         'src/constants.ts',
       ],
+      thresholds: {
+        statements: 100,
+        branches: 100,
+        functions: 100,
+        lines: 100,
+      },
     },
   },
 });

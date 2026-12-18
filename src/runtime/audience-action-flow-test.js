@@ -958,6 +958,27 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     expect(loginCallbackSpy).toHaveBeenCalled();
   });
 
+  it('ignores AlreadySubscribedResponse when subscriberOrMember is false and no onSignIn', async () => {
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+    const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
+      action: 'TYPE_REGISTRATION_WALL',
+      configurationId: 'configId',
+      onCancel: onCancelSpy,
+      autoPromptType: AutoPromptType.SUBSCRIPTION,
+      calledManually: false,
+    });
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+
+    await audienceActionFlow.start();
+    const response = new AlreadySubscribedResponse();
+    response.setSubscriberOrMember(false);
+    messageMap['AlreadySubscribedResponse'](response);
+
+    expect(loginStub).not.toHaveBeenCalled();
+  });
+
   it('should send an empty EntitlementsResponse to show the no entitlement found toast on Activity iFrame view', async () => {
     const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
       action: 'TYPE_REGISTRATION_WALL',
@@ -1667,6 +1688,58 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
       await setupRewardedAds({adSense: true});
 
       expect(win.adsbygoogle[0]['params']['google_adtest']).toBeNull();
+    });
+
+    it('handles adsense not granted and alternate action without onAlternateAction callback', async () => {
+      await setupRewardedAds({
+        adSense: true,
+        setAlternateActionCallback: false,
+      });
+      const completeViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'completeView')
+        .mockImplementation(() => {});
+
+      let grantedCallback;
+      win.adsbygoogle[0]['params']['google_acr']({
+        show: (c) => (grantedCallback = c),
+      });
+
+      const alternateRequest = new RewardedAdAlternateActionRequest();
+      messageMap[alternateRequest.label()](alternateRequest);
+
+      const viewRequest = new RewardedAdViewAdRequest();
+      messageMap[viewRequest.label()](viewRequest);
+      await grantedCallback({status: 'closed', reward: undefined});
+
+      expect(alternateActionSpy).not.toHaveBeenCalled();
+      expect(completeViewSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not update entitlements when completeaudienceaction returns updated=false', async () => {
+      await setupRewardedAds({adSense: true});
+      vi.spyOn(runtime.storage(), 'get').mockResolvedValue('abc');
+      const completeResponse = new Response(null, {status: 200});
+      completeResponse.text = vi
+        .fn()
+        .mockResolvedValue(')]}\'\n{"updated": false}');
+      win.fetch.mockResolvedValueOnce(completeResponse);
+      const updateEntitlementsSpy = vi
+        .spyOn(runtime.entitlementsManager(), 'updateEntitlements')
+        .mockImplementation(() => {});
+
+      let grantedCallback;
+      win.adsbygoogle[0]['params']['google_acr']({
+        show: (c) => (grantedCallback = c),
+      });
+
+      const viewRequest = new RewardedAdViewAdRequest();
+      messageMap[viewRequest.label()](viewRequest);
+      await grantedCallback({
+        status: 'viewed',
+        reward: {type: 'foo', amount: 1},
+      });
+
+      expect(updateEntitlementsSpy).not.toHaveBeenCalled();
     });
   });
 

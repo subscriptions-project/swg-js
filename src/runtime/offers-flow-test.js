@@ -674,6 +674,21 @@ describes.realWin('OffersFlow', (env) => {
     expect(openIframeSpy).not.toHaveBeenCalled();
   });
 
+  it('should not auto-redirect to payments if single sku has no oldSku', async () => {
+    const payStub = vi
+      .spyOn(PayStartFlow.prototype, 'start')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    offersFlow = new OffersFlow(runtime, {
+      skus: ['sku1'],
+    });
+    expect(payStub).not.toHaveBeenCalled();
+    await offersFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('should request native offers', async () => {
     runtime.callbacks().setOnSubscribeRequest(() => {});
     const openIframeSpy = vi
@@ -807,6 +822,24 @@ describes.realWin('OffersFlow', (env) => {
 
     expect(executeSpy).toHaveBeenCalledTimes(1);
     expect(executeSpy).toHaveBeenCalledWith(new EntitlementsResponse());
+  });
+
+  it('ignores AlreadySubscribedResponse when subscriberOrMember is false', async () => {
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+
+    await offersFlow.start();
+    const response = new AlreadySubscribedResponse();
+    response.setSubscriberOrMember(false);
+    messageMap[response.label()](response);
+
+    expect(loginStub).not.toHaveBeenCalled();
+  });
+
+  it('does not throw if showNoEntitlementFoundToast is called before start', () => {
+    expect(() => offersFlow.showNoEntitlementFoundToast()).not.toThrow();
   });
 });
 
@@ -1030,6 +1063,40 @@ describes.realWin('SubscribeOptionFlow', (env) => {
       AnalyticsEvent.ACTION_VIEW_OFFERS,
       true
     );
+  });
+
+  it('does not start OffersFlow when subscribe is false', async () => {
+    const offersStartStub = vi
+      .spyOn(OffersFlow.prototype, 'start')
+      .mockImplementation(() => {});
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+
+    await subscribeOptionFlow.start();
+    const response = new SubscribeResponse();
+    response.setSubscribe(false);
+    messageMap[response.label()](response);
+
+    expect(offersStartStub).not.toHaveBeenCalled();
+  });
+
+  it('preserves explicit isClosable option when starting OffersFlow', async () => {
+    const optionFlow = new SubscribeOptionFlow(runtime, {
+      list: 'other',
+      isClosable: false,
+    });
+    let offersFlow;
+    vi.spyOn(OffersFlow.prototype, 'start').mockImplementation(function () {
+      offersFlow = this;
+      return Promise.resolve();
+    });
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+
+    await optionFlow.start();
+    const response = new SubscribeResponse();
+    response.setSubscribe(true);
+    messageMap[response.label()](response);
+
+    expect(offersFlow.isClosable_).toBe(false);
   });
 });
 
@@ -1421,5 +1488,75 @@ describes.realWin('AbbrvOfferFlow', (env) => {
     expect(completeViewSpy).toHaveBeenCalledWith(
       optionFlow.activityIframeView_
     );
+  });
+
+  it('ignores AlreadySubscribedResponse when subscriberOrMember is false', async () => {
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+
+    await abbrvOfferFlow.start();
+    const response = new AlreadySubscribedResponse();
+    response.setSubscriberOrMember(false);
+    messageMap[response.label()](response);
+
+    expect(loginStub).not.toHaveBeenCalled();
+  });
+
+  it('preserves explicit isClosable option when viewOffers is accepted', async () => {
+    const optionFlow = new AbbrvOfferFlow(runtime, {
+      list: 'other',
+      isClosable: false,
+    });
+    let offersFlow;
+    vi.spyOn(OffersFlow.prototype, 'start').mockImplementation(function () {
+      offersFlow = this;
+      return Promise.resolve();
+    });
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+    const result = new ActivityResult(
+      'OK',
+      {'viewOffers': true},
+      'MODE',
+      'https://example.com',
+      true,
+      true
+    );
+    result.data = {'viewOffers': true};
+    const resultPromise = Promise.resolve(result);
+    vi.spyOn(port, 'acceptResult').mockImplementation(() => resultPromise);
+
+    await optionFlow.start();
+    await resultPromise;
+
+    expect(offersFlow.isClosable_).toBe(false);
+  });
+
+  it('ignores acceptResult with neither viewOffers nor native flags', async () => {
+    const offersStartStub = vi
+      .spyOn(OffersFlow.prototype, 'start')
+      .mockImplementation(() => {});
+    const triggerSubscribeRequestSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerSubscribeRequest')
+      .mockImplementation(() => {});
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+    const result = new ActivityResult(
+      'OK',
+      {},
+      'MODE',
+      'https://example.com',
+      true,
+      true
+    );
+    result.data = {};
+    const resultPromise = Promise.resolve(result);
+    vi.spyOn(port, 'acceptResult').mockImplementation(() => resultPromise);
+
+    await abbrvOfferFlow.start();
+    await resultPromise;
+
+    expect(offersStartStub).not.toHaveBeenCalled();
+    expect(triggerSubscribeRequestSpy).not.toHaveBeenCalled();
   });
 });

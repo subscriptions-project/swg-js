@@ -477,6 +477,21 @@ describes.realWin('Activity Components', (env) => {
       expect(event).toBe(AnalyticsEvent.UNKNOWN);
       expect(configurationId).toBe(CONFIGURATION_ID);
     });
+
+    it('ignores RESPONSE messages with no registered callback', () => {
+      expect(() => {
+        handler({'RESPONSE': ['UnregisteredMessage']});
+      }).not.toThrow();
+    });
+
+    it('does not auto register AnalyticsRequest when eventManager is absent', () => {
+      const noEventDeps = {
+        ...deps,
+        eventManager: () => null,
+      };
+      const port = new ActivityPopupPort(popupPortMock, noEventDeps);
+      expect(() => port.on(AnalyticsRequest, () => {})).not.toThrow();
+    });
   });
 
   describe('ActivityIframePort', () => {
@@ -650,6 +665,23 @@ describes.realWin('Activity Components', (env) => {
       expect(() => activityIframePort.on(fakeMe, () => {})).toThrow(
         /Invalid data type/
       );
+    });
+
+    it('ignores RESPONSE messages with no registered callback', async () => {
+      await activityIframePort.connect();
+      expect(() => {
+        handler({'RESPONSE': ['UnregisteredMessage']});
+      }).not.toThrow();
+    });
+
+    it('does not auto register AnalyticsRequest when eventManager is absent', async () => {
+      const noEventDeps = {
+        ...deps,
+        eventManager: () => null,
+      };
+      const port = new ActivityIframePort(iframe, url, noEventDeps);
+      await port.connect();
+      expect(() => port.on(AnalyticsRequest, () => {})).not.toThrow();
     });
   });
 });

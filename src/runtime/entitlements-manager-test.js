@@ -2123,6 +2123,24 @@ describes.realWin('EntitlementsManager', (env) => {
       ).toEqual([]);
     });
 
+    it('should return null for getAvailableInterventions when article is null', async () => {
+      manager = new EntitlementsManager(win, pageConfig, fetcher, deps);
+      vi.spyOn(manager, 'getArticle').mockResolvedValue(null);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(await manager.getAvailableInterventions()).toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[swg.js:getAvailableInterventions] Article is null.'
+      );
+    });
+
+    it('should return empty array for getAvailableInterventions when article has no actions', async () => {
+      manager = new EntitlementsManager(win, pageConfig, fetcher, deps);
+      vi.spyOn(manager, 'getArticle').mockResolvedValue({});
+
+      expect(await manager.getAvailableInterventions()).toEqual([]);
+    });
+
     describe('visitFrequency parameter', () => {
       let article;
 
@@ -2765,6 +2783,46 @@ describes.realWin('EntitlementsManager', (env) => {
         expectGetIsReadyToPayCalled();
         expectGetSwgUserTokenCalled();
       });
+
+      it('should consume a Google meter entitlement when enableDefaultMeteringHandler is true', async () => {
+        manager = new EntitlementsManager(
+          win,
+          pageConfig,
+          fetcher,
+          deps,
+          /* enableDefaultMeteringHandler */ true
+        );
+        stubSignedEntitlementsReturnsGoogleMeter();
+        const consumeSpy = vi
+          .spyOn(Entitlements.prototype, 'consume')
+          .mockImplementation(() => {});
+
+        const entitlements = await manager.getEntitlements();
+        await flushPingback();
+
+        expect(entitlements.enablesThisWithGoogleMetering()).toBe(true);
+        expect(consumeSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('should NOT consume a non-metering entitlement when enableDefaultMeteringHandler is true', async () => {
+        manager = new EntitlementsManager(
+          win,
+          pageConfig,
+          fetcher,
+          deps,
+          /* enableDefaultMeteringHandler */ true
+        );
+        stubGoogleResponse();
+        const consumeSpy = vi
+          .spyOn(Entitlements.prototype, 'consume')
+          .mockImplementation(() => {});
+
+        const entitlements = await manager.getEntitlements();
+        await flushPingback();
+
+        expect(entitlements.enablesThisWithGoogleMetering()).toBe(false);
+        expect(consumeSpy).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -3121,6 +3179,31 @@ describes.realWin('EntitlementsManager', (env) => {
       );
       expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectGetSwgUserTokenCalled();
+    });
+
+    it('should update entitlements without storing user token when token is omitted', async () => {
+      stubNoResponse();
+
+      await manager.updateEntitlements();
+      expect(storageSetSpy).not.toHaveBeenCalledWith(
+        StorageKeys.USER_TOKEN,
+        expect.anything(),
+        true
+      );
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.READ_TIME,
+        '1600389016959',
+        false
+      );
+    });
+
+    it('should not warn on legacy string param before deprecation timestamp', async () => {
+      vi.spyOn(Date, 'now').mockReturnValue(1600289016959);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      stubNoResponse();
+
+      await manager.getEntitlements('legacy-key');
+      expect(warnSpy).not.toHaveBeenCalled();
     });
   });
 

@@ -422,7 +422,7 @@ describes.realWin('ButtonApi', (env) => {
     it('should attach all buttons with the specified attribute', () => {
       buttonApi.attachButtonsWithAttribute(
         'swg-standard-button',
-        ['subscription', 'contribution'],
+        ['subscription', 'contribution', 'invalid'],
         {enable: true},
         {
           'subscription': subscriptionHandler,

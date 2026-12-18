@@ -563,4 +563,18 @@ describes.realWin('ContributionsFlow', (env) => {
       linkRequested: true,
     });
   });
+
+  it('ignores AlreadySubscribedResponse when subscriberOrMember is false', async () => {
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+
+    await contributionsFlow.start();
+    const response = new AlreadySubscribedResponse();
+    response.setSubscriberOrMember(false);
+    messageMap[response.label()](response);
+
+    expect(loginStub).not.toHaveBeenCalled();
+  });
 });
