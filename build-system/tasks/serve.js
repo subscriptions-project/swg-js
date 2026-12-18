@@ -121,6 +121,9 @@ async function startViteServer({jsTarget} = {}) {
     root: rootDir,
     appType: 'custom',
     logLevel: quiet ? 'silent' : 'info',
+    optimizeDeps: {
+      noDiscovery: true,
+    },
     server: {
       host,
       port,
