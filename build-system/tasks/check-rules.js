@@ -39,6 +39,7 @@ const forbiddenTerms = {
   'describe\\.only': '',
   'describes.*\\.only': '',
   'it\\.only': '',
+  'test\\.only': '',
   'Math.random[^;()]*=': 'Use vi.spyOn(Math, "random") to stub!!!',
   'console\\.\\w+\\(': {
     message:
