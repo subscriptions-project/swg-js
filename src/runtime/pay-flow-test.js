@@ -1435,6 +1435,8 @@ describes.realWin('PayCompleteFlow', (env) => {
     entitlementsResponse.setJwt('ENTITLEMENTS_JWT');
     expect(messageLabel).toBe(entitlementsResponse.label());
     const cb = messageMap[messageLabel];
+    cb(new EntitlementsResponse());
+    expect(pushNextEntitlementsSpy).not.toHaveBeenCalled();
     cb(entitlementsResponse);
 
     await flow.complete();
@@ -1821,6 +1823,10 @@ describes.realWin('PayCompleteFlow', (env) => {
     // (such as getClientConfig()) up to the visibilityPromise await point.
     await new Promise((resolve) => origSetTimeout(resolve, 0));
     expect(openViewSpy).not.toHaveBeenCalled();
+
+    // Dispatch visibilitychange while still hidden (should remain deferred).
+    win.document.dispatchEvent(new Event('visibilitychange'));
+    expect(tickCallback).toBeUndefined();
 
     // Transition to visible and trigger visibilitychange.
     visibilityState = 'visible';
@@ -2300,6 +2306,23 @@ describes.realWin('PayCompleteFlow', (env) => {
       expect(response.productType).toBe(ProductType.TIME_BOUND_PASS);
     });
 
+    it('should log ACTION_PAYMENT_COMPLETE without product-specific event for unknown productType', async () => {
+      PayCompleteFlow.waitingForPayClient = true;
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
+
+      const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
+      data['googleTransactionId'] = runtime.analytics().getTransactionId();
+      data['paymentRequest'] = {
+        'i': {'productType': 'UNKNOWN_TYPE'},
+      };
+      await responseCallback(Promise.resolve(data));
+      const response = await triggerPromise;
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(response.productType).toBe('UNKNOWN_TYPE');
+    });
+
     it('should log ACTION_PAYMENT_COMPLETE with contribution param', async () => {
       PayCompleteFlow.waitingForPayClient = true;
       const logSwgEventSpy = vi
@@ -2649,6 +2672,12 @@ describes.realWin('parseSubscriptionResponse', (env) => {
     expect(() => parseSubscriptionResponse(runtime, null)).toThrow(
       'unexpected payment response'
     );
+    expect(() => parseSubscriptionResponse(runtime, {})).toThrow(
+      'unexpected payment response'
+    );
+    expect(() =>
+      parseSubscriptionResponse(runtime, {integratorClientCallbackData: ' '})
+    ).toThrow('unexpected payment response');
   });
 
   it('should parse complete idToken', () => {

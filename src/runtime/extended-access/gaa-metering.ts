@@ -255,19 +255,15 @@ export class GaaMetering {
             ShowcaseEvent.EVENT_SHOWCASE_UNLOCKED_BY_METER,
         };
 
-        if (GrantReasonType[GaaMetering.userState.grantReason] !== undefined) {
-          callSwg((subscriptions) => {
-            subscriptions.setShowcaseEntitlement({
-              entitlement:
-                grantReasonToShowCaseEventMap[
-                  GaaMetering.userState.grantReason
-                ],
-              isUserRegistered: GaaMetering.isCurrentUserRegistered(),
-              subscriptionTimestamp: GaaMetering.getSubscriptionTimestamp(),
-            });
-            debugLog('unlocked for ' + GaaMetering.userState.grantReason);
+        callSwg((subscriptions) => {
+          subscriptions.setShowcaseEntitlement({
+            entitlement:
+              grantReasonToShowCaseEventMap[GaaMetering.userState.grantReason],
+            isUserRegistered: GaaMetering.isCurrentUserRegistered(),
+            subscriptionTimestamp: GaaMetering.getSubscriptionTimestamp(),
           });
-        }
+          debugLog('unlocked for ' + GaaMetering.userState.grantReason);
+        });
         // User has access from publisher so unlock article
         unlockArticle();
       } else {
@@ -784,34 +780,32 @@ export class GaaMetering {
           noIssues = false;
         }
 
-        if (newUserState.grantReason === GrantReasonType.SUBSCRIBER) {
-          if (!('subscriptionTimestamp' in newUserState)) {
-            debugLog(
-              'subscriptionTimestamp is required if userState.grantReason is SUBSCRIBER'
-            );
+        if (!('subscriptionTimestamp' in newUserState)) {
+          debugLog(
+            'subscriptionTimestamp is required if userState.grantReason is SUBSCRIBER'
+          );
 
-            noIssues = false;
-          } else if (
-            // Check if the provided timestamp is an integer
-            !(
-              typeof newUserState.subscriptionTimestamp === 'number' &&
-              newUserState.subscriptionTimestamp % 1 === 0
-            )
-          ) {
-            debugLog(
-              'userState.subscriptionTimestamp invalid, userState.subscriptionTimestamp needs to be an integer and in seconds'
-            );
+          noIssues = false;
+        } else if (
+          // Check if the provided timestamp is an integer
+          !(
+            typeof newUserState.subscriptionTimestamp === 'number' &&
+            newUserState.subscriptionTimestamp % 1 === 0
+          )
+        ) {
+          debugLog(
+            'userState.subscriptionTimestamp invalid, userState.subscriptionTimestamp needs to be an integer and in seconds'
+          );
 
-            noIssues = false;
-          } else if (
-            convertPotentialTimestampToSeconds(
-              newUserState.subscriptionTimestamp
-            ) >
-            Date.now() / 1000
-          ) {
-            debugLog('userState.subscriptionTimestamp is in the future');
-            noIssues = false;
-          }
+          noIssues = false;
+        } else if (
+          convertPotentialTimestampToSeconds(
+            newUserState.subscriptionTimestamp
+          ) >
+          Date.now() / 1000
+        ) {
+          debugLog('userState.subscriptionTimestamp is in the future');
+          noIssues = false;
         }
       }
     }

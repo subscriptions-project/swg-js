@@ -164,6 +164,12 @@ describes.realWin('ClientConfigManager', (env) => {
     expect(autoPromptConfig).toBeUndefined();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
+
+    // Subsequent calls should reuse the cached responsePromise_.
+    const cachedAutoPromptConfig =
+      await clientConfigManager.getAutoPromptConfig();
+    expect(cachedAutoPromptConfig).toBeUndefined();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('getAutoPromptConfig should return AutoPromptConfig object even if part of the config is missing', async () => {
@@ -426,6 +432,11 @@ describes.realWin('ClientConfigManager', (env) => {
     expect(data).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
+
+    // Subsequent calls should reuse the cached responsePromise_.
+    const cachedData = await clientConfigManager.shouldEnableButton();
+    expect(cachedData).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
   it('shouldEnableButton should return undefined if ClientConfig has UI predicate canDisplayButton is not set', async () => {

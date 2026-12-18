@@ -38,8 +38,7 @@ export class SubscriptionLinkingFlow {
   private readonly pageConfig_: PageConfig;
   private readonly dialogManager_: DialogManager;
   private activityIframeView_: ActivityIframeView | null = null;
-  private completionResolver_: (result: LinkSubscriptionsResult) => void =
-    () => {};
+  private completionResolver_!: (result: LinkSubscriptionsResult) => void;
   private renderPromise_?: Promise<void>;
 
   constructor(private readonly deps_: Deps) {

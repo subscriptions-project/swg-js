@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
-import {callSwg, queryStringHasFreshGaaParams} from './utils';
+import {
+  callSwg,
+  configureGoogleSignIn,
+  queryStringHasFreshGaaParams,
+} from './utils';
 
 describes.realWin('queryStringHasFreshGaaParams', () => {
   beforeEach(() => {
@@ -80,5 +84,33 @@ describes.realWin('callSwg', () => {
     self.SWG = [() => {}];
     callSwg(() => {});
     expect(self.SWG.length).toBe(2);
+  });
+});
+
+describes.realWin('configureGoogleSignIn', () => {
+  afterEach(() => {
+    delete self.gapi;
+  });
+
+  it('waits until self.gapi is available before loading auth2', async () => {
+    vi.useFakeTimers();
+    delete self.gapi;
+    const initSpy = vi.fn();
+
+    const configurePromise = configureGoogleSignIn();
+    // Advance once while self.gapi is still undefined.
+    vi.advanceTimersByTime(50);
+
+    self.gapi = {
+      load: (_module, cb) => cb(),
+      auth2: {
+        getAuthInstance: () => null,
+        init: initSpy,
+      },
+    };
+    vi.advanceTimersByTime(50);
+
+    await configurePromise;
+    expect(initSpy).toHaveBeenCalledTimes(1);
   });
 });

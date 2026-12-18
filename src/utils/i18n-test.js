@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import '../i18n/translation';
 import {createElement} from './dom';
 import {msg} from './i18n';
 

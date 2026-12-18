@@ -266,6 +266,13 @@ describes.realWin('PageConfigResolver', (env) => {
       expect(new PageConfigResolver(gd).check()).toBeNull();
     });
 
+    it('should ignore article without isPartOf', () => {
+      delete schema['isPartOf'];
+      addJsonLd(schema);
+      readyState = 'complete';
+      expect(new PageConfigResolver(gd).check()).toBeNull();
+    });
+
     it('should allow array of product IDs', () => {
       schema['isPartOf']['productID'] = ['pub1:l1', 'pub1:l2'];
       addJsonLd(schema);
@@ -318,6 +325,13 @@ describes.realWin('PageConfigResolver', (env) => {
 
     it('accepts missing value for isAccessibleForFree', () => {
       schema['isAccessibleForFree'] = '';
+      addJsonLd(schema);
+      readyState = 'complete';
+      expect(new PageConfigResolver(gd).check().isLocked()).toBe(false);
+    });
+
+    it('defaults to unlocked for unrecognized isAccessibleForFree string', () => {
+      schema['isAccessibleForFree'] = 'unknown';
       addJsonLd(schema);
       readyState = 'complete';
       expect(new PageConfigResolver(gd).check().isLocked()).toBe(false);
@@ -612,6 +626,21 @@ describes.realWin('PageConfigResolver', (env) => {
       const resolver = new PageConfigResolver(gd);
       const config = resolver.check();
       expect(config).toBeNull();
+    });
+
+    it('ignores unrecognized isAccessibleForFree microdata value', () => {
+      const divElement = createElement(doc, 'div');
+      divElement.innerHTML =
+        '<div itemscope itemtype="http://schema.org/NewsArticle"> \
+            <meta itemprop="isAccessibleForFree" content="maybe"/> \
+            <div itemprop="isPartOf" itemscope itemtype="http://schema.org/CreativeWork http://schema.org/Product"> \
+              <meta itemprop="name" content="New York Times"/> \
+              <meta itemprop="productID" content="pub1:premium"/> \
+            </div> \
+          </div>';
+      addMicrodata(divElement);
+      const resolver = new PageConfigResolver(gd);
+      expect(resolver.check()).toBeNull();
     });
 
     it('ignores productIDs outside of Product itemscopes', () => {

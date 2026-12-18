@@ -273,6 +273,18 @@ describes.realWin('Propensity', (env) => {
       isFromUserAction: false,
       additionalParameters: {'is_active': false},
     });
+
+    testSend({
+      name: Event.IMPRESSION_OFFERS,
+      data: {'foo': 'bar'},
+      active: true,
+    });
+    expect(receivedEvent).toEqual({
+      eventType: AnalyticsEvent.IMPRESSION_OFFERS,
+      eventOriginator: EventOriginator.PROPENSITY_CLIENT,
+      isFromUserAction: true,
+      additionalParameters: {'foo': 'bar', 'is_active': true},
+    });
   });
 
   it('should return propensity score from server', async () => {

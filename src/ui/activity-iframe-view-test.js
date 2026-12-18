@@ -158,12 +158,20 @@ describes.realWin('ActivityIframeView', (env) => {
 
     it('calls resized method on port', async () => {
       vi.spyOn(activityIframePort, 'resized').mockImplementation(() => {});
+      const onResizeSpy = vi.fn();
+      activityIframeView.onResize(onResizeSpy);
+
+      // Calling resized before init (port_ is null) still invokes callbacks.
+      activityIframeView.resized();
+      expect(activityIframePort.resized).not.toHaveBeenCalled();
+      expect(onResizeSpy).toHaveBeenCalledTimes(1);
 
       await activityIframeView.init(dialog);
 
       activityIframeView.resized();
 
       expect(activityIframePort.resized).toHaveBeenCalledTimes(1);
+      expect(onResizeSpy).toHaveBeenCalledTimes(2);
     });
 
     it('should accept port and result', async () => {
@@ -263,6 +271,17 @@ describes.realWin('ActivityIframeView', (env) => {
       });
       activityIframeView.init(dialog);
       await cancelPromise;
+    });
+
+    it('rethrows non-cancel errors without invoking onCancel callback', async () => {
+      vi.spyOn(activityIframePort, 'acceptResult').mockImplementation(() =>
+        Promise.reject(new Error('network failure'))
+      );
+      const cancelCb = vi.fn();
+      const onCancelPromise = activityIframeView.onCancel(cancelCb);
+      activityIframeView.init(dialog);
+      await expect(onCancelPromise).rejects.toThrow('network failure');
+      expect(cancelCb).not.toHaveBeenCalled();
     });
 
     it('should cache loading indicator', async () => {

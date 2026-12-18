@@ -192,9 +192,7 @@ export class GisInteropManager {
       this.state === GisInteropManagerStates.YIELDED
     ) {
       this.handleCommunicationIframeEstablishedState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS
-    ) {
+    } else {
       this.handleTokenUpdateInProgressState(ev);
     }
   }
