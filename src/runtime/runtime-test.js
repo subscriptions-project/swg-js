@@ -994,7 +994,11 @@ describes.realWin('Runtime', (env) => {
       const experimentFlags = [
         ArticleExperimentFlags.BACKGROUND_CLICK_BEHAVIOR_EXPERIMENT,
       ];
-      const article = {entitlements: {}, experimentConfig: {experimentFlags}};
+      const article = {
+        entitlements: {},
+        clientConfig: {},
+        experimentConfig: {experimentFlags},
+      };
       vi.spyOn(
         XhrFetcher.prototype,
         'fetchCredentialedJson'
@@ -1009,7 +1013,7 @@ describes.realWin('Runtime', (env) => {
     });
 
     it('should use default fetcher', async () => {
-      const article = {entitlements: {}};
+      const article = {entitlements: {}, clientConfig: {}};
       const xhrFetchStub = vi
         .spyOn(XhrFetcher.prototype, 'fetchCredentialedJson')
         .mockImplementation(() => Promise.resolve(article));
@@ -1019,7 +1023,7 @@ describes.realWin('Runtime', (env) => {
     });
 
     it('should override fetcher', async () => {
-      const article = {entitlements: {}};
+      const article = {entitlements: {}, clientConfig: {}};
       const otherFetcher = new XhrFetcher(env.win);
       const fetchStub = vi
         .spyOn(otherFetcher, 'fetchCredentialedJson')
@@ -1125,6 +1129,9 @@ describes.realWin('ConfiguredRuntime', (env) => {
   beforeEach(() => {
     win = env.win;
     config = new PageConfig('pub1:label1', true);
+    vi.spyOn(XhrFetcher.prototype, 'fetchCredentialedJson').mockResolvedValue(
+      {}
+    );
   });
 
   afterEach(() => {

@@ -185,7 +185,7 @@ export function installRuntime(win: Window): void {
   runtimeInstance = runtime;
 
   // Kick off subscriptions flow.
-  runtime.startSubscriptionsFlowIfNeeded();
+  runtime.startSubscriptionsFlowIfNeeded()?.catch(() => {});
 }
 
 export class Runtime implements SubscriptionsInterface {
@@ -550,9 +550,13 @@ export class Runtime implements SubscriptionsInterface {
 
   private async logSwgEvent_(event: AnalyticsEvent): Promise<void> {
     const now = Date.now();
-    const configuredRuntime = await this.configured_(true);
-    const manager = await configuredRuntime.getEventManager();
-    manager.logSwgEvent(event, false, null, now);
+    try {
+      const configuredRuntime = await this.configured_(true);
+      const manager = await configuredRuntime.getEventManager();
+      manager.logSwgEvent(event, false, null, now);
+    } catch {
+      // Ignore configuration failures during best-effort event logging.
+    }
   }
 
   private logStartApiEvent_(): Promise<void> {
@@ -966,7 +970,7 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     if (!this.pageConfig_.getProductId() || !this.pageConfig_.isLocked()) {
       return Promise.resolve();
     }
-    this.getEntitlements();
+    this.getEntitlements().catch(() => {});
   }
 
   async getEntitlements(
@@ -980,9 +984,9 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
 
     // Populate the client config. Wait for the entitlements since the
     // config is available in the /article response.
-    this.clientConfigManager().fetchClientConfig(
-      /* readyPromise= */ entitlementsPromise
-    );
+    this.clientConfigManager()
+      .fetchClientConfig(/* readyPromise= */ entitlementsPromise)
+      ?.catch(() => {});
 
     const entitlements = await entitlementsPromise;
 

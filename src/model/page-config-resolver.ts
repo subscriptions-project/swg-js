@@ -46,7 +46,9 @@ export class PageConfigResolver {
   private readonly doc_: DocInterface;
   private configResolver_: ((pageConfig: PageConfig) => void) | null = null;
   private configRejecter_: ((error: string) => void) | null = null;
-  private readonly configPromise_: Promise<PageConfig>;
+  private configPromise_: Promise<PageConfig> | null = null;
+  private resolvedConfig_: PageConfig | null = null;
+  private rejectedError_: string | null = null;
   private readonly metaParser_: MetaParser;
   private readonly ldParser_: JsonLdParser;
   private readonly microdataParser_: MicrodataParser;
@@ -54,19 +56,26 @@ export class PageConfigResolver {
   constructor(winOrDoc: Window | Document | DocInterface) {
     this.doc_ = resolveDoc(winOrDoc);
 
-    this.configPromise_ = new Promise(
-      (resolve: (pageConfig: PageConfig) => void, reject) => {
-        this.configResolver_ = resolve;
-        this.configRejecter_ = reject;
-      }
-    );
-
     this.metaParser_ = new MetaParser(this.doc_);
     this.ldParser_ = new JsonLdParser(this.doc_);
     this.microdataParser_ = new MicrodataParser(this.doc_);
   }
 
   resolveConfig(): Promise<PageConfig> {
+    if (this.resolvedConfig_) {
+      return Promise.resolve(this.resolvedConfig_);
+    }
+    if (this.rejectedError_) {
+      return Promise.reject(this.rejectedError_);
+    }
+    if (!this.configPromise_) {
+      this.configPromise_ = new Promise(
+        (resolve: (pageConfig: PageConfig) => void, reject) => {
+          this.configResolver_ = resolve;
+          this.configRejecter_ = reject;
+        }
+      );
+    }
     // Try resolve the config at different times.
     Promise.resolve().then(this.check.bind(this));
     this.doc_.whenReady().then(this.check.bind(this));
@@ -75,7 +84,7 @@ export class PageConfigResolver {
 
   check(): PageConfig | null {
     // Already resolved.
-    if (!this.configResolver_ || !this.configRejecter_) {
+    if (this.resolvedConfig_ || this.rejectedError_) {
       return null;
     }
 
@@ -85,11 +94,13 @@ export class PageConfigResolver {
       this.microdataParser_.check();
     if (config) {
       // Product ID has been found: initialize the rest of the config.
-      this.configResolver_(config);
+      this.resolvedConfig_ = config;
+      this.configResolver_?.(config);
       this.configResolver_ = null;
       this.configRejecter_ = null;
     } else if (this.doc_.isReady()) {
-      this.configRejecter_('No config could be discovered in the page');
+      this.rejectedError_ = 'No config could be discovered in the page';
+      this.configRejecter_?.(this.rejectedError_);
       this.configResolver_ = null;
       this.configRejecter_ = null;
     }

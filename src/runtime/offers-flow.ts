@@ -321,9 +321,8 @@ export class SubscribeOptionFlow {
         }
         this.maybeOpenOffersFlow_(response);
       },
-      (reason) => {
+      () => {
         this.dialogManager_.completeView(this.activityIframeView_);
-        throw reason;
       }
     );
     this.eventManager_.logSwgEvent(
@@ -416,23 +415,29 @@ export class AbbrvOfferFlow {
     );
 
     // If result is due to requesting offers, redirect to offers flow
-    this.activityIframeView_.acceptResult().then((result) => {
-      const data = result.data as {native?: boolean; viewOffers?: boolean};
-      if (data['viewOffers']) {
-        if (this.options_.isClosable == undefined) {
-          this.options_.isClosable = OFFERS_VIEW_CLOSABLE;
+    this.activityIframeView_.acceptResult().then(
+      (result) => {
+        const data = result.data as {native?: boolean; viewOffers?: boolean};
+        if (data['viewOffers']) {
+          if (this.options_.isClosable == undefined) {
+            this.options_.isClosable = OFFERS_VIEW_CLOSABLE;
+          }
+          this.eventManager_.logSwgEvent(
+            AnalyticsEvent.ACTION_VIEW_OFFERS,
+            true
+          );
+          new OffersFlow(this.deps_, this.options_).start();
+          return;
         }
-        this.eventManager_.logSwgEvent(AnalyticsEvent.ACTION_VIEW_OFFERS, true);
-        new OffersFlow(this.deps_, this.options_).start();
-        return;
-      }
-      if (data['native']) {
-        this.deps_.callbacks().triggerSubscribeRequest();
-        // The flow is complete.
-        this.dialogManager_.completeView(this.activityIframeView_);
-        return;
-      }
-    });
+        if (data['native']) {
+          this.deps_.callbacks().triggerSubscribeRequest();
+          // The flow is complete.
+          this.dialogManager_.completeView(this.activityIframeView_);
+          return;
+        }
+      },
+      () => {}
+    );
 
     this.eventManager_.logSwgEvent(
       AnalyticsEvent.IMPRESSION_CLICK_TO_SHOW_OFFERS_OR_ALREADY_SUBSCRIBED

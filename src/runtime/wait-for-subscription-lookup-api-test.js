@@ -25,7 +25,6 @@ describes.realWin('WaitForSubscriptionLookupApi', (env) => {
   let pageConfig;
   let waitingApi;
   let accountPromise;
-  let resultResolver;
   let port;
   const productId = 'pub1:label1';
   const publicationId = 'pub1';
@@ -40,11 +39,7 @@ describes.realWin('WaitForSubscriptionLookupApi', (env) => {
     port.whenReady = () => Promise.resolve();
     accountPromise = Promise.resolve(account);
     waitingApi = new WaitForSubscriptionLookupApi(runtime, accountPromise);
-    resultResolver = null;
-    const resultPromise = new Promise((resolve) => {
-      resultResolver = resolve;
-    });
-    port.acceptResult = () => resultPromise;
+    port.acceptResult = () => new Promise(() => {});
   });
 
   it('should start the flow correctly', async () => {
@@ -79,7 +74,6 @@ describes.realWin('WaitForSubscriptionLookupApi', (env) => {
     const noAccountFound = 'no account found';
     accountPromise = Promise.reject(noAccountFound);
     waitingApi = new WaitForSubscriptionLookupApi(runtime, accountPromise);
-    resultResolver(Promise.reject(new Error(noAccountFound)));
 
     const completeViewSpy = vi
       .spyOn(runtime.dialogManager(), 'completeView')
