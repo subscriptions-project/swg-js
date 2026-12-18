@@ -16,8 +16,8 @@
 'use strict';
 
 /**
- * @fileoverview A gulp task that fetches the titles and files
- * of pull requests using the github API from the last release's git tag.
+ * @fileoverview Fetches the titles and files of pull requests using the GitHub
+ * API from the last release's git tag.
  */
 
 const args = require('./args');
@@ -229,4 +229,9 @@ function errHandler(err) {
 module.exports = {
   changelog,
 };
-changelog.description = 'Change log since last release';
+
+if (require.main === module) {
+  changelog().catch(() => {
+    process.exit(1);
+  });
+}

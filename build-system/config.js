@@ -41,7 +41,6 @@ module.exports = {
     '!build-system/tasks/*.js',
     '!build-system/server/*.js',
     '!examples/sample-pub/**/*',
-    '!gulpfile.js',
     '!third_party/**/*.*',
     '!test/coverage/**/*.*',
   ],

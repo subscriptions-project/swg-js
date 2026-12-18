@@ -34,7 +34,7 @@ exports.githubRequest = (req) => {
     headers: {
       'Accept': 'application/vnd.github.v3+json',
       'Authorization': `Bearer ${GITHUB_ACCESS_TOKEN}`,
-      'User-Agent': 'swg-changelog-gulp-task',
+      'User-Agent': 'swg-changelog-task',
     },
     json: req.json,
     method: req.method || 'GET',

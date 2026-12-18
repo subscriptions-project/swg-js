@@ -38,4 +38,4 @@ jobs:
       - name: Prepare GitHub pre-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx gulp publish
+        run: npm run publish-release

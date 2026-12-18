@@ -45,7 +45,7 @@ function swgjs_create_branch() {
 function swgjs_start_server() {
   SWG_JS=~/projects/swgjs
   cd $SWG_JS
-  npx gulp
+  npm start
 }
 
 
@@ -89,7 +89,7 @@ function swgjs_publish() {
   git -c advice.detachedHead=false checkout team/main
 
   # Get changelog
-  npx gulp publish
+  npm run publish-release
 
   # Return to previous branch
   git checkout -
