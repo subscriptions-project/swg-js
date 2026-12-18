@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import * as runtime from './runtime';
 import {
   ActivityResult,
   ActivityResultCode,
@@ -50,6 +49,13 @@ import {acceptPortResultData} from './../utils/activity-utils';
 import {analyticsEventToGoogleAnalyticsEvent} from './event-type-mapping';
 import {createElement} from '../utils/dom';
 import {tick} from '../../test/tick';
+import {vi} from 'vitest';
+
+const runtime = vi.hoisted(() => ({}));
+vi.mock('./runtime', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), runtime);
+});
 
 const DEFAULT_INIT_PARAMS = {
   type: 'NewsArticle',

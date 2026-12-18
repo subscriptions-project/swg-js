@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import * as CtaUtils from '../utils/cta-utils';
-import * as Utils from '../utils/survey-utils';
 import {ActivityIframeView} from '../ui/activity-iframe-view';
 import {ActivityPorts} from '../components/activities';
 import {Callbacks} from './callbacks';
@@ -41,6 +39,19 @@ import {SubscriptionFlows} from '../api/subscriptions';
 import {Toast} from '../ui/toast';
 import {XhrFetcher} from './fetcher';
 import {createElement} from '../utils/dom';
+import {vi} from 'vitest';
+
+const CtaUtils = vi.hoisted(() => ({}));
+vi.mock('../utils/cta-utils', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), CtaUtils);
+});
+
+const Utils = vi.hoisted(() => ({}));
+vi.mock('../utils/survey-utils', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), Utils);
+});
 
 const CONTRIBUTION_INTERVENTION = {
   type: 'TYPE_CONTRIBUTION',

@@ -106,6 +106,7 @@ describes.realWin('OffersFlow', (env) => {
 
   it('includes useNewOfferCard param if flag is set in hash', async () => {
     win.location.hash = 'swg.newoffercard=1';
+    offersFlow = new OffersFlow(runtime, {'isClosable': false});
 
     callbacksMock
       .expects('triggerFlowStarted')

@@ -58,7 +58,6 @@
  * See the type definitions for `sandboxed` and `realWin` below.
  */
 
-import 'regenerator-runtime/runtime';
 import * as sinon from 'sinon';
 
 /** Should have something in the name, otherwise nothing is shown. */

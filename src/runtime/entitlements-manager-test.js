@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-import * as audienceActionFlow from './audience-action-flow';
-import * as ctaUtils from '../utils/cta-utils';
 import {ActivityPorts} from '../components/activities';
 import {
   AnalyticsContext,
@@ -53,6 +51,19 @@ import {base64UrlEncodeFromBytes, utf8EncodeSync} from '../utils/bytes';
 import {defaultConfig} from '../api/subscriptions';
 import {serializeProtoMessageForUrl} from '../utils/url';
 import {toTimestamp} from '../utils/date-utils';
+import {vi} from 'vitest';
+
+const audienceActionFlow = vi.hoisted(() => ({}));
+vi.mock('./audience-action-flow', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), audienceActionFlow);
+});
+
+const ctaUtils = vi.hoisted(() => ({}));
+vi.mock('../utils/cta-utils', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), ctaUtils);
+});
 
 const ENTITLEMENTS_URL =
   'https://news.google.com/swg/_/api/v1/publication/pub1/article';

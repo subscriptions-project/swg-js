@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import * as audienceActionFlow from './audience-action-flow';
 import {AnalyticsEvent, EventOriginator} from '../proto/api_messages';
 import {AutoPromptConfig} from '../model/auto-prompt-config';
 import {AutoPromptManager} from './auto-prompt-manager';
@@ -33,7 +32,14 @@ import {Storage} from './storage';
 import {StorageKeys} from '../utils/constants';
 import {XhrFetcher} from './fetcher';
 import {getTimestamps} from '../utils/cta-utils';
+import {vi} from 'vitest';
 import sinon from 'sinon';
+
+const audienceActionFlow = vi.hoisted(() => ({}));
+vi.mock('./audience-action-flow', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), audienceActionFlow);
+});
 
 const CURRENT_TIME = 1615416442; // GMT: Wednesday, March 10, 2021 10:47:22 PM
 const TWO_WEEKS_IN_MILLIS = 2 * 604800000;

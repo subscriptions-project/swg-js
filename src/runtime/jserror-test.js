@@ -48,7 +48,7 @@ describes.realWin('JsError', (env) => {
       'https://news.google.com/swg/js/v1/swg.js'
     );
     expect(params['error']).to.equal('Error: broken');
-    expect(params['trace']).to.match(/browserify.js/);
+    expect(params['trace']).to.match(/jserror-test\.js/);
     expect(error.reported).to.be.true;
   });
 
@@ -74,7 +74,7 @@ describes.realWin('JsError', (env) => {
       'https://news.google.com/swg/js/v1/swg.js'
     );
     expect(params['error']).to.equal('Error: A B: broken');
-    expect(params['trace']).to.match(/browserify.js/);
+    expect(params['trace']).to.match(/jserror-test\.js/);
   });
 
   it('should create an error if one not provided', async () => {
@@ -89,7 +89,7 @@ describes.realWin('JsError', (env) => {
       'https://news.google.com/swg/js/v1/swg.js'
     );
     expect(params['error']).to.equal('Error: A B');
-    expect(params['trace']).to.match(/browserify.js/);
+    expect(params['trace']).to.match(/jserror-test\.js/);
   });
 
   it('should handle DOMExceptions', async () => {

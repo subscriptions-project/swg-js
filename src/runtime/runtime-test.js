@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import * as entitlementsManager from './entitlements-manager';
 import {AbbrvOfferFlow, OffersFlow, SubscribeOptionFlow} from './offers-flow';
 import {ActivityPorts} from '../components/activities';
 import {
@@ -68,6 +67,13 @@ import {createElement} from '../utils/dom';
 import {isExperimentOn, setExperimentsStringForTesting} from './experiments';
 import {parseUrl} from '../utils/url';
 import {tick} from '../../test/tick';
+import {vi} from 'vitest';
+
+const entitlementsManager = vi.hoisted(() => ({}));
+vi.mock('./entitlements-manager', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), entitlementsManager);
+});
 
 describes.realWin('installRuntime', (env) => {
   let win;

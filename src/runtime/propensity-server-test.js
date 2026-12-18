@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 import * as PropensityApi from '../api/propensity-api';
-import * as ServiceUrl from './services';
 import {
   AnalyticsEvent,
   EventOriginator,
@@ -25,6 +24,13 @@ import {Event, SubscriptionState} from '../api/logger-api';
 import {PageConfig} from '../model/page-config';
 import {PropensityServer} from './propensity-server';
 import {parseQueryString} from '../utils/url';
+import {vi} from 'vitest';
+
+const ServiceUrl = vi.hoisted(() => ({}));
+vi.mock('./services', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), ServiceUrl);
+});
 
 /**
  * Converts the URL sent to the propensity server into the propensity event

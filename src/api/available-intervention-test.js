@@ -14,10 +14,16 @@
  * limitations under the License.
  */
 
-import * as audienceActionFlow from '../runtime/audience-action-flow';
 import {AvailableIntervention} from './available-intervention';
 import {InterventionType} from './intervention-type';
 import {MockDeps} from '../../test/mock-deps';
+import {vi} from 'vitest';
+
+const audienceActionFlow = vi.hoisted(() => ({}));
+vi.mock('../runtime/audience-action-flow', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), audienceActionFlow);
+});
 
 describes.realWin('AvailableIntervention', (env) => {
   let deps;

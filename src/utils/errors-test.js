@@ -14,9 +14,8 @@
  * limitations under the License.
  */
 
-const {createAbortError} = require('web-activities/activity-ports');
-
 import {ErrorUtils, createCancelError, isCancelError} from './errors';
+import {createAbortError} from 'web-activities/activity-ports';
 
 describe('errors', () => {
   describe('isCancelError', () => {

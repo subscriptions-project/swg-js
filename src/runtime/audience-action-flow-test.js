@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import * as Utils from '../utils/survey-utils';
 import {
   AlreadySubscribedResponse,
   AnalyticsEvent,
@@ -41,6 +40,13 @@ import {PromptPreference} from './intervention';
 import {StorageKeys} from '../utils/constants';
 import {Toast} from '../ui/toast';
 import {isAudienceActionType} from './audience-action-flow';
+import {vi} from 'vitest';
+
+const Utils = vi.hoisted(() => ({}));
+vi.mock('../utils/survey-utils', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), Utils);
+});
 
 const WINDOW_LOCATION_DOMAIN = 'https://www.test.com';
 const WINDOW_INNER_HEIGHT = 424242;

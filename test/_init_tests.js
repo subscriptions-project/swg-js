@@ -15,36 +15,49 @@
  */
 
 // This must load before all other tests.
+import * as chai from 'chai';
 import * as describes from '../test/describes';
-import {MODES} from '../src/runtime/services';
+import * as sinon from 'sinon';
+import chaiAsPromised from 'chai-as-promised';
+import sinonChai from 'sinon-chai';
 import stringify from 'json-stable-stringify';
 
-// All exposed describes.
-global.describes = describes;
+chai.use(sinonChai);
+chai.use(chaiAsPromised);
+chai.should();
 
-beforeEach(function () {
-  this.timeout(5000);
+// Expose Chai, Sinon, global, and describes globals expected by existing unit tests.
+globalThis.global = globalThis;
+globalThis.chai = chai;
+globalThis.expect = chai.expect;
+globalThis.assert = chai.assert;
+globalThis.sinon = sinon;
+globalThis.describes = describes;
+
+const originalSetTimeout = window.setTimeout;
+
+beforeEach(async function () {
   window.TEST = true;
+  const {MODES} = await import('../src/runtime/services');
   MODES.default['feCache'] = 'zero';
 });
 
 // Global cleanup of tags added during tests. Cool to add more
 // to selector.
 afterEach(function () {
-  this.timeout(5000);
   delete window.TEST;
   self.location.hash = '';
 
-  const forgotGlobal = !!global.sandbox;
+  const forgotGlobal = !!globalThis.sandbox;
   if (forgotGlobal) {
     // The error will be thrown later to give possibly other sandboxes a
     // chance to restore themselves.
-    delete global.sandbox;
+    delete globalThis.sandbox;
   }
   if (forgotGlobal) {
     throw new Error('You forgot to clear global sandbox!');
   }
-  if (!/native/.test(window.setTimeout)) {
+  if (window.setTimeout !== originalSetTimeout) {
     throw new Error(
       'You likely forgot to restore sinon timers ' +
         '(installed via sandbox.useFakeTimers).'

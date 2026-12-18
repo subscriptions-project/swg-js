@@ -14,11 +14,17 @@
  * limitations under the License.
  */
 
-import * as animation from '../utils/animation';
 import {ConfiguredRuntime} from '../runtime/runtime';
 import {MockActivityPort} from '../../test/mock-activity-port';
 import {PageConfig} from '../model/page-config';
 import {Toast} from './toast';
+import {vi} from 'vitest';
+
+const animation = vi.hoisted(() => ({}));
+vi.mock('../utils/animation', async (importOriginal) => {
+  const {createStubbableModule} = await import('../../test/stubbable-module');
+  return createStubbableModule(await importOriginal(), animation);
+});
 
 const src = 'https://news.google.com/swglib/toastiframe?_=_';
 

@@ -44,14 +44,17 @@ describes.realWin('installPublisherRuntime', (env) => {
     expect(win.PREFERRED_SOURCE.push).to.be.a('function');
   });
 
-  it('should supply a functioning PreferredSourceApi to callbacks', (done) => {
-    dep((api) => {
-      expect(api).to.not.be.undefined;
-      expect(api.init).to.be.a('function');
-      expect(api.addPreferredSource).to.be.a('function');
-      done();
+  it('should supply a functioning PreferredSourceApi to callbacks', async () => {
+    const callbackPromise = new Promise((resolve) => {
+      dep((api) => {
+        expect(api).to.not.be.undefined;
+        expect(api.init).to.be.a('function');
+        expect(api.addPreferredSource).to.be.a('function');
+        resolve();
+      });
     });
     installPublisherRuntime(win);
+    await callbackPromise;
   });
 
   it('should only install once if called multiple times', () => {

@@ -103,8 +103,8 @@ Use the following Gulp commands:
 | `npx gulp check-links --files foo.md,bar.md`  | Reports dead links in `.md` files.                                                                             |
 | `npx gulp clean`                              | Removes build output.                                                                                          |
 | `npx gulp watch`<sup>[[1]](#footnote-1)</sup> | Watches for changes in files, re-build.                                                                        |
-| `npx gulp unit`                               | Runs unit tests in Chrome.                                                                                     |
-| `npx gulp unit --coverage`                    | Runs unit tests in code coverage mode. After running, the report will be available at test/coverage/index.html |
+| `npm test`                                    | Runs unit tests in headless Chromium via Vitest.                                                               |
+| `npm run coverage`                            | Runs unit tests in code coverage mode. After running, the report will be available at test/coverage/index.html |
 | `npx gulp e2e`                                | Runs end-to-end tests in Chrome.                                                                               |
 | `npx gulp serve`                              | Serves Scenic site on http://localhost:8000/.                                                                  |
 | `npx gulp serve --quiet`                      | Same as `serve`, with logging silenced.                                                                        |
