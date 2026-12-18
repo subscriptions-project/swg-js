@@ -15,8 +15,6 @@
  */
 'use strict';
 
-const {swgPageUrl} = require('../util');
-
 /**
  * @fileoverview Page object for the publication on scenic.
  */
@@ -38,11 +36,7 @@ const commands = {
 
 module.exports = {
   url: function () {
-    return swgPageUrl(
-      this.api.launch_url,
-      '/examples/sample-pub/1',
-      this.api.globals.swg_experiments
-    );
+    return this.api.launch_url + '/examples/sample-pub/1';
   },
   commands: [commands],
   elements: {

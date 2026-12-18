@@ -16,14 +16,9 @@
 'use strict';
 
 const publicationExports = require('./publication');
-const {swgPageUrl} = require('../util');
 
 module.exports = Object.assign({}, publicationExports, {
   url: function () {
-    return swgPageUrl(
-      this.api.launchUrl,
-      '/examples/sample-pub/1?manualInitialization',
-      this.api.globals.swg_experiments
-    );
+    return this.api.launchUrl + '/examples/sample-pub/1?manualInitialization';
   },
 });

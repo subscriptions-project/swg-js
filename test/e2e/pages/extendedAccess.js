@@ -15,19 +15,13 @@
  */
 'use strict';
 
-const {swgPageUrl} = require('../util');
-
 /**
  * @fileoverview Page object for the extended access feature on scenic.
  */
 
 module.exports = {
   url: function () {
-    return swgPageUrl(
-      this.api.launchUrl,
-      '/examples/sample-pub/1?metering',
-      this.api.globals.swg_experiments
-    );
+    return this.api.launchUrl + '/examples/sample-pub/1?metering';
   },
   elements: {
     swgRegwallDialog: {
