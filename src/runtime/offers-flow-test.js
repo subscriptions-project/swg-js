@@ -58,7 +58,7 @@ describes.realWin('OffersFlow', (env) => {
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    port.acceptResult = () => Promise.resolve();
+    port.acceptResult = () => Promise.resolve({data: {}});
     vi.spyOn(port, 'on').mockImplementation((ctor, callback) => {
       const messageType = new ctor();
       const messageLabel = messageType.label();
@@ -831,6 +831,7 @@ describes.realWin('SubscribeOptionFlow', (env) => {
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
+    port.acceptResult = () => Promise.resolve({data: {}});
     vi.spyOn(port, 'on').mockImplementation((ctor, callback) => {
       const messageType = new ctor();
       const messageLabel = messageType.label();
@@ -1053,7 +1054,7 @@ describes.realWin('AbbrvOfferFlow', (env) => {
     abbrvOfferFlow = new AbbrvOfferFlow(runtime);
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
-    port.acceptResult = () => Promise.resolve();
+    port.acceptResult = () => Promise.resolve({data: {}});
     port.whenReady = () => Promise.resolve();
     vi.spyOn(port, 'on').mockImplementation((ctor, callback) => {
       const messageType = new ctor();

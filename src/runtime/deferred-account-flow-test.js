@@ -204,7 +204,8 @@ describes.realWin('DeferredAccountFlow', (env) => {
     const completeViewSpy = vi
       .spyOn(runtime.dialogManager(), 'completeView')
       .mockImplementation(() => {});
-    resultResolver(Promise.reject(new DOMException('cancel', 'AbortError')));
+    port.acceptResult = () =>
+      Promise.reject(new DOMException('cancel', 'AbortError'));
     await expect(flow.start()).rejects.toThrow(/cancel/);
 
     expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
@@ -226,7 +227,7 @@ describes.realWin('DeferredAccountFlow', (env) => {
     const completeViewSpy = vi
       .spyOn(runtime.dialogManager(), 'completeView')
       .mockImplementation(() => {});
-    resultResolver(Promise.reject(new Error('broken')));
+    port.acceptResult = () => Promise.reject(new Error('broken'));
     await expect(flow.start()).rejects.toThrow(/broken/);
 
     expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
