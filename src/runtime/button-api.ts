@@ -44,7 +44,7 @@ const BUTTON_INNER_HTML = `<div class="swg-button-v2-icon-$theme$"></div>$textCo
 
 /**
  * The button stylesheet can be found in the `/assets/swg-button.css`.
- * It's produced by the `gulp assets` task and deployed to
+ * It's produced by the `npm run assets` task and deployed to
  * `https://news.google.com/swg/js/v1/swg-button.css`.
  */
 export class ButtonApi {

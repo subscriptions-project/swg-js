@@ -16,8 +16,8 @@
 'use strict';
 
 /**
- * @fileoverview A gulp task that uses the GitHub API to publish and tag a new
- * release based off the generated changelog.
+ * @fileoverview Uses the GitHub API to publish and tag a new release based off
+ * the generated changelog.
  */
 
 const args = require('./args');
@@ -95,4 +95,9 @@ function errHandler(err) {
 module.exports = {
   publish,
 };
-publish.description = 'Publish latest release to GitHub';
+
+if (require.main === module) {
+  publish().catch(() => {
+    process.exit(1);
+  });
+}

@@ -15,7 +15,6 @@
  */
 'use strict';
 
-const $$ = require('gulp-load-plugins')();
 const fs = require('fs-extra');
 const jsifyCssAsync = require('./jsify-css').jsifyCssAsync;
 const pathLib = require('path');
@@ -42,7 +41,7 @@ async function assets() {
 }
 
 /**
- * Compile all the css and drop in the build folder.
+ * Compile CSS and write it to the destination path.
  *
  * @param {string} srcFile Source file.
  * @param {string} outputFile Destination file.
@@ -51,16 +50,6 @@ async function assets() {
  */
 function compileCss(srcFile, outputFile, options) {
   options = options || {};
-
-  if (options.watch) {
-    $$.watch(srcFile, () => {
-      compileCss(
-        srcFile,
-        outputFile,
-        Object.assign({}, options, {watch: false})
-      );
-    });
-  }
 
   const startTime = Date.now();
   return jsifyCssAsync(srcFile, options)
@@ -76,4 +65,10 @@ function compileCss(srcFile, outputFile, options) {
 module.exports = {
   assets,
 };
-assets.description = 'Prepare assets';
+
+if (require.main === module) {
+  assets().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
