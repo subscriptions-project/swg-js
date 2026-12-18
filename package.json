@@ -40,8 +40,6 @@
     "web-activities": "1.24.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.19",
-    "@babel/preset-env": "7.29.17",
     "@playwright/test": "1.66.0",
     "@rollup/plugin-commonjs": "25.0.8",
     "@rollup/plugin-replace": "6.0.3",
@@ -53,9 +51,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "ansi-colors": "4.1.3",
     "autoprefixer": "10.6.2",
-    "babelify": "10.0.0",
     "body-parser": "2.4.0",
-    "browserify": "17.0.1",
     "cheerio": "1.2.0",
     "cookie-parser": "1.4.7",
     "cssnano": "7.1.9",
@@ -79,7 +75,6 @@
     "request": "2.88.2",
     "rollup-plugin-visualizer": "6.0.11",
     "terser": "5.51.4",
-    "tsify": "5.0.4",
     "typescript": "5.9.3",
     "vite": "7.3.8",
     "vitest": "5.1.2"
