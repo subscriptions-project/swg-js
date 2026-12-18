@@ -181,20 +181,22 @@ export class GisInteropManager {
   }
 
   private messageHandler(ev: MessageEvent) {
-    if (this.state === GisInteropManagerStates.WAITING_FOR_PING) {
-      this.handleWaitingForPingState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
-    ) {
-      this.handleLoadingCommunicationIframeState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED ||
-      this.state === GisInteropManagerStates.YIELDED
-    ) {
-      this.handleCommunicationIframeEstablishedState(ev);
-    } else {
-      this.handleTokenUpdateInProgressState(ev);
-    }
+    const handlers: Record<
+      GisInteropManagerStates,
+      (this: GisInteropManager, ev: MessageEvent) => void
+    > = {
+      [GisInteropManagerStates.WAITING_FOR_PING]:
+        this.handleWaitingForPingState,
+      [GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME]:
+        this.handleLoadingCommunicationIframeState,
+      [GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED]:
+        this.handleCommunicationIframeEstablishedState,
+      [GisInteropManagerStates.YIELDED]:
+        this.handleCommunicationIframeEstablishedState,
+      [GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS]:
+        this.handleTokenUpdateInProgressState,
+    };
+    handlers[this.state].call(this, ev);
   }
 
   private handleWaitingForPingState(e: MessageEvent) {
