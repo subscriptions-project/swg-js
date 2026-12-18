@@ -36,25 +36,23 @@ describe('JwtHelper', () => {
   describe('decode', () => {
     it('should decode fully', () => {
       const tok = helper.decodeInternal_(TOKEN);
-      expect(tok.header).to.deep.equal({
+      expect(tok.header).toEqual({
         'alg': 'HS256',
         'typ': 'JWT',
       });
-      expect(tok.payload).to.deep.equal({
+      expect(tok.payload).toEqual({
         'sub': '1234567890',
         'name': 'John ௵Z加䅌ਇ☎Èʘغޝ',
         'admin': true,
       });
-      expect(tok.verifiable).to.equal(
-        TOKEN.substring(0, TOKEN.lastIndexOf('.'))
-      );
-      expect(tok.sig).to.equal(TOKEN.substring(TOKEN.lastIndexOf('.') + 1));
+      expect(tok.verifiable).toBe(TOKEN.substring(0, TOKEN.lastIndexOf('.')));
+      expect(tok.sig).toBe(TOKEN.substring(TOKEN.lastIndexOf('.') + 1));
     });
 
     it('should fail on invalid format', () => {
       expect(() => {
         helper.decodeInternal_('ABC');
-      }).to.throw(/Invalid token/);
+      }).toThrow(/Invalid token/);
     });
 
     it('should fail on invalid JSON in header', () => {
@@ -62,7 +60,7 @@ describe('JwtHelper', () => {
         helper.decodeInternal_(
           `${TOKEN_HEADER.substring(1)}.${TOKEN_PAYLOAD}.${TOKEN_SIG}`
         );
-      }).to.throw(/Invalid token/);
+      }).toThrow(/Invalid token/);
     });
 
     it('should fail on invalid JSON in payload', () => {
@@ -70,14 +68,14 @@ describe('JwtHelper', () => {
         helper.decodeInternal_(
           `${TOKEN_HEADER}.${TOKEN_PAYLOAD.substring(1)}.${TOKEN_SIG}`
         );
-      }).to.throw(/Invalid token/);
+      }).toThrow(/Invalid token/);
     });
 
     it('should decode web safe and non-web-safe base64', () => {
       const body = `${TOKEN_HEADER}.${TOKEN_PAYLOAD}`;
       const token = helper.decodeInternal_(`${body}.eyJhbGci+/`);
       const tokenWebSafe = helper.decodeInternal_(`${body}.eyJhbGci-_`);
-      expect(token.sig).to.not.equal(tokenWebSafe);
+      expect(token.sig).not.toBe(tokenWebSafe);
     });
   });
 });

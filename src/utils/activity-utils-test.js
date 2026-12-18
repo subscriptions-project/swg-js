@@ -38,7 +38,7 @@ const NOT_SECURE = false;
 const REQUIRE_SECURE = true;
 const DONT_REQUIRE_SECURE = false;
 
-describes.sandboxed('acceptPortResultData', () => {
+describe('acceptPortResultData', () => {
   let port;
 
   beforeEach(() => {
@@ -54,7 +54,7 @@ describes.sandboxed('acceptPortResultData', () => {
       originVerified,
       secureChannel
     );
-    sandbox.stub(port, 'acceptResult').callsFake(() => {
+    vi.spyOn(port, 'acceptResult').mockImplementation(() => {
       if (result.code == OK) {
         return Promise.resolve(result);
       }
@@ -73,7 +73,7 @@ describes.sandboxed('acceptPortResultData', () => {
       REQUIRE_VERIFIED,
       REQUIRE_SECURE
     );
-    expect(data).to.equal('A');
+    expect(data).toBe('A');
   });
 
   it('should fail success on wrong origin', async () => {
@@ -81,7 +81,7 @@ describes.sandboxed('acceptPortResultData', () => {
 
     await expect(
       acceptPortResultData(port, ORIGIN, REQUIRE_VERIFIED, REQUIRE_SECURE)
-    ).to.be.rejectedWith(/channel mismatch/);
+    ).rejects.toThrow(/channel mismatch/);
   });
 
   it('should fail success on not verified', async () => {
@@ -89,7 +89,7 @@ describes.sandboxed('acceptPortResultData', () => {
 
     await expect(
       acceptPortResultData(port, ORIGIN, REQUIRE_VERIFIED, REQUIRE_SECURE)
-    ).to.be.rejectedWith(/channel mismatch/);
+    ).rejects.toThrow(/channel mismatch/);
   });
 
   it('should allow success on not verified', async () => {
@@ -100,7 +100,7 @@ describes.sandboxed('acceptPortResultData', () => {
       DONT_REQUIRE_VERIFIED,
       REQUIRE_SECURE
     );
-    expect(data).to.equal('A');
+    expect(data).toBe('A');
   });
 
   it('should fail success on not secure channel', async () => {
@@ -108,7 +108,7 @@ describes.sandboxed('acceptPortResultData', () => {
 
     await expect(
       acceptPortResultData(port, ORIGIN, REQUIRE_VERIFIED, REQUIRE_SECURE)
-    ).to.be.rejectedWith(/channel mismatch/);
+    ).rejects.toThrow(/channel mismatch/);
   });
 
   it('should allow success on not secure channel', async () => {
@@ -119,17 +119,17 @@ describes.sandboxed('acceptPortResultData', () => {
       REQUIRE_VERIFIED,
       DONT_REQUIRE_SECURE
     );
-    expect(data).to.equal('A');
+    expect(data).toBe('A');
   });
 
   it('should resolve unexpected failure', async () => {
-    sandbox
-      .stub(port, 'acceptResult')
-      .callsFake(() => Promise.reject(new Error('intentional')));
+    vi.spyOn(port, 'acceptResult').mockImplementation(() =>
+      Promise.reject(new Error('intentional'))
+    );
 
     await expect(
       acceptPortResultData(port, ORIGIN, REQUIRE_VERIFIED, REQUIRE_SECURE)
-    ).to.be.rejectedWith(/intentional/);
+    ).rejects.toThrow(/intentional/);
   });
 
   it('should resolve cancel', async () => {
@@ -137,7 +137,7 @@ describes.sandboxed('acceptPortResultData', () => {
 
     await expect(
       acceptPortResultData(port, ORIGIN, REQUIRE_VERIFIED, DONT_REQUIRE_SECURE)
-    ).to.be.rejectedWith('cancel');
+    ).rejects.toThrow('cancel');
   });
 
   it('should resolve failure', async () => {
@@ -145,6 +145,6 @@ describes.sandboxed('acceptPortResultData', () => {
 
     await expect(
       acceptPortResultData(port, ORIGIN, REQUIRE_VERIFIED, DONT_REQUIRE_SECURE)
-    ).to.be.rejectedWith(/failure/);
+    ).rejects.toThrow(/failure/);
   });
 });

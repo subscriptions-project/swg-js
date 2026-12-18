@@ -29,7 +29,6 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
   let win;
   let pageConfig;
   let runtime;
-  let dialogManagerMock;
   let messageMap;
   let subscriptionLinkingFlow;
   let cancelCallback;
@@ -39,30 +38,31 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
   const PUBLICATION_ID = 'pub1';
   let REQUEST;
   let MULTI_REQUEST;
-  let activitiesMock;
 
   beforeEach(() => {
     win = env.win;
     pageConfig = new PageConfig(`${PUBLICATION_ID}:prod1`);
     runtime = new ConfiguredRuntime(win, pageConfig);
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
-    activitiesMock = sandbox.mock(runtime.activities());
     messageMap = {};
     openedToast = null;
-    toastOpenStub = sandbox
-      .stub(Toast.prototype, 'open')
-      .callsFake(function () {
+    toastOpenStub = vi
+      .spyOn(Toast.prototype, 'open')
+      .mockImplementation(function () {
         openedToast = this;
         return Promise.resolve();
       });
-    sandbox.stub(ActivityIframeView.prototype, 'on').callsFake((ctor, cb) => {
-      const messageType = new ctor();
-      const label = messageType.label();
-      messageMap[label] = cb;
-    });
-    sandbox.stub(ActivityIframeView.prototype, 'onCancel').callsFake((cb) => {
-      cancelCallback = cb;
-    });
+    vi.spyOn(ActivityIframeView.prototype, 'on').mockImplementation(
+      (ctor, cb) => {
+        const messageType = new ctor();
+        const label = messageType.label();
+        messageMap[label] = cb;
+      }
+    );
+    vi.spyOn(ActivityIframeView.prototype, 'onCancel').mockImplementation(
+      (cb) => {
+        cancelCallback = cb;
+      }
+    );
     subscriptionLinkingFlow = new SubscriptionLinkingFlow(runtime);
     REQUEST = {publisherProvidedId: 'ppid'};
     MULTI_REQUEST = {
@@ -78,10 +78,9 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
       let activityIframeView;
       let hidden;
       let dialogConfig;
-      dialogManagerMock
-        .expects('openView')
-        .once()
-        .callsFake(async (viewArg, hiddenArg, dialogConfigArg) => {
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockImplementation(async (viewArg, hiddenArg, dialogConfigArg) => {
           activityIframeView = viewArg;
           hidden = hiddenArg;
           dialogConfig = dialogConfigArg;
@@ -89,38 +88,38 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
 
       subscriptionLinkingFlow.start(REQUEST);
 
-      expect(activityIframeView.shouldFadeBody()).to.be.false;
-      expect(hidden).to.be.false;
-      expect(dialogConfig).to.deep.equal({
+      expect(activityIframeView.shouldFadeBody()).toBe(false);
+      expect(hidden).toBe(false);
+      expect(dialogConfig).toEqual({
         desktopConfig: {isCenterPositioned: false},
       });
-      dialogManagerMock.verify();
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
     });
 
     it('opens /linksaveiframe in an ActivityIframeView', async () => {
       const port = new MockActivityPort();
       port.onResizeRequest = () => {};
       port.whenReady = () => Promise.resolve();
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(
-          sandbox.match((arg) => arg.tagName == 'IFRAME'),
-          `https://news.google.com/swg/ui/v1/linksaveiframe?_=_&subscriptionLinking=true&linkTo=${PUBLICATION_ID}%2C${REQUEST.publisherProvidedId}`,
-          {publicationId: PUBLICATION_ID, _client: 'SwG 0.0.0'}
-        )
-        .resolves(port);
+      const openIframeSpy = vi
+        .spyOn(runtime.activities(), 'openIframe')
+        .mockResolvedValue(port);
 
       subscriptionLinkingFlow.start(REQUEST);
       await subscriptionLinkingFlow.getRenderPromise();
 
-      activitiesMock.verify();
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+        `https://news.google.com/swg/ui/v1/linksaveiframe?_=_&subscriptionLinking=true&linkTo=${PUBLICATION_ID}%2C${REQUEST.publisherProvidedId}`,
+        {publicationId: PUBLICATION_ID, _client: 'SwG 0.0.0'}
+      );
     });
 
     it('throws an error if publisherProvidedId is missing', async () => {
       const request = {...REQUEST, publisherProvidedId: undefined};
-      await expect(
-        subscriptionLinkingFlow.start(request)
-      ).to.eventually.be.rejectedWith('publisherProvidedId');
+      await expect(subscriptionLinkingFlow.start(request)).rejects.toThrow(
+        'publisherProvidedId'
+      );
     });
   });
 
@@ -129,41 +128,39 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
       const port = new MockActivityPort();
       port.onResizeRequest = () => {};
       port.whenReady = () => Promise.resolve();
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(
-          sandbox.match((arg) => arg.tagName == 'IFRAME'),
-          `https://news.google.com/swg/ui/v1/linksaveiframe?_=_&subscriptionLinking=true&linkTo=${PUBLICATION_ID}%2C${REQUEST.publisherProvidedId}&linkTo=${PUBLICATION_ID}2%2Cppid2`,
-          {publicationId: PUBLICATION_ID, _client: 'SwG 0.0.0'}
-        )
-        .resolves(port);
+      const openIframeSpy = vi
+        .spyOn(runtime.activities(), 'openIframe')
+        .mockResolvedValue(port);
 
       subscriptionLinkingFlow.startMultipleLinks(MULTI_REQUEST);
       await subscriptionLinkingFlow.getRenderPromise();
 
-      activitiesMock.verify();
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+        `https://news.google.com/swg/ui/v1/linksaveiframe?_=_&subscriptionLinking=true&linkTo=${PUBLICATION_ID}%2C${REQUEST.publisherProvidedId}&linkTo=${PUBLICATION_ID}2%2Cppid2`,
+        {publicationId: PUBLICATION_ID, _client: 'SwG 0.0.0'}
+      );
     });
 
     it('throws an error if linkTo is missing', async () => {
       await expect(
         subscriptionLinkingFlow.startMultipleLinks({})
-      ).to.eventually.be.rejectedWith('linkTo');
+      ).rejects.toThrow('linkTo');
     });
   });
 
   describe('singular on SubscriptionLinkingCompleteResponse', () => {
     it('resolves promise with response data, closes view, and opens confirmation toast', async () => {
       let openedView;
-      dialogManagerMock
-        .expects('openView')
-        .once()
-        .callsFake(async (viewArg) => {
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockImplementation(async (viewArg) => {
           openedView = viewArg;
         });
-      dialogManagerMock
-        .expects('completeView')
-        .once()
-        .withExactArgs(sandbox.match((viewArg) => viewArg === openedView));
+      const completeViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'completeView')
+        .mockImplementation(() => {});
       const linkResult = new SubscriptionLinkingLinkResult();
       linkResult.setSuccess(true);
       linkResult.setSwgPublicationId(PUBLICATION_ID);
@@ -178,24 +175,32 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
       handler(response);
 
       const result = await resultPromise;
-      expect(result).to.deep.equal({
+      expect(result).toEqual({
         publisherProvidedId: 'ppid',
         success: true,
       });
-      dialogManagerMock.verify();
-      expect(toastOpenStub).to.have.been.calledOnce;
-      expect(openedToast.src_).to.equal(
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
+      expect(completeViewSpy).toHaveBeenCalledTimes(1);
+      expect(completeViewSpy).toHaveBeenCalledWith(
+        expect.toSatisfy((viewArg) => viewArg === openedView)
+      );
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      expect(openedToast.src_).toBe(
         'https://news.google.com/swg/ui/v1/toastiframe?_=_&flavor=subscription_linking'
       );
-      expect(openedToast.args_).to.deep.equal({});
-      expect(openedToast.getElement().className).to.equal(
+      expect(openedToast.args_).toEqual({});
+      expect(openedToast.getElement().className).toBe(
         'swg-subscription-linking-toast'
       );
     });
 
     it('resolves with success=false if missing from response without closing view or opening toast', async () => {
-      dialogManagerMock.expects('openView').once().resolves();
-      dialogManagerMock.expects('completeView').never();
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockResolvedValue();
+      const completeViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'completeView')
+        .mockImplementation(() => {});
       const linkResult = new SubscriptionLinkingLinkResult();
       linkResult.setSwgPublicationId(PUBLICATION_ID);
       linkResult.setPublisherProvidedId('ppid');
@@ -210,23 +215,24 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
       handler(response);
 
       const result = await resultPromise;
-      expect(result).to.deep.equal({
+      expect(result).toEqual({
         publisherProvidedId: 'ppid',
         success: false,
       });
-      dialogManagerMock.verify();
-      expect(toastOpenStub).to.not.have.been.called;
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
+      expect(completeViewSpy).not.toHaveBeenCalled();
+      expect(toastOpenStub).not.toHaveBeenCalled();
     });
 
     it('throws an error when rejected', async () => {
-      dialogManagerMock
-        .expects('openView')
-        .once()
-        .rejects(new Error('Dialog error'));
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockRejectedValue(new Error('Dialog error'));
 
-      await expect(
-        subscriptionLinkingFlow.start(REQUEST)
-      ).to.eventually.be.rejectedWith('Dialog error');
+      await expect(subscriptionLinkingFlow.start(REQUEST)).rejects.toThrow(
+        'Dialog error'
+      );
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -256,16 +262,14 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
 
     it('resolves promise with response data, closes view, and opens confirmation toast', async () => {
       let openedView;
-      dialogManagerMock
-        .expects('openView')
-        .once()
-        .callsFake(async (viewArg) => {
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockImplementation(async (viewArg) => {
           openedView = viewArg;
         });
-      dialogManagerMock
-        .expects('completeView')
-        .once()
-        .withExactArgs(sandbox.match((viewArg) => viewArg === openedView));
+      const completeViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'completeView')
+        .mockImplementation(() => {});
 
       const resultPromise =
         subscriptionLinkingFlow.startMultipleLinks(MULTI_REQUEST);
@@ -273,7 +277,7 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
       handler(expectedResponse);
 
       const result = await resultPromise;
-      expect(result).to.deep.equal({
+      expect(result).toEqual({
         anyFailure: false,
         anySuccess: true,
         links: [
@@ -289,20 +293,28 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
           },
         ],
       });
-      dialogManagerMock.verify();
-      expect(toastOpenStub).to.have.been.calledOnce;
-      expect(openedToast.src_).to.equal(
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
+      expect(completeViewSpy).toHaveBeenCalledTimes(1);
+      expect(completeViewSpy).toHaveBeenCalledWith(
+        expect.toSatisfy((viewArg) => viewArg === openedView)
+      );
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      expect(openedToast.src_).toBe(
         'https://news.google.com/swg/ui/v1/toastiframe?_=_&flavor=subscription_linking'
       );
-      expect(openedToast.args_).to.deep.equal({});
-      expect(openedToast.getElement().className).to.equal(
+      expect(openedToast.args_).toEqual({});
+      expect(openedToast.getElement().className).toBe(
         'swg-subscription-linking-toast'
       );
     });
 
     it('resolves with success=false on failure without closing view or opening toast', async () => {
-      dialogManagerMock.expects('openView').once().resolves();
-      dialogManagerMock.expects('completeView').never();
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockResolvedValue();
+      const completeViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'completeView')
+        .mockImplementation(() => {});
 
       expectedResults[0].setSuccess(false);
       // This ensures it defaults null to false.
@@ -316,7 +328,7 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
       handler(expectedResponse);
 
       const result = await resultPromise;
-      expect(result).to.deep.equal({
+      expect(result).toEqual({
         anyFailure: true,
         anySuccess: false,
         links: [
@@ -332,13 +344,18 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
           },
         ],
       });
-      dialogManagerMock.verify();
-      expect(toastOpenStub).to.not.have.been.called;
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
+      expect(completeViewSpy).not.toHaveBeenCalled();
+      expect(toastOpenStub).not.toHaveBeenCalled();
     });
 
     it('does not close view or open toast on partial success', async () => {
-      dialogManagerMock.expects('openView').once().resolves();
-      dialogManagerMock.expects('completeView').never();
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockResolvedValue();
+      const completeViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'completeView')
+        .mockImplementation(() => {});
 
       expectedResults[0].setSuccess(true);
       expectedResults[1].setSuccess(false);
@@ -351,7 +368,7 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
       handler(expectedResponse);
 
       const result = await resultPromise;
-      expect(result).to.deep.equal({
+      expect(result).toEqual({
         anyFailure: true,
         anySuccess: true,
         links: [
@@ -367,12 +384,15 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
           },
         ],
       });
-      dialogManagerMock.verify();
-      expect(toastOpenStub).to.not.have.been.called;
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
+      expect(completeViewSpy).not.toHaveBeenCalled();
+      expect(toastOpenStub).not.toHaveBeenCalled();
     });
 
     it('handles no link results', async () => {
-      dialogManagerMock.expects('openView').once().resolves();
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockResolvedValue();
       expectedResponse.setLinkResultsList(null);
       expectedResponse.setSuccess(false);
 
@@ -382,27 +402,30 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
       handler(expectedResponse);
 
       const result = await resultPromise;
-      expect(result).to.deep.equal({
+      expect(result).toEqual({
         anyFailure: true,
         anySuccess: false,
         links: [],
       });
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
     });
 
     it('throws an error when rejected', async () => {
-      dialogManagerMock
-        .expects('openView')
-        .once()
-        .rejects(new Error('Dialog error'));
+      const openViewSpy = vi
+        .spyOn(runtime.dialogManager(), 'openView')
+        .mockRejectedValue(new Error('Dialog error'));
 
       await expect(
         subscriptionLinkingFlow.startMultipleLinks(MULTI_REQUEST)
-      ).to.eventually.be.rejectedWith('Dialog error');
+      ).rejects.toThrow('Dialog error');
+      expect(openViewSpy).toHaveBeenCalledTimes(1);
     });
   });
 
   it('resolves promise with success=false when cancelled', async () => {
-    dialogManagerMock.expects('openView').once().resolves();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockResolvedValue();
 
     const resultPromise =
       subscriptionLinkingFlow.startMultipleLinks(MULTI_REQUEST);
@@ -410,7 +433,7 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
     cancelCallback();
 
     const result = await resultPromise;
-    expect(result).to.deep.equal({
+    expect(result).toEqual({
       anySuccess: false,
       anyFailure: true,
       links: [
@@ -426,6 +449,7 @@ describes.realWin('SubscriptionLinkingFlow', (env) => {
         },
       ],
     });
-    expect(toastOpenStub).to.not.have.been.called;
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(toastOpenStub).not.toHaveBeenCalled();
   });
 });

@@ -38,19 +38,19 @@ describes.realWin('GisInteropManager', (env) => {
     win = env.win;
     doc = new GlobalDoc(win);
     storageMock = {
-      get: sandbox.stub().resolves(null),
-      set: sandbox.stub(),
-      remove: sandbox.stub(),
+      get: vi.fn().mockResolvedValue(null),
+      set: vi.fn(),
+      remove: vi.fn(),
     };
     entitlementsManagerMock = {
-      updateEntitlements: sandbox.stub(),
+      updateEntitlements: vi.fn(),
     };
     pageConfigMock = {
-      getPublicationId: sandbox.stub().returns('test-pub-id'),
+      getPublicationId: vi.fn().mockReturnValue('test-pub-id'),
     };
     eventManagerMock = {
-      logEvent: sandbox.stub(),
-      logSwgEvent: sandbox.stub(),
+      logEvent: vi.fn(),
+      logSwgEvent: vi.fn(),
     };
     manager = new GisInteropManager(
       doc,
@@ -61,8 +61,8 @@ describes.realWin('GisInteropManager', (env) => {
     );
     mockGisFrame = doc.getRootNode().createElement('iframe');
     doc.getBody().appendChild(mockGisFrame);
-    postMessageSpy = sandbox.spy(mockGisFrame.contentWindow, 'postMessage');
-    signInSpy = sandbox.spy();
+    postMessageSpy = vi.spyOn(mockGisFrame.contentWindow, 'postMessage');
+    signInSpy = vi.fn();
     win.google = {
       accounts: {
         id: {
@@ -111,38 +111,30 @@ describes.realWin('GisInteropManager', (env) => {
 
   describe('in WAITING_FOR_PING state', () => {
     it('should be in WAITING_FOR_PING state initially', () => {
-      expect(manager.getState()).to.equal(
-        GisInteropManagerStates.WAITING_FOR_PING
-      );
+      expect(manager.getState()).toBe(GisInteropManagerStates.WAITING_FOR_PING);
     });
 
     it('should ignore yield() call', () => {
       manager.yield();
 
-      expect(manager.getState()).to.equal(
-        GisInteropManagerStates.WAITING_FOR_PING
-      );
+      expect(manager.getState()).toBe(GisInteropManagerStates.WAITING_FOR_PING);
     });
 
     it('should ignore non-PING messages', async () => {
       await dispatchFromGisIframe({type: 'RANDOM_MESSAGE'});
-      expect(manager.getState()).to.equal(
-        GisInteropManagerStates.WAITING_FOR_PING
-      );
+      expect(manager.getState()).toBe(GisInteropManagerStates.WAITING_FOR_PING);
     });
 
     it('should ignore PING without sessionId', async () => {
       await dispatchFromGisIframe({type: 'RRM_GIS_PING', sessionId: null});
 
-      expect(manager.getState()).to.equal(
-        GisInteropManagerStates.WAITING_FOR_PING
-      );
+      expect(manager.getState()).toBe(GisInteropManagerStates.WAITING_FOR_PING);
     });
 
     it('should log error when RRM_GIS_ERROR received in WAITING_FOR_PING', async () => {
       await dispatchFromGisIframe({type: 'RRM_GIS_ERROR'});
 
-      expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+      expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.EVENT_GIS_INTEROP_WAITING_FOR_PING_ERROR
       );
     });
@@ -152,25 +144,30 @@ describes.realWin('GisInteropManager', (env) => {
         type: 'RRM_GIS_PING',
       });
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
       );
 
-      expect(postMessageSpy).to.have.been.calledWith({
-        type: 'RRM_GIS_ACK',
-        sessionId: 'test-session-id',
-      });
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        {
+          type: 'RRM_GIS_ACK',
+          sessionId: 'test-session-id',
+        },
+        {
+          targetOrigin: 'https://example.com',
+        }
+      );
 
-      expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+      expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.EVENT_GIS_INTEROP_PING_RECEIVED
       );
 
       const communicationIframe = getCommunicationIframe();
-      expect(communicationIframe).to.exist;
-      expect(communicationIframe.getAttribute('src')).to.contain(
+      expect(communicationIframe).toBeTruthy();
+      expect(communicationIframe.getAttribute('src')).toContain(
         '/rrmgisinterop'
       );
-      expect(communicationIframe.getAttribute('src')).to.contain(
+      expect(communicationIframe.getAttribute('src')).toContain(
         'sessionId=test-session-id'
       );
     });
@@ -183,9 +180,9 @@ describes.realWin('GisInteropManager', (env) => {
       });
 
       const communicationIframe = getCommunicationIframe();
-      expect(communicationIframe).to.exist;
+      expect(communicationIframe).toBeTruthy();
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
       );
     });
@@ -193,7 +190,7 @@ describes.realWin('GisInteropManager', (env) => {
     it('should log error when RRM_GIS_ERROR received', async () => {
       await dispatchFromCommunicationIframe({type: 'RRM_GIS_ERROR'});
 
-      expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+      expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.EVENT_GIS_INTEROP_LOADING_IFRAME_ERROR
       );
     });
@@ -204,7 +201,7 @@ describes.realWin('GisInteropManager', (env) => {
         sessionId: 'wrong-session-id',
       });
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
       );
     });
@@ -214,11 +211,11 @@ describes.realWin('GisInteropManager', (env) => {
         type: 'RRM_GIS_IFRAME_LOADED_RRM',
       });
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
       );
 
-      expect(postMessageSpy).to.not.have.been.calledWithMatch({
+      expect(postMessageSpy).not.toHaveBeenCalledWith({
         type: 'RRM_GIS_READY',
       });
     });
@@ -228,8 +225,8 @@ describes.realWin('GisInteropManager', (env) => {
         type: 'RRM_GIS_IFRAME_LOADED_RRM',
       });
 
-      expect(postMessageSpy).to.have.callCount(2);
-      expect(postMessageSpy).to.have.been.calledWith(
+      expect(postMessageSpy).toHaveBeenCalledTimes(2);
+      expect(postMessageSpy).toHaveBeenCalledWith(
         {
           type: 'RRM_GIS_READY_RRM',
           sessionId: 'test-session-id',
@@ -239,7 +236,7 @@ describes.realWin('GisInteropManager', (env) => {
         }
       );
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
       );
 
@@ -247,7 +244,7 @@ describes.realWin('GisInteropManager', (env) => {
         type: 'RRM_GIS_READY_GIS',
       });
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED
       );
     });
@@ -257,7 +254,7 @@ describes.realWin('GisInteropManager', (env) => {
         type: 'RRM_GIS_READY_GIS',
       });
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
       );
 
@@ -265,8 +262,8 @@ describes.realWin('GisInteropManager', (env) => {
         type: 'RRM_GIS_IFRAME_LOADED_RRM',
       });
 
-      expect(postMessageSpy).to.have.callCount(2);
-      expect(postMessageSpy).to.have.been.calledWith(
+      expect(postMessageSpy).toHaveBeenCalledTimes(2);
+      expect(postMessageSpy).toHaveBeenCalledWith(
         {
           type: 'RRM_GIS_READY_RRM',
           sessionId: 'test-session-id',
@@ -276,7 +273,7 @@ describes.realWin('GisInteropManager', (env) => {
         }
       );
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED
       );
     });
@@ -301,9 +298,9 @@ describes.realWin('GisInteropManager', (env) => {
 
       communicationIframe = getCommunicationIframe();
 
-      expect(communicationIframe).to.exist;
+      expect(communicationIframe).toBeTruthy();
 
-      communicationIframePostMessageSpy = sandbox.spy(
+      communicationIframePostMessageSpy = vi.spyOn(
         communicationIframe.contentWindow,
         'postMessage'
       );
@@ -314,7 +311,7 @@ describes.realWin('GisInteropManager', (env) => {
         type: 'RRM_GIS_ERROR',
       });
 
-      expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+      expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.EVENT_GIS_INTEROP_OPERATION_ERROR
       );
     });
@@ -325,7 +322,7 @@ describes.realWin('GisInteropManager', (env) => {
         sessionId: 'wrong-session-id',
       });
 
-      expect(communicationIframePostMessageSpy).to.not.have.been.called;
+      expect(communicationIframePostMessageSpy).not.toHaveBeenCalled();
     });
 
     it('should ignore messages from wrong source', async () => {
@@ -333,18 +330,18 @@ describes.realWin('GisInteropManager', (env) => {
         type: 'RRM_GIS_TOKEN_UPDATE_START',
       });
 
-      expect(communicationIframePostMessageSpy).to.not.have.been.called;
+      expect(communicationIframePostMessageSpy).not.toHaveBeenCalled();
     });
 
     describe('in YIELDED state', () => {
       beforeEach(async () => {
         await manager.yield();
 
-        expect(manager.getState()).to.equal(GisInteropManagerStates.YIELDED);
+        expect(manager.getState()).toBe(GisInteropManagerStates.YIELDED);
       });
 
       it('should notify iframe', () => {
-        expect(communicationIframePostMessageSpy).to.have.been.calledWith(
+        expect(communicationIframePostMessageSpy).toHaveBeenCalledWith(
           {
             type: 'RRM_GIS_YIELD',
             sessionId: 'test-session-id',
@@ -356,13 +353,13 @@ describes.realWin('GisInteropManager', (env) => {
       });
 
       it('should ignore further calls to yield()', async () => {
-        expect(communicationIframePostMessageSpy).to.have.been.calledOnce;
+        expect(communicationIframePostMessageSpy).toHaveBeenCalledTimes(1);
         await manager.yield();
-        expect(communicationIframePostMessageSpy).to.have.been.calledOnce;
+        expect(communicationIframePostMessageSpy).toHaveBeenCalledTimes(1);
       });
 
       it('should handle messages', async () => {
-        entitlementsManagerMock.updateEntitlements.resolves();
+        entitlementsManagerMock.updateEntitlements.mockResolvedValue();
 
         await dispatchFromCommunicationIframe({
           type: 'RRM_GIS_TOKEN_UPDATE_START',
@@ -372,10 +369,10 @@ describes.realWin('GisInteropManager', (env) => {
           type: 'RRM_GIS_TOKEN_UPDATED',
           swgUserToken: 'new-user-token',
         });
-        expect(
-          entitlementsManagerMock.updateEntitlements
-        ).to.have.been.calledWith('new-user-token');
-        expect(communicationIframePostMessageSpy).to.have.been.calledWith(
+        expect(entitlementsManagerMock.updateEntitlements).toHaveBeenCalledWith(
+          'new-user-token'
+        );
+        expect(communicationIframePostMessageSpy).toHaveBeenCalledWith(
           {
             type: 'RRM_GIS_REDIRECT_OK',
             sessionId: 'test-session-id',
@@ -389,22 +386,24 @@ describes.realWin('GisInteropManager', (env) => {
 
     describe('in TOKEN_UPDATE_IN_PROGRESS state', () => {
       beforeEach(async () => {
-        storageMock.get
-          .withArgs(StorageKeys.USER_TOKEN, true)
-          .resolves('test-user-token');
+        storageMock.get.mockImplementation((key, useLocalStorage) =>
+          key === StorageKeys.USER_TOKEN && useLocalStorage
+            ? Promise.resolve('test-user-token')
+            : Promise.resolve(null)
+        );
         await dispatchFromCommunicationIframe({
           type: 'RRM_GIS_TOKEN_UPDATE_START',
         });
       });
 
       it('should handle RRM_GIS_TOKEN_UPDATE_START', async () => {
-        expect(manager.getState()).to.equal(
+        expect(manager.getState()).toBe(
           GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS
         );
-        expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+        expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
           AnalyticsEvent.EVENT_GIS_INTEROP_TOKEN_UPDATE_START
         );
-        expect(communicationIframePostMessageSpy).to.have.been.calledWith(
+        expect(communicationIframePostMessageSpy).toHaveBeenCalledWith(
           {
             type: 'RRM_GIS_SWG_USER_TOKEN',
             swgUserToken: 'test-user-token',
@@ -419,20 +418,20 @@ describes.realWin('GisInteropManager', (env) => {
       });
 
       it('should handle RRM_GIS_TOKEN_UPDATED', async () => {
-        entitlementsManagerMock.updateEntitlements.resolves();
+        entitlementsManagerMock.updateEntitlements.mockResolvedValue();
 
         await dispatchFromCommunicationIframe({
           type: 'RRM_GIS_TOKEN_UPDATED',
           swgUserToken: 'new-user-token',
         });
 
-        expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+        expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
           AnalyticsEvent.EVENT_GIS_INTEROP_TOKEN_UPDATED
         );
-        expect(
-          entitlementsManagerMock.updateEntitlements
-        ).to.have.been.calledWith('new-user-token');
-        expect(communicationIframePostMessageSpy).to.have.been.calledWith(
+        expect(entitlementsManagerMock.updateEntitlements).toHaveBeenCalledWith(
+          'new-user-token'
+        );
+        expect(communicationIframePostMessageSpy).toHaveBeenCalledWith(
           {
             type: 'RRM_GIS_REDIRECT_OK',
             sessionId: 'test-session-id',
@@ -446,7 +445,7 @@ describes.realWin('GisInteropManager', (env) => {
       it('should log error when RRM_GIS_ERROR received during token update', async () => {
         await dispatchFromCommunicationIframe({type: 'RRM_GIS_ERROR'});
 
-        expect(eventManagerMock.logSwgEvent).to.have.been.calledWith(
+        expect(eventManagerMock.logSwgEvent).toHaveBeenCalledWith(
           AnalyticsEvent.EVENT_GIS_INTEROP_TOKEN_UPDATE_ERROR
         );
       });
@@ -458,12 +457,13 @@ describes.realWin('GisInteropManager', (env) => {
           swgUserToken: 'new-user-token',
         });
 
-        expect(eventManagerMock.logSwgEvent).to.not.have.been.calledWith(
+        expect(eventManagerMock.logSwgEvent).not.toHaveBeenCalledWith(
           AnalyticsEvent.EVENT_GIS_INTEROP_TOKEN_UPDATED
         );
-        expect(entitlementsManagerMock.updateEntitlements).to.not.have.been
-          .called;
-        expect(manager.getState()).to.equal(
+        expect(
+          entitlementsManagerMock.updateEntitlements
+        ).not.toHaveBeenCalled();
+        expect(manager.getState()).toBe(
           GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS
         );
       });
@@ -472,10 +472,10 @@ describes.realWin('GisInteropManager', (env) => {
     it('should send RRM_GIS_REDIRECT_OK', () => {
       manager.redirectOk();
 
-      expect(manager.getState()).to.equal(
+      expect(manager.getState()).toBe(
         GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED
       );
-      expect(communicationIframePostMessageSpy).to.have.been.calledWith(
+      expect(communicationIframePostMessageSpy).toHaveBeenCalledWith(
         {
           type: 'RRM_GIS_REDIRECT_OK',
           sessionId: 'test-session-id',
@@ -490,7 +490,7 @@ describes.realWin('GisInteropManager', (env) => {
       const tokenPromise = manager.signIn();
       await Promise.resolve(); // trigger microtasks
 
-      expect(win.google.accounts.id.signIn).to.have.been.called;
+      expect(win.google.accounts.id.signIn).toHaveBeenCalled();
 
       await dispatchFromCommunicationIframe({
         type: 'RRM_GIS_TOKEN_UPDATE_START',
@@ -502,19 +502,19 @@ describes.realWin('GisInteropManager', (env) => {
       });
 
       const token = await tokenPromise;
-      expect(token).to.equal('new-user-token');
+      expect(token).toBe('new-user-token');
     });
   });
 
   describe('isConnectionExpected', () => {
     it('returns false initially', () => {
-      expect(manager.isConnectionExpected()).to.be.false;
+      expect(manager.isConnectionExpected()).toBe(false);
     });
 
     it('returns true after receiving valid PING and persists to storage', async () => {
       await dispatchFromGisIframe({type: 'RRM_GIS_PING'});
-      expect(manager.isConnectionExpected()).to.be.true;
-      expect(storageMock.set).to.have.been.calledWith(
+      expect(manager.isConnectionExpected()).toBe(true);
+      expect(storageMock.set).toHaveBeenCalledWith(
         StorageKeys.HAS_GIS_CONNECTION,
         'true',
         false
@@ -523,7 +523,7 @@ describes.realWin('GisInteropManager', (env) => {
 
     it('returns true when storage resolves true initially', async () => {
       const storageWithConnection = {
-        get: sandbox.stub().resolves('true'),
+        get: vi.fn().mockResolvedValue('true'),
       };
       const newManager = new GisInteropManager(
         doc,
@@ -533,33 +533,33 @@ describes.realWin('GisInteropManager', (env) => {
         eventManagerMock
       );
       await Promise.resolve(); // let constructor storage promise resolve
-      expect(newManager.isConnectionExpected()).to.be.true;
+      expect(newManager.isConnectionExpected()).toBe(true);
     });
   });
 
   describe('regwallClickPending', () => {
     it('defaults to false and updates via setter', () => {
-      expect(manager.isRegwallClickPending()).to.be.false;
+      expect(manager.isRegwallClickPending()).toBe(false);
       manager.setRegwallClickPending(true);
-      expect(manager.isRegwallClickPending()).to.be.true;
+      expect(manager.isRegwallClickPending()).toBe(true);
       manager.setRegwallClickPending(false);
-      expect(manager.isRegwallClickPending()).to.be.false;
+      expect(manager.isRegwallClickPending()).toBe(false);
     });
   });
 
   describe('completeLoginCallback', () => {
     it('returns false when no callback is registered', async () => {
       const result = await manager.triggerCompleteLogin('test-token');
-      expect(result).to.be.false;
+      expect(result).toBe(false);
     });
 
     it('invokes callback when registered', async () => {
-      const callback = sandbox.stub().resolves(true);
+      const callback = vi.fn().mockResolvedValue(true);
       manager.setCompleteLoginCallback(callback);
 
       const result = await manager.triggerCompleteLogin('test-token');
-      expect(result).to.be.true;
-      expect(callback).to.have.been.calledWith('test-token');
+      expect(result).toBe(true);
+      expect(callback).toHaveBeenCalledWith('test-token');
     });
   });
 });

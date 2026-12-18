@@ -30,41 +30,32 @@ describes.realWin('AudienceActivityEventListener', (env) => {
   let eventsLoggedToService;
   let pageConfig;
   let runtime;
-  let storageMock;
 
   const productId = 'pub1:label1';
 
   beforeEach(() => {
     setExperimentsStringForTesting('');
     eventsLoggedToService = [];
-    sandbox
-      .stub(XhrFetcher.prototype, 'sendBeacon')
-      .callsFake((url, message) => {
+    vi.spyOn(XhrFetcher.prototype, 'sendBeacon').mockImplementation(
+      (url, message) => {
         eventsLoggedToService.push(message);
         capturedUrl = url;
-      });
-    sandbox
-      .stub(ClientEventManager.prototype, 'registerEventListener')
-      .callsFake((callback) => (eventManagerCallback = callback));
+      }
+    );
+    vi.spyOn(
+      ClientEventManager.prototype,
+      'registerEventListener'
+    ).mockImplementation((callback) => (eventManagerCallback = callback));
     pageConfig = new PageConfig(productId);
     runtime = new ConfiguredRuntime(env.win, pageConfig);
-    storageMock = sandbox.mock(runtime.storage());
     audienceActivityEventListener = new AudienceActivityEventListener(
       runtime,
       runtime.fetcher_
     );
   });
 
-  afterEach(() => {
-    storageMock.verify();
-    sandbox.restore();
-  });
-
   it('should log audience activity events', async () => {
-    storageMock
-      .expects('get')
-      .withExactArgs(StorageKeys.USER_TOKEN, true)
-      .resolves('ab+c').once;
+    const getSpy = vi.spyOn(runtime.storage(), 'get').mockResolvedValue('ab+c');
     audienceActivityEventListener.start();
 
     // This triggers an event.
@@ -74,22 +65,21 @@ describes.realWin('AudienceActivityEventListener', (env) => {
       isFromUserAction: null,
       additionalParameters: null,
     });
-    expect(eventsLoggedToService.length).to.equal(1);
-    expect(eventsLoggedToService[0].getEvent()).to.equal(
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(getSpy).toHaveBeenCalledWith(StorageKeys.USER_TOKEN, true);
+    expect(eventsLoggedToService.length).toBe(1);
+    expect(eventsLoggedToService[0].getEvent()).toBe(
       AnalyticsEvent.IMPRESSION_PAYWALL
     );
 
     const path = new URL(capturedUrl);
-    expect(path.toString()).to.equal(
+    expect(path.toString()).toBe(
       'https://news.google.com/swg/_/api/v1/publication/pub1/audienceactivity?sut=ab%2Bc'
     );
   });
 
   it('bails if SUT is unavailable', async () => {
-    storageMock
-      .expects('get')
-      .withExactArgs(StorageKeys.USER_TOKEN, true)
-      .resolves(null).once;
+    const getSpy = vi.spyOn(runtime.storage(), 'get').mockResolvedValue(null);
     audienceActivityEventListener.start();
 
     // This triggers an event.
@@ -101,12 +91,14 @@ describes.realWin('AudienceActivityEventListener', (env) => {
     });
 
     // If the SUT is missing, the listener bails before logging events.
-    expect(eventsLoggedToService.length).to.equal(0);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(getSpy).toHaveBeenCalledWith(StorageKeys.USER_TOKEN, true);
+    expect(eventsLoggedToService.length).toBe(0);
   });
 
   it('should not log an event that is not classified as an audience activity event', async () => {
     audienceActivityEventListener.start();
-    storageMock.expects('get').never();
+    const getSpy = vi.spyOn(runtime.storage(), 'get');
 
     // This triggers an event.
     await eventManagerCallback({
@@ -116,6 +108,7 @@ describes.realWin('AudienceActivityEventListener', (env) => {
       additionalParameters: null,
     });
 
-    expect(eventsLoggedToService.length).to.equal(0);
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(eventsLoggedToService.length).toBe(0);
   });
 });

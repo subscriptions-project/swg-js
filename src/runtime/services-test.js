@@ -23,34 +23,34 @@ import {
   serviceUrl,
 } from './services';
 
-describes.sandboxed('services', () => {
+describe('services', () => {
   beforeEach(() => {
     self.location.hash = '';
   });
 
   describe('runtime mode', () => {
     it('should return default values', () => {
-      expect(getSwgMode()).to.deep.equal(MODES.default);
+      expect(getSwgMode()).toEqual(MODES.default);
     });
 
     it('should override with swg.mode=prod', () => {
       self.location.hash = 'swg.mode=prod';
-      expect(getSwgMode()).to.deep.equal(MODES.prod);
+      expect(getSwgMode()).toEqual(MODES.prod);
     });
 
     it('should override with swg.mode=paytest', () => {
       self.location.hash = 'swg.mode=paytest';
-      expect(getSwgMode()).to.deep.equal(MODES.paytest);
+      expect(getSwgMode()).toEqual(MODES.paytest);
     });
 
     it('should override with swg.mode=qual', () => {
       self.location.hash = 'swg.mode=qual';
-      expect(getSwgMode()).to.deep.equal(MODES.qual);
+      expect(getSwgMode()).toEqual(MODES.qual);
     });
 
     it('should override with swg.mode=autopush', () => {
       self.location.hash = 'swg.mode=autopush';
-      expect(getSwgMode()).to.deep.equal(MODES.autopush);
+      expect(getSwgMode()).toEqual(MODES.autopush);
     });
   });
 
@@ -58,53 +58,53 @@ describes.sandboxed('services', () => {
     const now = 1520624744987;
 
     beforeEach(() => {
-      sandbox.stub(Date, 'now').callsFake(() => now);
+      vi.spyOn(Date, 'now').mockImplementation(() => now);
     });
 
     it('should only allow simple keys', () => {
       for (const k in CACHE_KEYS) {
-        expect(k).to.match(/^[a-z]+[0-9]*$/);
+        expect(k).toMatch(/^[a-z]+[0-9]*$/);
       }
     });
 
     it('should resolve nocache', () => {
-      expect(cacheParam('nocache')).to.equal('1520624744987');
+      expect(cacheParam('nocache')).toBe('1520624744987');
     });
 
     it('should resolve hr1', () => {
-      expect(cacheParam('hr1')).to.equal('422395');
+      expect(cacheParam('hr1')).toBe('422395');
     });
 
     it('should resolve hr12', () => {
-      expect(cacheParam('hr12')).to.equal('35199');
+      expect(cacheParam('hr12')).toBe('35199');
     });
 
     it('should resolve zero', () => {
-      expect(cacheParam('zero')).to.equal('_');
+      expect(cacheParam('zero')).toBe('_');
     });
 
     it('should resolve unknown value', () => {
-      expect(cacheParam('unknown')).to.equal('1520624744987');
+      expect(cacheParam('unknown')).toBe('1520624744987');
     });
   });
 
   describe('feUrl', () => {
     it('should insert prefix properly', () => {
-      expect(feUrl('/iframe', {}, 'u/1')).to.equal(
+      expect(feUrl('/iframe', {}, 'u/1')).toBe(
         'https://news.google.com/swg/u/1/ui/v1/iframe?_=_'
       );
     });
 
     it('should include experiments if setup on the current page', () => {
       self.location.hash = '#swg.experiments=foo,bar,-foobar';
-      expect(feUrl('/iframe?testParam=test', {}, 'u/1')).to.equal(
+      expect(feUrl('/iframe?testParam=test', {}, 'u/1')).toBe(
         'https://news.google.com/swg/u/1/ui/v1/iframe?testParam=test&_=_&e=foo%2Cbar%2C-foobar'
       );
     });
 
     it('optionally adds a jsmode param', () => {
       self.location.hash = '#swg.boqjsmode=abc';
-      expect(feUrl('/iframe?testParam=test', {}, 'u/1')).to.equal(
+      expect(feUrl('/iframe?testParam=test', {}, 'u/1')).toBe(
         'https://news.google.com/swg/u/1/ui/v1/iframe?testParam=test&_=_&jsmode=abc'
       );
     });
@@ -112,14 +112,14 @@ describes.sandboxed('services', () => {
 
   describe('serviceUrl', () => {
     it('should include url provided correctly', () => {
-      expect(serviceUrl('/some/apicall')).to.equal(
+      expect(serviceUrl('/some/apicall')).toBe(
         'https://news.google.com/swg/_/api/v1/some/apicall'
       );
     });
 
     it('should include experiments if setup on the current page', () => {
       self.location.hash = '#swg.experiments=foo,bar,-foobar';
-      expect(serviceUrl('/some/apicall')).to.equal(
+      expect(serviceUrl('/some/apicall')).toBe(
         'https://news.google.com/swg/_/api/v1/some/apicall?e=foo%2Cbar%2C-foobar'
       );
     });

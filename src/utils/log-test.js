@@ -20,16 +20,16 @@ describes.realWin('warn', () => {
   let warnFn;
 
   beforeEach(() => {
-    warnFn = sandbox.spy(self.console, 'warn');
+    warnFn = vi.spyOn(self.console, 'warn');
   });
 
   afterEach(() => {
-    warnFn.restore();
+    warnFn.mockRestore();
   });
 
   it('should log a warning', () => {
     warn('Hello World');
-    expect(self.console.warn).to.be.calledWith('Hello World');
+    expect(self.console.warn).toHaveBeenCalledWith('Hello World');
   });
 });
 
@@ -37,23 +37,26 @@ describes.realWin('debug log', () => {
   let log;
 
   beforeEach(() => {
-    log = sandbox.spy(self.console, 'log');
+    log = vi.spyOn(self.console, 'log');
   });
 
   afterEach(() => {
-    log.restore();
+    log.mockRestore();
   });
 
   it('should log if swg.debug=1', () => {
     self.location.hash = 'swg.debug=1';
     debugLog('Hello World');
-    expect(self.console.log).to.be.calledWith('[Subscriptions]', 'Hello World');
+    expect(self.console.log).toHaveBeenCalledWith(
+      '[Subscriptions]',
+      'Hello World'
+    );
   });
 
   it('should handle multiple arguments', () => {
     self.location.hash = 'swg.debug=1';
     debugLog('Hello', 'World');
-    expect(self.console.log).to.be.calledWith(
+    expect(self.console.log).toHaveBeenCalledWith(
       '[Subscriptions]',
       'Hello',
       'World'
@@ -63,7 +66,7 @@ describes.realWin('debug log', () => {
   it('should not log if swg.debug=1 is not present', () => {
     self.location.hash = '';
     debugLog('Hello World');
-    expect(self.console.log).to.not.be.called;
+    expect(self.console.log).not.toHaveBeenCalled();
   });
 });
 
@@ -77,7 +80,7 @@ describes.realWin('asserts', (env) => {
   it('should fail', () => {
     expect(() => {
       assert(false, 'xyz');
-    }).to.throw(/xyz/);
+    }).toThrow(/xyz/);
   });
 
   it('should not fail', () => {
@@ -89,11 +92,11 @@ describes.realWin('asserts', (env) => {
   it('should substitute', () => {
     expect(() => {
       assert(false, 'should fail %s', 'XYZ');
-    }).to.throw(/should fail XYZ/);
+    }).toThrow(/should fail XYZ/);
 
     expect(() => {
       assert(false, 'should fail %s %s', 'XYZ', 'YYY');
-    }).to.throw(/should fail XYZ YYY/);
+    }).toThrow(/should fail XYZ YYY/);
 
     const div = win.document.createElement('div');
     div.id = 'abc';
@@ -101,8 +104,8 @@ describes.realWin('asserts', (env) => {
     const span = win.document.createElement('span');
     expect(() => {
       assert(false, 'should fail %s %s', div, span);
-    }).to.throw(/should fail div#abc span/);
+    }).toThrow(/should fail div#abc span/);
 
-    expect(() => assert(false, '%s a %s b %s', 1, 2, 3)).to.throw('1 a 2 b 3');
+    expect(() => assert(false, '%s a %s b %s', 1, 2, 3)).toThrow('1 a 2 b 3');
   });
 });

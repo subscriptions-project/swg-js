@@ -30,25 +30,15 @@ describes.realWin('DeferredAccountFlow', (env) => {
   let win;
   let pageConfig;
   let runtime;
-  let activitiesMock;
-  let dialogManagerMock;
-  let callbacksMock;
-  let entitlementsManagerMock;
   let ents;
   let port;
   let resultResolver;
   let flow;
-  let eventManagerMock;
 
   beforeEach(() => {
     win = env.win;
     pageConfig = new PageConfig('pub1:product1');
     runtime = new ConfiguredRuntime(win, pageConfig);
-    activitiesMock = sandbox.mock(runtime.activities());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
-    callbacksMock = sandbox.mock(runtime.callbacks());
-    entitlementsManagerMock = sandbox.mock(runtime.entitlementsManager());
-    eventManagerMock = sandbox.mock(runtime.eventManager());
 
     ents = new Entitlements(
       'subscribe.google.com',
@@ -74,17 +64,9 @@ describes.realWin('DeferredAccountFlow', (env) => {
     port.acceptResult = () => resultPromise;
   });
 
-  afterEach(() => {
-    activitiesMock.verify();
-    dialogManagerMock.verify();
-    callbacksMock.verify();
-    entitlementsManagerMock.verify();
-    eventManagerMock.verify();
-  });
-
   it('should initialize options', () => {
-    expect(flow.options_.entitlements).to.equal(ents);
-    expect(flow.options_.consent).to.be.true;
+    expect(flow.options_.entitlements).toBe(ents);
+    expect(flow.options_.consent).toBe(true);
   });
 
   it('should override consent option to false', () => {
@@ -92,15 +74,13 @@ describes.realWin('DeferredAccountFlow', (env) => {
       entitlements: ents,
       consent: false,
     });
-    expect(flow.options_.consent).to.be.false;
-    expect(flow.options_.entitlements).to.equal(ents);
+    expect(flow.options_.consent).toBe(false);
+    expect(flow.options_.entitlements).toBe(ents);
   });
 
   it('should disallow no entitlement', async () => {
     flow = new DeferredAccountFlow(runtime);
-    await expect(flow.start()).to.eventually.be.rejectedWith(
-      /\"google\" source/
-    );
+    await expect(flow.start()).rejects.toThrow(/\"google\" source/);
   });
 
   it('should disallow empty entitlement', async () => {
@@ -114,9 +94,7 @@ describes.realWin('DeferredAccountFlow', (env) => {
     flow = new DeferredAccountFlow(runtime, {
       entitlements: ents,
     });
-    await expect(flow.start()).to.eventually.be.rejectedWith(
-      /\"google\" source/
-    );
+    await expect(flow.start()).rejects.toThrow(/\"google\" source/);
   });
 
   it('should require "google" entitlement', async () => {
@@ -130,36 +108,44 @@ describes.realWin('DeferredAccountFlow', (env) => {
     flow = new DeferredAccountFlow(runtime, {
       entitlements: ents,
     });
-    await expect(flow.start()).to.eventually.be.rejectedWith(
-      /\"google\" source/
+    await expect(flow.start()).rejects.toThrow(/\"google\" source/);
+  });
+
+  it('should start flow', async () => {
+    const triggerFlowStartedSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowStarted'
+    );
+    const triggerFlowCanceledSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowCanceled'
+    );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    flow.start();
+    await flow.openPromise;
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith(
+      'completeDeferredAccountCreation'
+    );
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/recoveriframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:product1',
+        entitlements: 'RaW',
+        consent: true,
+      }
     );
   });
 
-  it('should start flow', () => {
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('completeDeferredAccountCreation')
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/recoveriframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:product1',
-          entitlements: 'RaW',
-          consent: true,
-        }
-      )
-      .resolves(port);
-    flow.start();
-    return flow.openPromise;
-  });
-
-  it('handles empty "raw" param in Entitlements', () => {
+  it('handles empty "raw" param in Entitlements', async () => {
     ents = new Entitlements(
       'subscribe.google.com',
       '',
@@ -174,46 +160,78 @@ describes.realWin('DeferredAccountFlow', (env) => {
       entitlements: ents,
     });
 
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('completeDeferredAccountCreation')
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/recoveriframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:product1',
-          entitlements: null,
-          consent: true,
-        }
-      )
-      .resolves(port);
+    const triggerFlowStartedSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowStarted'
+    );
+    const triggerFlowCanceledSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowCanceled'
+    );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     flow.start();
-    return flow.openPromise;
+    await flow.openPromise;
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith(
+      'completeDeferredAccountCreation'
+    );
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/recoveriframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:product1',
+        entitlements: null,
+        consent: true,
+      }
+    );
   });
 
   it('should handle cancel', async () => {
-    callbacksMock
-      .expects('triggerFlowCanceled')
-      .withExactArgs('completeDeferredAccountCreation')
-      .once();
-    activitiesMock.expects('openIframe').resolves(port);
+    const triggerFlowCanceledSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowCanceled'
+    );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
     resultResolver(Promise.reject(new DOMException('cancel', 'AbortError')));
-    dialogManagerMock.expects('completeView').once();
-    await expect(flow.start()).to.be.rejectedWith(/cancel/);
+    await expect(flow.start()).rejects.toThrow(/cancel/);
+
+    expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowCanceledSpy).toHaveBeenCalledWith(
+      'completeDeferredAccountCreation'
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should handle failure', async () => {
-    callbacksMock.expects('triggerFlowCanceled').never();
-    activitiesMock.expects('openIframe').resolves(port);
+    const triggerFlowCanceledSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowCanceled'
+    );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
     resultResolver(Promise.reject(new Error('broken')));
-    dialogManagerMock.expects('completeView').once();
-    await expect(flow.start()).to.be.rejectedWith(/broken/);
+    await expect(flow.start()).rejects.toThrow(/broken/);
+
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should continue with confirmation flow', async () => {
@@ -224,17 +242,21 @@ describes.realWin('DeferredAccountFlow', (env) => {
       'pub1:product1',
       ack
     );
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('blockNextNotification').once();
-    entitlementsManagerMock
-      .expects('parseEntitlements')
-      .withExactArgs({signedEntitlements: 'OUTPUT_JWT'})
-      .returns(outputEnts)
-      .once();
-    const confirmStartStub = sandbox.stub(PayCompleteFlow.prototype, 'start');
-    const confirmCompleteStub = sandbox
-      .stub(PayCompleteFlow.prototype, 'complete')
-      .callsFake(() => Promise.resolve());
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const blockNextNotificationSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'blockNextNotification')
+      .mockImplementation(() => {});
+    const parseEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'parseEntitlements')
+      .mockReturnValue(outputEnts);
+    const confirmStartStub = vi
+      .spyOn(PayCompleteFlow.prototype, 'start')
+      .mockImplementation(() => {});
+    const confirmCompleteStub = vi
+      .spyOn(PayCompleteFlow.prototype, 'complete')
+      .mockImplementation(() => Promise.resolve());
     resultResolver({
       data: {
         entitlements: 'OUTPUT_JWT',
@@ -246,32 +268,41 @@ describes.realWin('DeferredAccountFlow', (env) => {
       },
     });
 
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_NEW_DEFERRED_ACCOUNT, true)
-      .once();
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
 
     const response = await flow.start();
-    expect(response.entitlements).to.equal(outputEnts);
-    expect(response.userData.idToken).to.equal(EMPTY_ID_TOK);
-    expect(response.userData.id).to.equal('ID_TOK');
-    expect(response.purchaseData.raw).to.equal('PURCHASE_DATA');
-    expect(response.purchaseData.signature).to.equal('SIG(PURCHASE_DATA)');
-    expect(response.purchaseDataList).to.have.length(1);
-    expect(response.purchaseDataList[0].raw).to.equal('PURCHASE_DATA');
-    expect(response.purchaseDataList[0].signature).to.equal(
-      'SIG(PURCHASE_DATA)'
+    expect(response.entitlements).toBe(outputEnts);
+    expect(response.userData.idToken).toBe(EMPTY_ID_TOK);
+    expect(response.userData.id).toBe('ID_TOK');
+    expect(response.purchaseData.raw).toBe('PURCHASE_DATA');
+    expect(response.purchaseData.signature).toBe('SIG(PURCHASE_DATA)');
+    expect(response.purchaseDataList).toHaveLength(1);
+    expect(response.purchaseDataList[0].raw).toBe('PURCHASE_DATA');
+    expect(response.purchaseDataList[0].signature).toBe('SIG(PURCHASE_DATA)');
+
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(blockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(parseEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(parseEntitlementsSpy).toHaveBeenCalledWith({
+      signedEntitlements: 'OUTPUT_JWT',
+    });
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_NEW_DEFERRED_ACCOUNT,
+      true
     );
 
-    expect(confirmStartStub).to.be.calledOnce;
-    const confirmRequest = confirmStartStub.args[0][0];
-    expect(confirmRequest.entitlements).to.equal(response.entitlements);
-    expect(confirmRequest.userData).to.equal(response.userData);
-    expect(confirmRequest.purchaseData).to.equal(response.purchaseDataList[0]);
+    expect(confirmStartStub).toHaveBeenCalledTimes(1);
+    const confirmRequest = confirmStartStub.mock.calls[0][0];
+    expect(confirmRequest.entitlements).toBe(response.entitlements);
+    expect(confirmRequest.userData).toBe(response.userData);
+    expect(confirmRequest.purchaseData).toBe(response.purchaseDataList[0]);
 
-    expect(confirmCompleteStub).to.not.be.called;
+    expect(confirmCompleteStub).not.toHaveBeenCalled();
     const completePromise = response.complete();
-    expect(confirmCompleteStub).to.be.calledOnce;
+    expect(confirmCompleteStub).toHaveBeenCalledTimes(1);
     await completePromise;
   });
 
@@ -283,17 +314,21 @@ describes.realWin('DeferredAccountFlow', (env) => {
       'pub1:product1',
       ack
     );
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock.expects('blockNextNotification').once();
-    entitlementsManagerMock
-      .expects('parseEntitlements')
-      .withExactArgs({signedEntitlements: 'OUTPUT_JWT'})
-      .returns(outputEnts)
-      .once();
-    const confirmStartStub = sandbox.stub(PayCompleteFlow.prototype, 'start');
-    const confirmCompleteStub = sandbox
-      .stub(PayCompleteFlow.prototype, 'complete')
-      .callsFake(() => Promise.resolve());
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const blockNextNotificationSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'blockNextNotification')
+      .mockImplementation(() => {});
+    const parseEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'parseEntitlements')
+      .mockReturnValue(outputEnts);
+    const confirmStartStub = vi
+      .spyOn(PayCompleteFlow.prototype, 'start')
+      .mockImplementation(() => {});
+    const confirmCompleteStub = vi
+      .spyOn(PayCompleteFlow.prototype, 'complete')
+      .mockImplementation(() => Promise.resolve());
     resultResolver({
       data: {
         entitlements: 'OUTPUT_JWT',
@@ -311,36 +346,43 @@ describes.realWin('DeferredAccountFlow', (env) => {
       },
     });
 
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_NEW_DEFERRED_ACCOUNT, true)
-      .once();
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
 
     const response = await flow.start();
-    expect(response.entitlements).to.equal(outputEnts);
-    expect(response.userData.idToken).to.equal(EMPTY_ID_TOK);
-    expect(response.userData.id).to.equal('ID_TOK');
-    expect(response.purchaseData.raw).to.equal('PURCHASE_DATA1');
-    expect(response.purchaseData.signature).to.equal('SIG(PURCHASE_DATA1)');
-    expect(response.purchaseDataList).to.have.length(2);
-    expect(response.purchaseDataList[0].raw).to.equal('PURCHASE_DATA1');
-    expect(response.purchaseDataList[0].signature).to.equal(
-      'SIG(PURCHASE_DATA1)'
-    );
-    expect(response.purchaseDataList[1].raw).to.equal('PURCHASE_DATA2');
-    expect(response.purchaseDataList[1].signature).to.equal(
-      'SIG(PURCHASE_DATA2)'
+    expect(response.entitlements).toBe(outputEnts);
+    expect(response.userData.idToken).toBe(EMPTY_ID_TOK);
+    expect(response.userData.id).toBe('ID_TOK');
+    expect(response.purchaseData.raw).toBe('PURCHASE_DATA1');
+    expect(response.purchaseData.signature).toBe('SIG(PURCHASE_DATA1)');
+    expect(response.purchaseDataList).toHaveLength(2);
+    expect(response.purchaseDataList[0].raw).toBe('PURCHASE_DATA1');
+    expect(response.purchaseDataList[0].signature).toBe('SIG(PURCHASE_DATA1)');
+    expect(response.purchaseDataList[1].raw).toBe('PURCHASE_DATA2');
+    expect(response.purchaseDataList[1].signature).toBe('SIG(PURCHASE_DATA2)');
+
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(blockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(parseEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(parseEntitlementsSpy).toHaveBeenCalledWith({
+      signedEntitlements: 'OUTPUT_JWT',
+    });
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_NEW_DEFERRED_ACCOUNT,
+      true
     );
 
-    expect(confirmStartStub).to.be.calledOnce;
-    const confirmRequest = confirmStartStub.args[0][0];
-    expect(confirmRequest.entitlements).to.equal(response.entitlements);
-    expect(confirmRequest.userData).to.equal(response.userData);
-    expect(confirmRequest.purchaseData).to.equal(response.purchaseDataList[0]);
+    expect(confirmStartStub).toHaveBeenCalledTimes(1);
+    const confirmRequest = confirmStartStub.mock.calls[0][0];
+    expect(confirmRequest.entitlements).toBe(response.entitlements);
+    expect(confirmRequest.userData).toBe(response.userData);
+    expect(confirmRequest.purchaseData).toBe(response.purchaseDataList[0]);
 
-    expect(confirmCompleteStub).to.not.be.called;
+    expect(confirmCompleteStub).not.toHaveBeenCalled();
     const completePromise = response.complete();
-    expect(confirmCompleteStub).to.be.calledOnce;
+    expect(confirmCompleteStub).toHaveBeenCalledTimes(1);
     await completePromise;
   });
 });

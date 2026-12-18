@@ -22,14 +22,11 @@ import {WaitForSubscriptionLookupApi} from './wait-for-subscription-lookup-api';
 describes.realWin('WaitForSubscriptionLookupApi', (env) => {
   let win;
   let runtime;
-  let activitiesMock;
-  let callbacksMock;
   let pageConfig;
   let waitingApi;
   let accountPromise;
   let resultResolver;
   let port;
-  let dialogManagerMock;
   const productId = 'pub1:label1';
   const publicationId = 'pub1';
   const account = 'found account!';
@@ -38,9 +35,6 @@ describes.realWin('WaitForSubscriptionLookupApi', (env) => {
     win = env.win;
     pageConfig = new PageConfig(productId);
     runtime = new ConfiguredRuntime(win, pageConfig);
-    activitiesMock = sandbox.mock(runtime.activities());
-    callbacksMock = sandbox.mock(runtime.callbacks());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
@@ -53,33 +47,32 @@ describes.realWin('WaitForSubscriptionLookupApi', (env) => {
     port.acceptResult = () => resultPromise;
   });
 
-  afterEach(() => {
-    activitiesMock.verify();
-    callbacksMock.verify();
-    dialogManagerMock.verify();
-  });
-
   it('should start the flow correctly', async () => {
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/waitforsubscriptionlookupiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId,
-          productId,
-        }
-      )
-      .resolves(port);
-    dialogManagerMock.expects('completeView').once();
-    waitingApi.start();
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
+    const startPromise = waitingApi.start();
     await waitingApi.openViewPromise;
+    await startPromise;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/waitforsubscriptionlookupiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId,
+        productId,
+      }
+    );
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should return the account on success', async () => {
     const foundAccount = await waitingApi.start();
-    expect(foundAccount).to.equal(account);
+    expect(foundAccount).toBe(account);
   });
 
   it('it should fail correctly', async () => {
@@ -88,15 +81,21 @@ describes.realWin('WaitForSubscriptionLookupApi', (env) => {
     waitingApi = new WaitForSubscriptionLookupApi(runtime, accountPromise);
     resultResolver(Promise.reject(new Error(noAccountFound)));
 
-    dialogManagerMock.expects('completeView').once();
-    await expect(waitingApi.start()).to.be.rejectedWith(noAccountFound);
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
+    await expect(waitingApi.start()).rejects.toThrow(noAccountFound);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should reject null account promise', async () => {
     waitingApi = new WaitForSubscriptionLookupApi(runtime, null);
-    dialogManagerMock.expects('completeView').once();
-    await expect(waitingApi.start()).to.be.rejectedWith(
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
+    await expect(waitingApi.start()).rejects.toThrow(
       'No account promise provided'
     );
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 });

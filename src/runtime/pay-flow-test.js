@@ -142,81 +142,69 @@ describes.realWin('PayStartFlow', (env) => {
   let win;
   let pageConfig;
   let runtime;
-  let payClientMock;
-  let dialogManagerMock;
-  let callbacksMock;
   let flow;
-  let analyticsMock;
-  let eventManagerMock;
-  let clientConfigManagerMock;
   const productTypeRegex = /^(SUBSCRIPTION|UI_CONTRIBUTION|TIME_BOUND_PASS)$/;
 
   beforeEach(() => {
     win = env.win;
     pageConfig = new PageConfig('pub1');
     runtime = new ConfiguredRuntime(win, pageConfig);
-    payClientMock = sandbox.mock(runtime.payClient());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
-    callbacksMock = sandbox.mock(runtime.callbacks());
-    analyticsMock = sandbox.mock(runtime.analytics());
-    eventManagerMock = sandbox.mock(runtime.eventManager());
-    clientConfigManagerMock = sandbox.mock(runtime.clientConfigManager());
     flow = new PayStartFlow(runtime, {'skuId': 'sku1'});
   });
 
-  afterEach(() => {
-    clientConfigManagerMock.verify();
-    payClientMock.verify();
-    dialogManagerMock.verify();
-    callbacksMock.verify();
-    analyticsMock.verify();
-    eventManagerMock.verify();
-  });
-
   it('should have valid flow constructed in payStartFlow', async () => {
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('subscribe', {skuId: 'sku1'})
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    payClientMock
-      .expects('start')
-      .withExactArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': {
-            skuId: 'sku1',
-            publicationId: 'pub1',
-          },
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: false,
-          forceDisableNative: false,
-        }
-      )
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('sku1')
-      );
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('', null, CtaMode.CTA_MODE_POPUP)
-      );
+    const triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    const triggerFlowCanceledSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
     await flow.start();
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith('subscribe', {
+      skuId: 'sku1',
+    });
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': {
+          skuId: 'sku1',
+          publicationId: 'pub1',
+        },
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: false,
+      }
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('sku1')
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('', null, CtaMode.CTA_MODE_POPUP)
+    );
   });
 
   it('should trigger the contribution flow if given contribution productType', async () => {
@@ -229,46 +217,56 @@ describes.realWin('PayStartFlow', (env) => {
       subscriptionRequest,
       ProductType.UI_CONTRIBUTION
     );
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('contribute', subscriptionRequest)
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    payClientMock
-      .expects('start')
-      .withExactArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': subscriptionRequest,
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: false,
-          forceDisableNative: false,
-        }
-      )
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('sku1')
-      );
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('')
-      );
+    const triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    const triggerFlowCanceledSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
     await contribFlow.start();
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith(
+      'contribute',
+      subscriptionRequest
+    );
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': subscriptionRequest,
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: false,
+      }
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('sku1')
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('')
+    );
   });
 
   it('should trigger the timeBoundPass flow if given timeBoundPass productType', async () => {
@@ -282,50 +280,60 @@ describes.realWin('PayStartFlow', (env) => {
       subscriptionRequest,
       ProductType.TIME_BOUND_PASS
     );
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('timeBoundPass', subscriptionRequest)
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    payClientMock
-      .expects('start')
-      .withExactArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': {
-            skuId: 'sku1',
-            publicationId: 'pub1',
-            paymentRecurrence: RecurrenceMapping['ONE_TIME'],
-          },
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: false,
-          forceDisableNative: false,
-        }
-      )
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('sku1')
-      );
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('')
-      );
+    const triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    const triggerFlowCanceledSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
     await tbpFlow.start();
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith(
+      'timeBoundPass',
+      subscriptionRequest
+    );
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': {
+          skuId: 'sku1',
+          publicationId: 'pub1',
+          paymentRecurrence: RecurrenceMapping['ONE_TIME'],
+        },
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: false,
+      }
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('sku1')
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('')
+    );
   });
 
   it('should have valid flow constructed for one time', async () => {
@@ -335,50 +343,60 @@ describes.realWin('PayStartFlow', (env) => {
       publicationId: 'pub1',
     };
     const oneTimeFlow = new PayStartFlow(runtime, subscriptionRequest);
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('subscribe', subscriptionRequest)
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    payClientMock
-      .expects('start')
-      .withExactArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': {
-            skuId: 'newSku',
-            paymentRecurrence: RecurrenceMapping['ONE_TIME'],
-            publicationId: 'pub1',
-          },
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: false,
-          forceDisableNative: false,
-        }
-      )
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('newSku')
-      );
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('')
-      );
+    const triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    const triggerFlowCanceledSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
     await oneTimeFlow.start();
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith(
+      'subscribe',
+      subscriptionRequest
+    );
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': {
+          skuId: 'newSku',
+          paymentRecurrence: RecurrenceMapping['ONE_TIME'],
+          publicationId: 'pub1',
+        },
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: false,
+      }
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('newSku')
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('')
+    );
   });
 
   it('should have valid flow constructed with metadata', async () => {
@@ -390,52 +408,62 @@ describes.realWin('PayStartFlow', (env) => {
       },
     };
     const metadataFlow = new PayStartFlow(runtime, subscriptionRequest);
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('subscribe', subscriptionRequest)
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    payClientMock
-      .expects('start')
-      .withExactArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': {
-            skuId: 'newSku',
-            publicationId: 'pub1',
-            metadata: {
-              test: 'test',
-            },
-          },
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
+    const triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    const triggerFlowCanceledSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
+    await metadataFlow.start();
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith(
+      'subscribe',
+      subscriptionRequest
+    );
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': {
+          skuId: 'newSku',
+          publicationId: 'pub1',
+          metadata: {
+            test: 'test',
           },
         },
-        {
-          forceRedirect: false,
-          forceDisableNative: false,
-        }
-      )
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('newSku')
-      );
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('')
-      );
-    await metadataFlow.start();
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: false,
+      }
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('newSku')
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('')
+    );
   });
 
   it('should have valid replace flow constructed', async () => {
@@ -447,53 +475,67 @@ describes.realWin('PayStartFlow', (env) => {
         ReplaceSkuProrationMode.IMMEDIATE_WITH_TIME_PRORATION,
     };
     const replaceFlow = new PayStartFlow(runtime, subscriptionRequest);
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('subscribe', subscriptionRequest)
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    analyticsMock.expects('setSku').withExactArgs('oldSku1');
-    payClientMock
-      .expects('start')
-      .withExactArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': {
-            skuId: 'newSku1',
-            oldSku: 'oldSku1',
-            publicationId: 'pub1',
-            replaceSkuProrationMode:
-              ReplaceSkuProrationModeMapping.IMMEDIATE_WITH_TIME_PRORATION,
-          },
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: false,
-          forceDisableNative: false,
-        }
-      )
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('newSku1')
-      );
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('')
-      );
+    const triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    const triggerFlowCanceledSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
+    const setSkuSpy = vi
+      .spyOn(runtime.analytics(), 'setSku')
+      .mockImplementation(() => {});
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
     await replaceFlow.start();
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith(
+      'subscribe',
+      subscriptionRequest
+    );
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(setSkuSpy).toHaveBeenCalledTimes(1);
+    expect(setSkuSpy).toHaveBeenCalledWith('oldSku1');
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': {
+          skuId: 'newSku1',
+          oldSku: 'oldSku1',
+          publicationId: 'pub1',
+          replaceSkuProrationMode:
+            ReplaceSkuProrationModeMapping.IMMEDIATE_WITH_TIME_PRORATION,
+        },
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: false,
+      }
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('newSku1')
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PLAY_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('')
+    );
   });
 
   it('should have valid replace flow constructed (no proration mode)', async () => {
@@ -506,147 +548,169 @@ describes.realWin('PayStartFlow', (env) => {
       runtime,
       subscriptionRequest
     );
-    clientConfigManagerMock
-      .expects('getClientConfig')
-      .returns(Promise.resolve(new ClientConfig({useUpdatedOfferFlows: true})));
-    callbacksMock
-      .expects('triggerFlowStarted')
-      .withExactArgs('subscribe', subscriptionRequest)
-      .once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    payClientMock
-      .expects('start')
-      .withExactArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': Object.assign({}, subscriptionRequest, {
-            replaceSkuProrationMode:
-              ReplaceSkuProrationModeMapping.IMMEDIATE_WITH_TIME_PRORATION,
-          }),
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: false,
-          forceDisableNative: false,
-        }
-      )
-      .once();
-    analyticsMock.expects('setSku').withExactArgs('oldSku2');
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('newSku2')
-      );
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_PAY_PAYMENT_FLOW_STARTED,
-        true,
-        getEventParams('')
-      );
+    const getClientConfigSpy = vi
+      .spyOn(runtime.clientConfigManager(), 'getClientConfig')
+      .mockResolvedValue(new ClientConfig({useUpdatedOfferFlows: true}));
+    const triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    const triggerFlowCanceledSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
+    const setSkuSpy = vi
+      .spyOn(runtime.analytics(), 'setSku')
+      .mockImplementation(() => {});
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
     await replaceFlowNoProrationMode.start();
+
+    expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartedSpy).toHaveBeenCalledWith(
+      'subscribe',
+      subscriptionRequest
+    );
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': Object.assign({}, subscriptionRequest, {
+          replaceSkuProrationMode:
+            ReplaceSkuProrationModeMapping.IMMEDIATE_WITH_TIME_PRORATION,
+        }),
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: false,
+      }
+    );
+    expect(setSkuSpy).toHaveBeenCalledTimes(1);
+    expect(setSkuSpy).toHaveBeenCalledWith('oldSku2');
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('newSku2')
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_PAY_PAYMENT_FLOW_STARTED,
+      true,
+      getEventParams('')
+    );
   });
 
   it('should force redirect mode', async () => {
     runtime.configure({windowOpenMode: 'redirect'});
-    payClientMock
-      .expects('start')
-      .withExactArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': {
-            'publicationId': 'pub1',
-            'skuId': 'sku1',
-          },
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: true,
-          forceDisableNative: false,
-        }
-      )
-      .once();
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
+
     await flow.start();
+
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': {
+          'publicationId': 'pub1',
+          'skuId': 'sku1',
+        },
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: true,
+        forceDisableNative: false,
+      }
+    );
   });
 
   it('should have paySwgVersion from clientConfig', async () => {
-    clientConfigManagerMock
-      .expects('getClientConfig')
-      .resolves(new ClientConfig({paySwgVersion: '1'}))
-      .once();
+    const getClientConfigSpy = vi
+      .spyOn(runtime.clientConfigManager(), 'getClientConfig')
+      .mockResolvedValue(new ClientConfig({paySwgVersion: '1'}));
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
 
-    payClientMock
-      .expects('start')
-      .withArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': {
-            'skuId': 'sku1',
-            'publicationId': 'pub1',
-            'swgVersion': '1',
-          },
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: false,
-          forceDisableNative: false,
-        }
-      )
-      .once();
     await flow.start();
+
+    expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': {
+          'skuId': 'sku1',
+          'publicationId': 'pub1',
+          'swgVersion': '1',
+        },
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: false,
+      }
+    );
   });
 
   it('should forceDisableNative for basic paySwgVersion', async () => {
-    clientConfigManagerMock
-      .expects('getClientConfig')
-      .resolves(new ClientConfig({paySwgVersion: '2'}))
-      .once();
+    const getClientConfigSpy = vi
+      .spyOn(runtime.clientConfigManager(), 'getClientConfig')
+      .mockResolvedValue(new ClientConfig({paySwgVersion: '2'}));
+    const payClientStartSpy = vi
+      .spyOn(runtime.payClient(), 'start')
+      .mockImplementation(() => {});
 
-    payClientMock
-      .expects('start')
-      .withArgs(
-        {
-          'apiVersion': 1,
-          'allowedPaymentMethods': ['CARD'],
-          'environment': 'TEST',
-          'playEnvironment': 'STAGING',
-          'swg': {
-            'skuId': 'sku1',
-            'publicationId': 'pub1',
-            'swgVersion': '2',
-          },
-          'i': {
-            'startTimeMs': sandbox.match.any,
-            'productType': sandbox.match(productTypeRegex),
-          },
-        },
-        {
-          forceRedirect: false,
-          forceDisableNative: true,
-        }
-      )
-      .once();
     await flow.start();
+
+    expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledTimes(1);
+    expect(payClientStartSpy).toHaveBeenCalledWith(
+      {
+        'apiVersion': 1,
+        'allowedPaymentMethods': ['CARD'],
+        'environment': 'TEST',
+        'playEnvironment': 'STAGING',
+        'swg': {
+          'skuId': 'sku1',
+          'publicationId': 'pub1',
+          'swgVersion': '2',
+        },
+        'i': {
+          'startTimeMs': expect.anything(),
+          'productType': expect.stringMatching(productTypeRegex),
+        },
+      },
+      {
+        forceRedirect: false,
+        forceDisableNative: true,
+      }
+    );
   });
 });
 
@@ -654,19 +718,11 @@ describes.realWin('PayCompleteFlow', (env) => {
   let win;
   let pageConfig;
   let runtime;
-  let activitiesMock;
-  let callbacksMock;
-  let entitlementsManagerMock;
   let responseCallback;
   let flow;
-  let analyticsMock;
-  let eventManagerMock;
-  let jserrorMock;
   let port;
   let messageLabel;
   let messageMap;
-  let storageMock;
-  let clientConfigManagerMock;
 
   const TOKEN_HEADER = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9';
   const TOKEN_PAYLOAD =
@@ -680,21 +736,15 @@ describes.realWin('PayCompleteFlow', (env) => {
     win = env.win;
     pageConfig = new PageConfig('pub1');
     responseCallback = null;
-    sandbox.stub(PayClient.prototype, 'onResponse').callsFake((callback) => {
-      responseCallback = callback;
-    });
+    vi.spyOn(PayClient.prototype, 'onResponse').mockImplementation(
+      (callback) => {
+        responseCallback = callback;
+      }
+    );
     messageMap = {};
     runtime = new ConfiguredRuntime(win, pageConfig);
-    analyticsMock = sandbox.mock(runtime.analytics());
-    jserrorMock = sandbox.mock(runtime.jserror());
-    entitlementsManagerMock = sandbox.mock(runtime.entitlementsManager());
-    activitiesMock = sandbox.mock(runtime.activities());
-    callbacksMock = sandbox.mock(runtime.callbacks());
-    eventManagerMock = sandbox.mock(runtime.eventManager());
-    storageMock = sandbox.mock(runtime.storage());
-    clientConfigManagerMock = sandbox.mock(runtime.clientConfigManager());
 
-    sandbox.stub(runtime, 'win').returns({
+    vi.spyOn(runtime, 'win').mockReturnValue({
       location: {href: WINDOW_LOCATION_DOMAIN + '/page/1'},
       document: win.document,
       addEventListener: (...args) => win.addEventListener(...args),
@@ -707,54 +757,51 @@ describes.realWin('PayCompleteFlow', (env) => {
   });
 
   afterEach(() => {
-    activitiesMock.verify();
-    callbacksMock.verify();
-    entitlementsManagerMock.verify();
-    analyticsMock.verify();
-    jserrorMock.verify();
-    eventManagerMock.verify();
-    storageMock.verify();
-    clientConfigManagerMock.verify();
-    expect(PayClient.prototype.onResponse).to.be.calledOnce;
+    expect(PayClient.prototype.onResponse).toHaveBeenCalledTimes(1);
   });
 
   it('should have valid flow constructed', async () => {
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          idToken: USER_ID_TOKEN,
-          productType: ProductType.SUBSCRIPTION,
-          isSubscriptionUpdate: false,
-          isOneTime: false,
-          useUpdatedConfirmUi: false,
-          skipAccountCreationScreen: false,
-        }
-      )
-      .resolves(port);
     await flow.start(response);
     await flow.readyPromise_;
-    expect(PayCompleteFlow.waitingForPayClient).to.be.true;
+
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        idToken: USER_ID_TOKEN,
+        productType: ProductType.SUBSCRIPTION,
+        isSubscriptionUpdate: false,
+        isOneTime: false,
+        useUpdatedConfirmUi: false,
+        skipAccountCreationScreen: false,
+      }
+    );
+    expect(PayCompleteFlow.waitingForPayClient).toBe(true);
   });
 
   it(
@@ -762,31 +809,35 @@ describes.realWin('PayCompleteFlow', (env) => {
       'start',
     async () => {
       const response = createDefaultSubscribeResponse();
-      entitlementsManagerMock
-        .expects('pushNextEntitlements')
-        .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-        .once();
+      const pushNextEntitlementsSpy = vi
+        .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+        .mockImplementation(() => {});
       port = new MockActivityPort();
       port.onResizeRequest = () => {};
       port.whenReady = () => Promise.resolve();
 
-      callbacksMock
-        .expects('triggerPayConfirmOpened')
-        .withExactArgs(
-          sandbox.match((arg) => {
-            expect(arg instanceof ActivityIframeView).to.be.true;
-            return true;
-          })
-        )
-        .once();
-
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(sandbox.match.any, sandbox.match.any, sandbox.match.any)
-        .resolves(port);
+      const triggerPayConfirmOpenedSpy = vi
+        .spyOn(runtime.callbacks(), 'triggerPayConfirmOpened')
+        .mockImplementation(() => {});
+      const openIframeSpy = vi
+        .spyOn(runtime.activities(), 'openIframe')
+        .mockResolvedValue(port);
 
       await flow.start(response);
       await flow.readyPromise_;
+
+      expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+      expect(triggerPayConfirmOpenedSpy).toHaveBeenCalledTimes(1);
+      expect(triggerPayConfirmOpenedSpy).toHaveBeenCalledWith(
+        expect.any(ActivityIframeView)
+      );
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.anything()
+      );
     }
   );
 
@@ -805,32 +856,37 @@ describes.realWin('PayCompleteFlow', (env) => {
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          loginHint: USER_EMAIL,
-          productType: ProductType.SUBSCRIPTION,
-          isSubscriptionUpdate: false,
-          isOneTime: false,
-          useUpdatedConfirmUi: false,
-          skipAccountCreationScreen: false,
-        }
-      )
-      .resolves(port);
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+
     await flow.start(response);
     await flow.readyPromise_;
+
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        loginHint: USER_EMAIL,
+        productType: ProductType.SUBSCRIPTION,
+        isSubscriptionUpdate: false,
+        isOneTime: false,
+        useUpdatedConfirmUi: false,
+        skipAccountCreationScreen: false,
+      }
+    );
   });
 
   it('should have valid flow constructed w/ oldSku', async () => {
@@ -849,32 +905,37 @@ describes.realWin('PayCompleteFlow', (env) => {
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          loginHint: USER_EMAIL,
-          productType: ProductType.SUBSCRIPTION,
-          isSubscriptionUpdate: true,
-          isOneTime: false,
-          useUpdatedConfirmUi: false,
-          skipAccountCreationScreen: false,
-        }
-      )
-      .resolves(port);
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+
     await flow.start(response);
     await flow.readyPromise_;
+
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        loginHint: USER_EMAIL,
+        productType: ProductType.SUBSCRIPTION,
+        isSubscriptionUpdate: true,
+        isOneTime: false,
+        useUpdatedConfirmUi: false,
+        skipAccountCreationScreen: false,
+      }
+    );
   });
 
   it('should have valid flow constructed w/ one time contributions', async () => {
@@ -895,32 +956,37 @@ describes.realWin('PayCompleteFlow', (env) => {
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          loginHint: USER_EMAIL,
-          productType: ProductType.UI_CONTRIBUTION,
-          isSubscriptionUpdate: false,
-          isOneTime: true,
-          useUpdatedConfirmUi: false,
-          skipAccountCreationScreen: false,
-        }
-      )
-      .resolves(port);
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+
     await flow.start(response);
     await flow.readyPromise_;
+
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        loginHint: USER_EMAIL,
+        productType: ProductType.UI_CONTRIBUTION,
+        isSubscriptionUpdate: false,
+        isOneTime: true,
+        useUpdatedConfirmUi: false,
+        skipAccountCreationScreen: false,
+      }
+    );
   });
 
   it('should have valid flow constructed w/ user token', async () => {
@@ -944,178 +1010,203 @@ describes.realWin('PayCompleteFlow', (env) => {
       '123', // swgUserToken
       null
     );
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
-
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          idToken: USER_ID_TOKEN,
-          productType: ProductType.SUBSCRIPTION,
-          isSubscriptionUpdate: false,
-          isOneTime: false,
-          useUpdatedConfirmUi: false,
-          skipAccountCreationScreen: false,
-        }
-      )
-      .resolves(port);
-
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, '123', true);
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {});
 
     await flow.start(response);
     await flow.readyPromise_;
-    expect(PayCompleteFlow.waitingForPayClient).to.be.true;
+
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        idToken: USER_ID_TOKEN,
+        productType: ProductType.SUBSCRIPTION,
+        isSubscriptionUpdate: false,
+        isOneTime: false,
+        useUpdatedConfirmUi: false,
+        skipAccountCreationScreen: false,
+      }
+    );
+    expect(storageSetSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledWith(
+      StorageKeys.USER_TOKEN,
+      '123',
+      true
+    );
+    expect(PayCompleteFlow.waitingForPayClient).toBe(true);
   });
 
   it('should have valid flow constructed w/ useUpdatedConfirmUi set to true', async () => {
-    clientConfigManagerMock
-      .expects('getClientConfig')
-      .resolves(new ClientConfig({useUpdatedOfferFlows: true}))
-      .once();
+    const getClientConfigSpy = vi
+      .spyOn(runtime.clientConfigManager(), 'getClientConfig')
+      .mockResolvedValue(new ClientConfig({useUpdatedOfferFlows: true}));
 
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          idToken: USER_ID_TOKEN,
-          productType: ProductType.SUBSCRIPTION,
-          isSubscriptionUpdate: false,
-          isOneTime: false,
-          useUpdatedConfirmUi: true,
-          skipAccountCreationScreen: false,
-        }
-      )
-      .resolves(port);
     await flow.start(response);
     await flow.readyPromise_;
-    expect(PayCompleteFlow.waitingForPayClient).to.be.true;
+
+    expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        idToken: USER_ID_TOKEN,
+        productType: ProductType.SUBSCRIPTION,
+        isSubscriptionUpdate: false,
+        isOneTime: false,
+        useUpdatedConfirmUi: true,
+        skipAccountCreationScreen: false,
+      }
+    );
+    expect(PayCompleteFlow.waitingForPayClient).toBe(true);
   });
 
   it('should have valid flow with skipAccountCreationScreen true', async () => {
-    clientConfigManagerMock
-      .expects('getClientConfig')
-      .returns(
-        Promise.resolve(new ClientConfig({skipAccountCreationScreen: true}))
-      )
-      .once();
+    const getClientConfigSpy = vi
+      .spyOn(runtime.clientConfigManager(), 'getClientConfig')
+      .mockResolvedValue(new ClientConfig({skipAccountCreationScreen: true}));
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          idToken: USER_ID_TOKEN,
-          productType: ProductType.SUBSCRIPTION,
-          isSubscriptionUpdate: false,
-          isOneTime: false,
-          useUpdatedConfirmUi: false,
-          skipAccountCreationScreen: true,
-        }
-      )
-      .resolves(port);
     await flow.start(response);
     await flow.readyPromise_;
-    expect(PayCompleteFlow.waitingForPayClient).to.be.true;
+
+    expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        idToken: USER_ID_TOKEN,
+        productType: ProductType.SUBSCRIPTION,
+        isSubscriptionUpdate: false,
+        isOneTime: false,
+        useUpdatedConfirmUi: false,
+        skipAccountCreationScreen: true,
+      }
+    );
+    expect(PayCompleteFlow.waitingForPayClient).toBe(true);
   });
 
   it('constructs valid flow with forced language params', async () => {
-    clientConfigManagerMock
-      .expects('shouldForceLangInIframes')
-      .returns(true)
-      .once();
-    clientConfigManagerMock.expects('getLanguage').returns('fr-CA').thrice();
+    const shouldForceLangSpy = vi
+      .spyOn(runtime.clientConfigManager(), 'shouldForceLangInIframes')
+      .mockReturnValue(true);
+    const getLanguageSpy = vi
+      .spyOn(runtime.clientConfigManager(), 'getLanguage')
+      .mockReturnValue('fr-CA');
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_&hl=fr-CA',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          idToken: USER_ID_TOKEN,
-          productType: ProductType.SUBSCRIPTION,
-          isSubscriptionUpdate: false,
-          isOneTime: false,
-          useUpdatedConfirmUi: false,
-          skipAccountCreationScreen: false,
-        }
-      )
-      .resolves(port);
     await flow.start(response);
     await flow.readyPromise_;
+
+    expect(shouldForceLangSpy).toHaveBeenCalledTimes(1);
+    expect(getLanguageSpy).toHaveBeenCalledTimes(3);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_&hl=fr-CA',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        idToken: USER_ID_TOKEN,
+        productType: ProductType.SUBSCRIPTION,
+        isSubscriptionUpdate: false,
+        isOneTime: false,
+        useUpdatedConfirmUi: false,
+        skipAccountCreationScreen: false,
+      }
+    );
   });
 
   it('should complete the flow', async () => {
@@ -1124,74 +1215,98 @@ describes.realWin('PayCompleteFlow', (env) => {
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock
-      .expects('reset')
-      .withExactArgs(true) // Expected positive.
-      .once();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
-    entitlementsManagerMock.expects('setToastShown').withExactArgs(true).once();
-    entitlementsManagerMock
-      .expects('unblockNextNotification')
-      .withExactArgs()
-      .once();
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const resetSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'reset')
+      .mockImplementation(() => {});
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
+    const setToastShownSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'setToastShown')
+      .mockImplementation(() => {});
+    const unblockNextNotificationSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'unblockNextNotification')
+      .mockImplementation(() => {});
     const params = getEventParams('');
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED, true, params);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_ACCOUNT_CREATED, true, params);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_ACCOUNT_ACKNOWLEDGED, true, params);
-    const messageStub = sandbox.stub(port, 'execute');
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
 
     await flow.start(response);
     await flow.complete();
     const accountCreationRequest = new AccountCreationRequest();
     accountCreationRequest.setComplete(true);
-    expect(messageStub).to.be.calledOnce.calledWith(accountCreationRequest);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledWith(true); // Expected positive.
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(setToastShownSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledWith(true);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledWith();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      params
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_ACCOUNT_CREATED,
+      true,
+      params
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_ACCOUNT_ACKNOWLEDGED,
+      true,
+      params
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(accountCreationRequest);
   });
 
   it('should complete the flow without account creation if skipAccountCreationScreen: true', async () => {
-    clientConfigManagerMock
-      .expects('getClientConfig')
-      .returns(
-        Promise.resolve(new ClientConfig({skipAccountCreationScreen: true}))
-      )
-      .once();
+    const getClientConfigSpy = vi
+      .spyOn(runtime.clientConfigManager(), 'getClientConfig')
+      .mockResolvedValue(new ClientConfig({skipAccountCreationScreen: true}));
     const response = createDefaultSubscribeResponse();
     const port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock
-      .expects('reset')
-      .withExactArgs(true) // Expected positive.
-      .once();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
-    entitlementsManagerMock.expects('setToastShown').withExactArgs(true).once();
-    entitlementsManagerMock
-      .expects('unblockNextNotification')
-      .withExactArgs()
-      .once();
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const resetSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'reset')
+      .mockImplementation(() => {});
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
+    const setToastShownSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'setToastShown')
+      .mockImplementation(() => {});
+    const unblockNextNotificationSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'unblockNextNotification')
+      .mockImplementation(() => {});
 
     await flow.start(response);
-    clientConfigManagerMock
-      .expects('getClientConfig')
-      .returns(
-        Promise.resolve(new ClientConfig({skipAccountCreationScreen: true}))
-      )
-      .once();
+    expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
     await flow.complete();
+    expect(getClientConfigSpy).toHaveBeenCalledTimes(2);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledWith(true); // Expected positive.
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(setToastShownSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledWith(true);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledWith();
   });
 
   it('should complete the flow w/o entitlements', async () => {
@@ -1210,34 +1325,57 @@ describes.realWin('PayCompleteFlow', (env) => {
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    activitiesMock.expects('openIframe').resolves(port);
-    entitlementsManagerMock
-      .expects('reset')
-      .withExactArgs(true) // Expected positive.
-      .once();
-    entitlementsManagerMock.expects('pushNextEntitlements').never();
-    entitlementsManagerMock.expects('setToastShown').withExactArgs(true).once();
-    entitlementsManagerMock
-      .expects('unblockNextNotification')
-      .withExactArgs()
-      .once();
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const resetSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'reset')
+      .mockImplementation(() => {});
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
+    const setToastShownSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'setToastShown')
+      .mockImplementation(() => {});
+    const unblockNextNotificationSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'unblockNextNotification')
+      .mockImplementation(() => {});
     const params = getEventParams('');
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_ACCOUNT_CREATED, true, params);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_ACCOUNT_ACKNOWLEDGED, true, params);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED, true, params);
-    const messageStub = sandbox.stub(port, 'execute');
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
 
     await flow.start(response);
     await flow.complete();
     const accountCreationRequest = new AccountCreationRequest();
     accountCreationRequest.setComplete(true);
-    expect(messageStub).to.be.calledOnce.calledWith(accountCreationRequest);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledWith(true); // Expected positive.
+    expect(pushNextEntitlementsSpy).not.toHaveBeenCalled();
+    expect(setToastShownSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledWith(true);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledWith();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_ACCOUNT_CREATED,
+      true,
+      params
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_ACCOUNT_ACKNOWLEDGED,
+      true,
+      params
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      params
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(accountCreationRequest);
   });
 
   it('should accept consistent entitlements via messaging', async () => {
@@ -1261,61 +1399,76 @@ describes.realWin('PayCompleteFlow', (env) => {
     };
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    activitiesMock.expects('openIframe').resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     const order = [];
-    entitlementsManagerMock
-      .expects('reset')
-      .withExactArgs(
-        sandbox.match((arg) => {
-          if (order.indexOf('reset') == -1) {
-            order.push('reset');
-          }
-          return arg === true; // Expected positive.
-        })
-      )
-      .once();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(
-        sandbox.match((arg) => {
-          if (order.indexOf('pushNextEntitlements') == -1) {
-            order.push('pushNextEntitlements');
-          }
-          return arg === 'ENTITLEMENTS_JWT';
-        })
-      )
-      .once();
-    entitlementsManagerMock.expects('setToastShown').withExactArgs(true).once();
-    entitlementsManagerMock
-      .expects('unblockNextNotification')
-      .withExactArgs()
-      .once();
+    const resetSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'reset')
+      .mockImplementation(() => {
+        if (order.indexOf('reset') == -1) {
+          order.push('reset');
+        }
+      });
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {
+        if (order.indexOf('pushNextEntitlements') == -1) {
+          order.push('pushNextEntitlements');
+        }
+      });
+    const setToastShownSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'setToastShown')
+      .mockImplementation(() => {});
+    const unblockNextNotificationSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'unblockNextNotification')
+      .mockImplementation(() => {});
     const params = getEventParams('');
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_ACCOUNT_CREATED, true, params);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_ACCOUNT_ACKNOWLEDGED, true, params);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED, true, params);
-    const messageStub = sandbox.stub(port, 'execute');
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
 
     await flow.start(response);
     await flow.readyPromise_;
     const entitlementsResponse = new EntitlementsResponse();
     entitlementsResponse.setJwt('ENTITLEMENTS_JWT');
-    expect(messageLabel).to.equal(entitlementsResponse.label());
+    expect(messageLabel).toBe(entitlementsResponse.label());
     const cb = messageMap[messageLabel];
     cb(entitlementsResponse);
 
     await flow.complete();
     const accountCreationRequest = new AccountCreationRequest();
     accountCreationRequest.setComplete(true);
-    expect(messageStub).to.be.calledOnce.calledWith(accountCreationRequest);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledWith(true); // Expected positive.
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith('ENTITLEMENTS_JWT');
+    expect(setToastShownSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledWith(true);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledWith();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_ACCOUNT_CREATED,
+      true,
+      params
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_ACCOUNT_ACKNOWLEDGED,
+      true,
+      params
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      params
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(accountCreationRequest);
     // Order must be strict: first reset, then pushNextEntitlements.
-    expect(order).to.deep.equal(['reset', 'pushNextEntitlements']);
+    expect(order).toEqual(['reset', 'pushNextEntitlements']);
   });
 
   it('should restore a SKU for redirect', async () => {
@@ -1338,22 +1491,30 @@ describes.realWin('PayCompleteFlow', (env) => {
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    activitiesMock.expects('openIframe').resolves(port);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('SKU')
-      )
-      .once();
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
     await flow.start(response);
     await flow.readyPromise_;
+
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('SKU')
+    );
   });
 
   it('should tolerate unparseable purchase data', async () => {
     const purchaseData = new PurchaseData('unparseable', 'SIG');
-    analyticsMock.expects('setSku').never();
+    const setSkuSpy = vi
+      .spyOn(runtime.analytics(), 'setSku')
+      .mockImplementation(() => {});
     const userData = createDefaultUserData();
     const entitlements = new Entitlements(SERVICE_NAME, TOKEN, [], null);
     const response = new SubscribeResponse(
@@ -1368,42 +1529,56 @@ describes.realWin('PayCompleteFlow', (env) => {
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    activitiesMock.expects('openIframe').resolves(port);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      )
-      .once();
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+
     await flow.start(response);
     await flow.readyPromise_;
+
+    expect(setSkuSpy).not.toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
   });
 
   it('no iframe open if inline config id is empty', async () => {
     PayCompleteFlow.isInlineCta = true;
     PayCompleteFlow.inlineConfigId = '';
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('', null, CtaMode.CTA_MODE_INLINE)
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockImplementation(() => {});
 
-    activitiesMock.expects('openIframe').never();
     await flow.start(response);
     await flow.readyPromise_;
-    expect(PayCompleteFlow.waitingForPayClient).to.be.true;
+
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('', null, CtaMode.CTA_MODE_INLINE)
+    );
+    expect(openIframeSpy).not.toHaveBeenCalled();
+    expect(PayCompleteFlow.waitingForPayClient).toBe(true);
   });
 
   it('no iframe open if inline code snippet not found', async () => {
@@ -1411,24 +1586,31 @@ describes.realWin('PayCompleteFlow', (env) => {
     PayCompleteFlow.isInlineCta = true;
     PayCompleteFlow.inlineConfigId = subscriptionConfigId;
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('', null, CtaMode.CTA_MODE_INLINE)
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockImplementation(() => {});
 
-    activitiesMock.expects('openIframe').never();
     await flow.start(response);
     await flow.readyPromise_;
+
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('', null, CtaMode.CTA_MODE_INLINE)
+    );
+    expect(openIframeSpy).not.toHaveBeenCalled();
   });
 
   it('no iframe open if inline code snippet not match config id', async () => {
@@ -1439,24 +1621,31 @@ describes.realWin('PayCompleteFlow', (env) => {
     });
     win.document.body.appendChild(subscriptionSnippet);
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('', null, CtaMode.CTA_MODE_INLINE)
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockImplementation(() => {});
 
-    activitiesMock.expects('openIframe').never();
     await flow.start(response);
     await flow.readyPromise_;
+
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('', null, CtaMode.CTA_MODE_INLINE)
+    );
+    expect(openIframeSpy).not.toHaveBeenCalled();
   });
 
   it('child element removed when code snippet was found', async () => {
@@ -1472,27 +1661,34 @@ describes.realWin('PayCompleteFlow', (env) => {
     PayCompleteFlow.isInlineCta = true;
     PayCompleteFlow.inlineConfigId = subscriptionConfigId;
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('', null, CtaMode.CTA_MODE_INLINE)
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
-    activitiesMock.expects('openIframe').resolves(port);
-    expect(win.document.getElementById('childElement')).to.not.be.null;
+    expect(win.document.getElementById('childElement')).not.toBeNull();
     await flow.start(response);
     await flow.readyPromise_;
-    expect(PayCompleteFlow.waitingForPayClient).to.be.true;
-    expect(win.document.getElementById('childElement')).to.be.null;
+
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('', null, CtaMode.CTA_MODE_INLINE)
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(PayCompleteFlow.waitingForPayClient).toBe(true);
+    expect(win.document.getElementById('childElement')).toBeNull();
   });
 
   it('should have valid flow constructed for inline CTA', async () => {
@@ -1504,42 +1700,47 @@ describes.realWin('PayCompleteFlow', (env) => {
     PayCompleteFlow.isInlineCta = true;
     PayCompleteFlow.inlineConfigId = subscriptionConfigId;
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('', null, CtaMode.CTA_MODE_INLINE)
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_&ctaMode=CTA_MODE_INLINE',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          idToken: USER_ID_TOKEN,
-          productType: ProductType.SUBSCRIPTION,
-          isSubscriptionUpdate: false,
-          isOneTime: false,
-          useUpdatedConfirmUi: false,
-          skipAccountCreationScreen: false,
-        }
-      )
-      .resolves(port);
     await flow.start(response);
     await flow.readyPromise_;
-    expect(PayCompleteFlow.waitingForPayClient).to.be.true;
-    expect(subscriptionSnippet.firstChild.style.width).to.equal('100%');
+
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('', null, CtaMode.CTA_MODE_INLINE)
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/payconfirmiframe?_=_&ctaMode=CTA_MODE_INLINE',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        idToken: USER_ID_TOKEN,
+        productType: ProductType.SUBSCRIPTION,
+        isSubscriptionUpdate: false,
+        isOneTime: false,
+        useUpdatedConfirmUi: false,
+        skipAccountCreationScreen: false,
+      }
+    );
+    expect(PayCompleteFlow.waitingForPayClient).toBe(true);
+    expect(subscriptionSnippet.firstChild.style.width).toBe('100%');
   });
 
   it('should have valid flow for inline CTA with config id in quotation', async () => {
@@ -1551,45 +1752,47 @@ describes.realWin('PayCompleteFlow', (env) => {
     PayCompleteFlow.isInlineCta = true;
     PayCompleteFlow.inlineConfigId = subscriptionConfigId;
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('', null, CtaMode.CTA_MODE_INLINE)
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
-    activitiesMock.expects('openIframe').resolves(port);
     await flow.start(response);
     await flow.readyPromise_;
-    expect(PayCompleteFlow.waitingForPayClient).to.be.true;
+
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('', null, CtaMode.CTA_MODE_INLINE)
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(PayCompleteFlow.waitingForPayClient).toBe(true);
   });
 
   it('defers opening iframe when document is hidden until visibilitychange', async () => {
     PayCompleteFlow.isInlineCta = false;
     PayCompleteFlow.inlineConfigId = null;
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
 
     let visibilityState = 'hidden';
     Object.defineProperty(win.document, 'visibilityState', {
@@ -1599,7 +1802,7 @@ describes.realWin('PayCompleteFlow', (env) => {
 
     let tickCallback;
     const origSetTimeout = win.setTimeout.bind(win);
-    sandbox.stub(win, 'setTimeout').callsFake((cb, delay) => {
+    vi.spyOn(win, 'setTimeout').mockImplementation((cb, delay) => {
       if (delay === 50) {
         tickCallback = cb;
         return 1;
@@ -1607,45 +1810,51 @@ describes.realWin('PayCompleteFlow', (env) => {
       return origSetTimeout(cb, delay);
     });
 
-    const openViewSpy = sandbox.spy(runtime.dialogManager(), 'openView');
-    activitiesMock.expects('openIframe').resolves(port);
+    const openViewSpy = vi.spyOn(runtime.dialogManager(), 'openView');
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     const startPromise = flow.start(response);
 
     // Yield a macrotask so the event loop drains all pending microtasks
     // (such as getClientConfig()) up to the visibilityPromise await point.
     await new Promise((resolve) => origSetTimeout(resolve, 0));
-    expect(openViewSpy).to.not.be.called;
+    expect(openViewSpy).not.toHaveBeenCalled();
 
     // Transition to visible and trigger visibilitychange.
     visibilityState = 'visible';
     win.document.dispatchEvent(new Event('visibilitychange'));
-    expect(tickCallback).to.be.a('function');
+    expect(typeof tickCallback).toBe('function');
     tickCallback();
 
     await startPromise;
     await flow.readyPromise_;
-    expect(openViewSpy).to.be.calledOnce;
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('defers opening iframe when document is hidden until window focus', async () => {
     PayCompleteFlow.isInlineCta = false;
     PayCompleteFlow.inlineConfigId = null;
     const response = createDefaultSubscribeResponse();
-    entitlementsManagerMock
-      .expects('pushNextEntitlements')
-      .withExactArgs(sandbox.match((arg) => arg === RAW_ENTITLEMENTS))
-      .once();
+    const pushNextEntitlementsSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'pushNextEntitlements')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
-        true,
-        getEventParams('')
-      );
+    const logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
 
     Object.defineProperty(win.document, 'visibilityState', {
       configurable: true,
@@ -1654,7 +1863,7 @@ describes.realWin('PayCompleteFlow', (env) => {
 
     let tickCallback;
     const origSetTimeout = win.setTimeout.bind(win);
-    sandbox.stub(win, 'setTimeout').callsFake((cb, delay) => {
+    vi.spyOn(win, 'setTimeout').mockImplementation((cb, delay) => {
       if (delay === 50) {
         tickCallback = cb;
         return 1;
@@ -1662,207 +1871,260 @@ describes.realWin('PayCompleteFlow', (env) => {
       return origSetTimeout(cb, delay);
     });
 
-    const openViewSpy = sandbox.spy(runtime.dialogManager(), 'openView');
-    activitiesMock.expects('openIframe').resolves(port);
+    const openViewSpy = vi.spyOn(runtime.dialogManager(), 'openView');
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     const startPromise = flow.start(response);
 
     // Yield a macrotask so the event loop drains all pending microtasks
     // (such as getClientConfig()) up to the visibilityPromise await point.
     await new Promise((resolve) => origSetTimeout(resolve, 0));
-    expect(openViewSpy).to.not.be.called;
+    expect(openViewSpy).not.toHaveBeenCalled();
 
     // Trigger window focus event.
     win.dispatchEvent(new Event('focus'));
-    expect(tickCallback).to.be.a('function');
+    expect(typeof tickCallback).toBe('function');
     tickCallback();
 
     await startPromise;
     await flow.readyPromise_;
-    expect(openViewSpy).to.be.calledOnce;
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledTimes(1);
+    expect(pushNextEntitlementsSpy).toHaveBeenCalledWith(RAW_ENTITLEMENTS);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ACCOUNT_CHANGED,
+      true,
+      getEventParams('')
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
   });
 
   describe('payments response', () => {
     let startStub;
     let triggerPromise;
+    let triggerPaymentResponseSpy;
 
     beforeEach(() => {
       PayCompleteFlow.isInlineCta = false;
-      startStub = sandbox.stub(PayCompleteFlow.prototype, 'start');
+      startStub = vi
+        .spyOn(PayCompleteFlow.prototype, 'start')
+        .mockImplementation(() => {});
       triggerPromise = undefined;
-      callbacksMock
-        .expects('triggerPaymentResponse')
-        .withExactArgs(
-          sandbox.match((arg) => {
-            triggerPromise = arg;
-            return true;
-          })
-        )
-        .once();
+      triggerPaymentResponseSpy = vi
+        .spyOn(runtime.callbacks(), 'triggerPaymentResponse')
+        .mockImplementation((arg) => {
+          triggerPromise = arg;
+        });
+    });
+
+    afterEach(() => {
+      expect(triggerPaymentResponseSpy).toHaveBeenCalledTimes(1);
+      expect(triggerPaymentResponseSpy).toHaveBeenCalledWith(triggerPromise);
     });
 
     it('should NOT start flow on a response failure', async () => {
       const error = new Error('intentional');
-      analyticsMock.expects('setTransactionId').never();
-      analyticsMock.expects('addLabels').never();
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.EVENT_PAYMENT_FAILED,
-          false,
-          getEventParams('')
-        )
-        .once();
-      jserrorMock.expects('error').withExactArgs('Pay failed', error).once();
+      const setTransactionIdSpy = vi
+        .spyOn(runtime.analytics(), 'setTransactionId')
+        .mockImplementation(() => {});
+      const addLabelsSpy = vi
+        .spyOn(runtime.analytics(), 'addLabels')
+        .mockImplementation(() => {});
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
+      const errorSpy = vi
+        .spyOn(runtime.jserror(), 'error')
+        .mockImplementation(() => {});
 
-      await expect(responseCallback(Promise.reject(error))).to.be.rejectedWith(
+      await expect(responseCallback(Promise.reject(error))).rejects.toThrow(
         /intentional/
       );
-      expect(startStub).to.not.be.called;
-      expect(triggerPromise).to.exist;
+      expect(startStub).not.toHaveBeenCalled();
+      expect(triggerPromise).toBeTruthy();
+      expect(setTransactionIdSpy).not.toHaveBeenCalled();
+      expect(addLabelsSpy).not.toHaveBeenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_PAYMENT_FAILED,
+        false,
+        getEventParams('')
+      );
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith('Pay failed', error);
 
-      await expect(triggerPromise).to.be.rejectedWith(/intentional/);
+      await expect(triggerPromise).rejects.toThrow(/intentional/);
     });
 
     it('should indicate contribution product type if error indicates it', async () => {
       const error = new Error('intentional');
       error.name = 'AbortError';
       error.productType = ProductType.UI_CONTRIBUTION;
-      analyticsMock.expects('setTransactionId').never();
-      analyticsMock.expects('addLabels').never();
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.ACTION_USER_CANCELED_PAYFLOW,
-          true,
-          getEventParams('')
-        )
-        .once();
-      callbacksMock
-        .expects('triggerFlowCanceled')
-        .withExactArgs('contribute')
-        .once();
+      const setTransactionIdSpy = vi
+        .spyOn(runtime.analytics(), 'setTransactionId')
+        .mockImplementation(() => {});
+      const addLabelsSpy = vi
+        .spyOn(runtime.analytics(), 'addLabels')
+        .mockImplementation(() => {});
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
+      const triggerFlowCanceledSpy = vi
+        .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+        .mockImplementation(() => {});
 
       await responseCallback(Promise.reject(error));
 
-      expect(startStub).to.not.be.called;
+      expect(startStub).not.toHaveBeenCalled();
+      expect(setTransactionIdSpy).not.toHaveBeenCalled();
+      expect(addLabelsSpy).not.toHaveBeenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_USER_CANCELED_PAYFLOW,
+        true,
+        getEventParams('')
+      );
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledWith('contribute');
 
-      await expect(triggerPromise).to.be.rejectedWith(/intentional/);
+      await expect(triggerPromise).rejects.toThrow(/intentional/);
     });
 
     it('should indicate time bound pass product type if error indicates it', async () => {
       const error = new Error('intentional');
       error.name = 'AbortError';
       error.productType = ProductType.TIME_BOUND_PASS;
-      analyticsMock.expects('setTransactionId').never();
-      analyticsMock.expects('addLabels').never();
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.ACTION_USER_CANCELED_PAYFLOW,
-          true,
-          getEventParams('')
-        )
-        .once();
-      callbacksMock
-        .expects('triggerFlowCanceled')
-        .withExactArgs('timeBoundPass')
-        .once();
+      const setTransactionIdSpy = vi
+        .spyOn(runtime.analytics(), 'setTransactionId')
+        .mockImplementation(() => {});
+      const addLabelsSpy = vi
+        .spyOn(runtime.analytics(), 'addLabels')
+        .mockImplementation(() => {});
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
+      const triggerFlowCanceledSpy = vi
+        .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+        .mockImplementation(() => {});
 
       await responseCallback(Promise.reject(error));
 
-      expect(startStub).to.not.be.called;
+      expect(startStub).not.toHaveBeenCalled();
+      expect(setTransactionIdSpy).not.toHaveBeenCalled();
+      expect(addLabelsSpy).not.toHaveBeenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_USER_CANCELED_PAYFLOW,
+        true,
+        getEventParams('')
+      );
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledWith('timeBoundPass');
 
-      await expect(triggerPromise).to.be.rejectedWith(/intentional/);
+      await expect(triggerPromise).rejects.toThrow(/intentional/);
     });
 
     it('should start flow on a correct payment response', async () => {
-      analyticsMock.expects('setTransactionId').never();
-      callbacksMock.expects('triggerFlowCanceled').never();
-      entitlementsManagerMock.expects('blockNextNotification').once();
-      const completeStub = sandbox.stub(PayCompleteFlow.prototype, 'complete');
+      const setTransactionIdSpy = vi
+        .spyOn(runtime.analytics(), 'setTransactionId')
+        .mockImplementation(() => {});
+      const triggerFlowCanceledSpy = vi
+        .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+        .mockImplementation(() => {});
+      const blockNextNotificationSpy = vi
+        .spyOn(runtime.entitlementsManager(), 'blockNextNotification')
+        .mockImplementation(() => {});
+      const completeStub = vi
+        .spyOn(PayCompleteFlow.prototype, 'complete')
+        .mockImplementation(() => {});
 
       await responseCallback(Promise.resolve(INTEGR_DATA_OBJ));
-      expect(startStub).to.be.calledOnce;
-      expect(startStub.args[0][0]).to.be.instanceof(SubscribeResponse);
-      expect(triggerPromise).to.exist;
+      expect(setTransactionIdSpy).not.toHaveBeenCalled();
+      expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+      expect(blockNextNotificationSpy).toHaveBeenCalledTimes(1);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(startStub.mock.calls[0][0]).toBeInstanceOf(SubscribeResponse);
+      expect(triggerPromise).toBeTruthy();
 
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-      expect(response.purchaseData.signature).to.equal('PD_SIG');
-      expect(response.userData.idToken).to.equal(EMPTY_ID_TOK);
-      expect(JSON.parse(response.raw)).to.deep.equal(
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+      expect(response.purchaseData.signature).toBe('PD_SIG');
+      expect(response.userData.idToken).toBe(EMPTY_ID_TOK);
+      expect(JSON.parse(response.raw)).toEqual(
         JSON.parse(atob(INTEGR_DATA_STRING))['swgCallbackData']
       );
-      expect(completeStub).to.not.be.called;
+      expect(completeStub).not.toHaveBeenCalled();
       response.complete();
-      expect(completeStub).to.be.calledOnce;
+      expect(completeStub).toHaveBeenCalledTimes(1);
     });
 
     describe('Transaction IDs', () => {
       it('should log cannot confirm TX ID for redirect case', async () => {
-        analyticsMock
-          .expects('setTransactionId')
-          .withExactArgs('NEW_TRANSACTION_ID')
-          .once();
-
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.EVENT_GPAY_CANNOT_CONFIRM_TX_ID,
-            true,
-            undefined
-          );
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
+        const setTransactionIdSpy = vi
+          .spyOn(runtime.analytics(), 'setTransactionId')
+          .mockImplementation(() => {});
+        const logSwgEventSpy = vi
+          .spyOn(runtime.eventManager(), 'logSwgEvent')
+          .mockImplementation(() => {});
         const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
         data['googleTransactionId'] = 'NEW_TRANSACTION_ID';
 
         await responseCallback(Promise.resolve(data));
         const response = await triggerPromise;
-        expect(response).to.be.instanceof(SubscribeResponse);
-        expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
+        expect(setTransactionIdSpy).toHaveBeenCalledTimes(1);
+        expect(setTransactionIdSpy).toHaveBeenCalledWith('NEW_TRANSACTION_ID');
+        expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_GPAY_CANNOT_CONFIRM_TX_ID,
+          true,
+          undefined
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(response).toBeInstanceOf(SubscribeResponse);
+        expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
       });
 
       it('should log confirm TX ID for non-redirect case', async () => {
         PayCompleteFlow.waitingForPayClient = true;
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(AnalyticsEvent.EVENT_CONFIRM_TX_ID, true, undefined);
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
+        const logSwgEventSpy = vi
+          .spyOn(runtime.eventManager(), 'logSwgEvent')
+          .mockImplementation(() => {});
         const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
         data['googleTransactionId'] = runtime.analytics().getTransactionId();
 
         await responseCallback(Promise.resolve(data));
         const response = await triggerPromise;
-        expect(response).to.be.instanceof(SubscribeResponse);
-        expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
+        expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_CONFIRM_TX_ID,
+          true,
+          undefined
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(response).toBeInstanceOf(SubscribeResponse);
+        expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
       });
 
       it('should log a change in TX ID for non-redirect case', async () => {
@@ -1870,122 +2132,104 @@ describes.realWin('PayCompleteFlow', (env) => {
         const newTxId = 'NEW_TRANSACTION_ID';
         const eventParams = new EventParams();
         eventParams.setGpayTransactionId(newTxId);
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(AnalyticsEvent.EVENT_CHANGED_TX_ID, true, eventParams);
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
+        const logSwgEventSpy = vi
+          .spyOn(runtime.eventManager(), 'logSwgEvent')
+          .mockImplementation(() => {});
         const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
         data['googleTransactionId'] = newTxId;
 
         await responseCallback(Promise.resolve(data));
         const response = await triggerPromise;
-        expect(response).to.be.instanceof(SubscribeResponse);
-        expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
+        expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_CHANGED_TX_ID,
+          true,
+          eventParams
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(response).toBeInstanceOf(SubscribeResponse);
+        expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
       });
 
       it('log no TX ID from gPay and that logging has occured', async () => {
         PayCompleteFlow.waitingForPayClient = true;
         const eventParams = new EventParams();
         eventParams.setHadLogged(true);
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(AnalyticsEvent.EVENT_GPAY_NO_TX_ID, true, eventParams);
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
+        const logSwgEventSpy = vi
+          .spyOn(runtime.eventManager(), 'logSwgEvent')
+          .mockImplementation(() => {});
         const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
 
         await responseCallback(Promise.resolve(data));
         const response = await triggerPromise;
-        expect(response).to.be.instanceof(SubscribeResponse);
-        expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
+        expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_GPAY_NO_TX_ID,
+          true,
+          eventParams
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(response).toBeInstanceOf(SubscribeResponse);
+        expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
       });
 
       it('log no TX ID from gPay and that logging has not occured', async () => {
         const eventParams = new EventParams();
         eventParams.setHadLogged(false);
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(AnalyticsEvent.EVENT_GPAY_NO_TX_ID, true, eventParams);
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
-        eventManagerMock
-          .expects('logSwgEvent')
-          .withExactArgs(
-            AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
-            true,
-            getEventParams('', SubscriptionFlows.SUBSCRIBE)
-          );
+        const logSwgEventSpy = vi
+          .spyOn(runtime.eventManager(), 'logSwgEvent')
+          .mockImplementation(() => {});
         const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
 
         await responseCallback(Promise.resolve(data));
         const response = await triggerPromise;
-        expect(response).to.be.instanceof(SubscribeResponse);
-        expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
+        expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_GPAY_NO_TX_ID,
+          true,
+          eventParams
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(logSwgEventSpy).toHaveBeenCalledWith(
+          AnalyticsEvent.EVENT_SUBSCRIPTION_PAYMENT_COMPLETE,
+          true,
+          getEventParams('', SubscriptionFlows.SUBSCRIBE)
+        );
+        expect(response).toBeInstanceOf(SubscribeResponse);
+        expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
       });
     });
 
     it('should log EVENT_PAY_PAYMENT_COMPLETE with useUpdatedOfferFlows config', async () => {
       PayCompleteFlow.waitingForPayClient = true;
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .returns(
-          Promise.resolve(new ClientConfig({useUpdatedOfferFlows: true}))
-        );
-
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(AnalyticsEvent.EVENT_CONFIRM_TX_ID, true, undefined);
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.EVENT_PAY_PAYMENT_COMPLETE,
-          true,
-          getEventParams('')
-        );
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-          true,
-          getEventParams('', SubscriptionFlows.CONTRIBUTE)
-        );
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.EVENT_CONTRIBUTION_PAYMENT_COMPLETE,
-          true,
-          getEventParams('', SubscriptionFlows.CONTRIBUTE)
-        );
+      const getClientConfigSpy = vi
+        .spyOn(runtime.clientConfigManager(), 'getClientConfig')
+        .mockResolvedValue(new ClientConfig({useUpdatedOfferFlows: true}));
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
 
       const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
       data['googleTransactionId'] = runtime.analytics().getTransactionId();
@@ -1995,30 +2239,38 @@ describes.realWin('PayCompleteFlow', (env) => {
       };
       await responseCallback(Promise.resolve(data));
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.productType).to.equal(ProductType.UI_CONTRIBUTION);
-      expect(response.productType).to.equal(ProductType.UI_CONTRIBUTION);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(4);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_CONFIRM_TX_ID,
+        true,
+        undefined
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_PAY_PAYMENT_COMPLETE,
+        true,
+        getEventParams('')
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+        true,
+        getEventParams('', SubscriptionFlows.CONTRIBUTE)
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_CONTRIBUTION_PAYMENT_COMPLETE,
+        true,
+        getEventParams('', SubscriptionFlows.CONTRIBUTE)
+      );
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.productType).toBe(ProductType.UI_CONTRIBUTION);
+      expect(response.productType).toBe(ProductType.UI_CONTRIBUTION);
     });
 
     it('should log ACTION_PAYMENT_COMPLETE with time bound pass param', async () => {
       PayCompleteFlow.waitingForPayClient = true;
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(AnalyticsEvent.EVENT_CONFIRM_TX_ID, true, undefined);
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-          true,
-          getEventParams('', SubscriptionFlows.TIME_BOUND_PASS)
-        );
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.EVENT_TIME_BOUND_PASS_PAYMENT_COMPLETE,
-          true,
-          getEventParams('', SubscriptionFlows.TIME_BOUND_PASS)
-        );
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
 
       const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
       data['googleTransactionId'] = runtime.analytics().getTransactionId();
@@ -2028,29 +2280,31 @@ describes.realWin('PayCompleteFlow', (env) => {
       };
       await responseCallback(Promise.resolve(data));
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.productType).to.equal(ProductType.TIME_BOUND_PASS);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_CONFIRM_TX_ID,
+        true,
+        undefined
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+        true,
+        getEventParams('', SubscriptionFlows.TIME_BOUND_PASS)
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_TIME_BOUND_PASS_PAYMENT_COMPLETE,
+        true,
+        getEventParams('', SubscriptionFlows.TIME_BOUND_PASS)
+      );
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.productType).toBe(ProductType.TIME_BOUND_PASS);
     });
 
     it('should log ACTION_PAYMENT_COMPLETE with contribution param', async () => {
       PayCompleteFlow.waitingForPayClient = true;
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(AnalyticsEvent.EVENT_CONFIRM_TX_ID, true, undefined);
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-          true,
-          getEventParams('', SubscriptionFlows.CONTRIBUTE)
-        );
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.EVENT_CONTRIBUTION_PAYMENT_COMPLETE,
-          true,
-          getEventParams('', SubscriptionFlows.CONTRIBUTE)
-        );
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
 
       const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
       data['googleTransactionId'] = runtime.analytics().getTransactionId();
@@ -2060,29 +2314,31 @@ describes.realWin('PayCompleteFlow', (env) => {
       };
       await responseCallback(Promise.resolve(data));
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.productType).to.equal(ProductType.UI_CONTRIBUTION);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_CONFIRM_TX_ID,
+        true,
+        undefined
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+        true,
+        getEventParams('', SubscriptionFlows.CONTRIBUTE)
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_CONTRIBUTION_PAYMENT_COMPLETE,
+        true,
+        getEventParams('', SubscriptionFlows.CONTRIBUTE)
+      );
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.productType).toBe(ProductType.UI_CONTRIBUTION);
     });
 
     it('should log EVENT_SUBSCRIPTION_PLAN_CHANGE_COMPLETE when oldSku is present', async () => {
       PayCompleteFlow.waitingForPayClient = true;
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(AnalyticsEvent.EVENT_CONFIRM_TX_ID, true, undefined);
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
-          true,
-          getEventParams('', SubscriptionFlows.SUBSCRIBE)
-        );
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.EVENT_SUBSCRIPTION_PLAN_CHANGE_COMPLETE,
-          true,
-          getEventParams('', SubscriptionFlows.SUBSCRIBE)
-        );
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
 
       const data = Object.assign({}, INTEGR_DATA_OBJ_DECODED);
       data['googleTransactionId'] = runtime.analytics().getTransactionId();
@@ -2092,63 +2348,100 @@ describes.realWin('PayCompleteFlow', (env) => {
       };
       await responseCallback(Promise.resolve(data));
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.productType).to.equal(ProductType.SUBSCRIPTION);
-      expect(response.oldSku).to.equal('sku_to_replace');
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_CONFIRM_TX_ID,
+        true,
+        undefined
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
+        true,
+        getEventParams('', SubscriptionFlows.SUBSCRIBE)
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_SUBSCRIPTION_PLAN_CHANGE_COMPLETE,
+        true,
+        getEventParams('', SubscriptionFlows.SUBSCRIBE)
+      );
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.productType).toBe(ProductType.SUBSCRIPTION);
+      expect(response.oldSku).toBe('sku_to_replace');
     });
 
     it('should start flow on correct payment response w/o entitlements', async () => {
       // TODO(dvoytenko, #400): cleanup once entitlements is launched.
-      callbacksMock.expects('triggerFlowCanceled').never();
-      entitlementsManagerMock.expects('blockNextNotification').once();
-      const completeStub = sandbox.stub(PayCompleteFlow.prototype, 'complete');
+      const triggerFlowCanceledSpy = vi
+        .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+        .mockImplementation(() => {});
+      const blockNextNotificationSpy = vi
+        .spyOn(runtime.entitlementsManager(), 'blockNextNotification')
+        .mockImplementation(() => {});
+      const completeStub = vi
+        .spyOn(PayCompleteFlow.prototype, 'complete')
+        .mockImplementation(() => {});
       const result = INTEGR_DATA_OBJ_NO_ENTITLEMENTS;
 
       await responseCallback(Promise.resolve(result));
-      expect(startStub).to.be.calledOnce;
-      expect(startStub.args[0][0]).to.be.instanceof(SubscribeResponse);
-      expect(triggerPromise).to.exist;
+      expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+      expect(blockNextNotificationSpy).toHaveBeenCalledTimes(1);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(startStub.mock.calls[0][0]).toBeInstanceOf(SubscribeResponse);
+      expect(triggerPromise).toBeTruthy();
 
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-      expect(response.purchaseData.signature).to.equal('PD_SIG');
-      expect(response.userData.idToken).to.equal(EMPTY_ID_TOK);
-      expect(JSON.parse(response.raw)).to.deep.equal(
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+      expect(response.purchaseData.signature).toBe('PD_SIG');
+      expect(response.userData.idToken).toBe(EMPTY_ID_TOK);
+      expect(JSON.parse(response.raw)).toEqual(
         JSON.parse(atob(INTEGR_DATA_STRING_NO_ENTITLEMENTS))['swgCallbackData']
       );
-      expect(completeStub).to.not.be.called;
+      expect(completeStub).not.toHaveBeenCalled();
       response.complete();
-      expect(completeStub).to.be.calledOnce;
+      expect(completeStub).toHaveBeenCalledTimes(1);
     });
 
     it('should start flow on correct payment response as decoded obj', async () => {
-      analyticsMock.expects('setTransactionId').never();
-      const completeStub = sandbox.stub(PayCompleteFlow.prototype, 'complete');
+      const setTransactionIdSpy = vi
+        .spyOn(runtime.analytics(), 'setTransactionId')
+        .mockImplementation(() => {});
+      const completeStub = vi
+        .spyOn(PayCompleteFlow.prototype, 'complete')
+        .mockImplementation(() => {});
       const result = INTEGR_DATA_OBJ_DECODED;
 
       await responseCallback(Promise.resolve(result));
-      expect(startStub).to.be.calledOnce;
-      expect(triggerPromise).to.exist;
+      expect(setTransactionIdSpy).not.toHaveBeenCalled();
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(triggerPromise).toBeTruthy();
 
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-      expect(response.purchaseData.signature).to.equal('PD_SIG');
-      expect(response.userData.idToken).to.equal(EMPTY_ID_TOK);
-      expect(JSON.parse(response.raw)).to.deep.equal(
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+      expect(response.purchaseData.signature).toBe('PD_SIG');
+      expect(response.userData.idToken).toBe(EMPTY_ID_TOK);
+      expect(JSON.parse(response.raw)).toEqual(
         JSON.parse(atob(INTEGR_DATA_STRING))['swgCallbackData']
       );
-      expect(completeStub).to.not.be.called;
+      expect(completeStub).not.toHaveBeenCalled();
       response.complete();
-      expect(completeStub).to.be.calledOnce;
+      expect(completeStub).toHaveBeenCalledTimes(1);
     });
 
     it('should start flow with data from request', async () => {
-      analyticsMock.expects('setTransactionId').never();
-      callbacksMock.expects('triggerFlowCanceled').never();
-      entitlementsManagerMock.expects('blockNextNotification').once();
-      const completeStub = sandbox.stub(PayCompleteFlow.prototype, 'complete');
+      const setTransactionIdSpy = vi
+        .spyOn(runtime.analytics(), 'setTransactionId')
+        .mockImplementation(() => {});
+      const triggerFlowCanceledSpy = vi
+        .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+        .mockImplementation(() => {});
+      const blockNextNotificationSpy = vi
+        .spyOn(runtime.entitlementsManager(), 'blockNextNotification')
+        .mockImplementation(() => {});
+      const completeStub = vi
+        .spyOn(PayCompleteFlow.prototype, 'complete')
+        .mockImplementation(() => {});
 
       const data = Object.assign({}, INTEGR_DATA_OBJ);
       data['paymentRequest'] = {
@@ -2157,52 +2450,61 @@ describes.realWin('PayCompleteFlow', (env) => {
       };
 
       await responseCallback(Promise.resolve(data));
-      expect(startStub).to.be.calledOnce;
-      expect(startStub.args[0][0]).to.be.instanceof(SubscribeResponse);
-      expect(triggerPromise).to.exist;
+      expect(setTransactionIdSpy).not.toHaveBeenCalled();
+      expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+      expect(blockNextNotificationSpy).toHaveBeenCalledTimes(1);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(startStub.mock.calls[0][0]).toBeInstanceOf(SubscribeResponse);
+      expect(triggerPromise).toBeTruthy();
 
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.productType).to.equal(ProductType.UI_CONTRIBUTION);
-      expect(response.oldSku).to.equal('sku_to_replace');
-      expect(completeStub).to.not.be.called;
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.productType).toBe(ProductType.UI_CONTRIBUTION);
+      expect(response.oldSku).toBe('sku_to_replace');
+      expect(completeStub).not.toHaveBeenCalled();
       response.complete();
-      expect(completeStub).to.be.calledOnce;
+      expect(completeStub).toHaveBeenCalledTimes(1);
     });
 
     it('should start flow on decoded response w/o entitlements', async () => {
       // TODO(dvoytenko, #400): cleanup once entitlements is launched.
-      const completeStub = sandbox.stub(PayCompleteFlow.prototype, 'complete');
+      const completeStub = vi
+        .spyOn(PayCompleteFlow.prototype, 'complete')
+        .mockImplementation(() => {});
       const result = INTEGR_DATA_OBJ_DECODED_NO_ENTITLEMENTS;
 
       await responseCallback(Promise.resolve(result));
-      expect(startStub).to.be.calledOnce;
-      expect(triggerPromise).to.exist;
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(triggerPromise).toBeTruthy();
 
       const response = await triggerPromise;
-      expect(response).to.be.instanceof(SubscribeResponse);
-      expect(response.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-      expect(response.purchaseData.signature).to.equal('PD_SIG');
-      expect(response.userData.idToken).to.equal(EMPTY_ID_TOK);
-      expect(JSON.parse(response.raw)).to.deep.equal(
+      expect(response).toBeInstanceOf(SubscribeResponse);
+      expect(response.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+      expect(response.purchaseData.signature).toBe('PD_SIG');
+      expect(response.userData.idToken).toBe(EMPTY_ID_TOK);
+      expect(JSON.parse(response.raw)).toEqual(
         JSON.parse(atob(INTEGR_DATA_STRING_NO_ENTITLEMENTS))['swgCallbackData']
       );
-      expect(completeStub).to.not.be.called;
+      expect(completeStub).not.toHaveBeenCalled();
       response.complete();
-      expect(completeStub).to.be.calledOnce;
+      expect(completeStub).toHaveBeenCalledTimes(1);
     });
 
     it('should NOT start flow on cancelation', async () => {
-      analyticsMock.expects('setTransactionId').never();
-      callbacksMock
-        .expects('triggerFlowCanceled')
-        .withExactArgs('subscribe')
-        .once();
+      const setTransactionIdSpy = vi
+        .spyOn(runtime.analytics(), 'setTransactionId')
+        .mockImplementation(() => {});
+      const triggerFlowCanceledSpy = vi
+        .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+        .mockImplementation(() => {});
       const cancel = new DOMException('cancel', 'AbortError');
       responseCallback(Promise.reject(cancel));
 
       await tick(2);
-      expect(startStub).to.not.be.called;
+      expect(startStub).not.toHaveBeenCalled();
+      expect(setTransactionIdSpy).not.toHaveBeenCalled();
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
+      expect(triggerFlowCanceledSpy).toHaveBeenCalledWith('subscribe');
     });
   });
 });
@@ -2217,33 +2519,33 @@ describes.realWin('parseSubscriptionResponse', (env) => {
   });
 
   it('should pass through the callback', () => {
-    const complete = sandbox.spy();
+    const complete = vi.fn();
     const sr = parseSubscriptionResponse(runtime, INTEGR_DATA_STRING, complete);
     sr.complete();
-    expect(complete).to.be.calledOnce;
+    expect(complete).toHaveBeenCalledTimes(1);
   });
 
   it('should pass through the callback w/o entitlements', () => {
     // TODO(dvoytenko, #400): cleanup once entitlements is launched everywhere.
-    const complete = sandbox.spy();
+    const complete = vi.fn();
     const sr = parseSubscriptionResponse(
       runtime,
       INTEGR_DATA_STRING_NO_ENTITLEMENTS,
       complete
     );
     sr.complete();
-    expect(complete).to.be.calledOnce;
+    expect(complete).toHaveBeenCalledTimes(1);
   });
 
   it('should parse a string response', () => {
     const sr = parseSubscriptionResponse(runtime, INTEGR_DATA_STRING);
-    expect(JSON.parse(sr.raw)).to.deep.equal(
+    expect(JSON.parse(sr.raw)).toEqual(
       JSON.parse(atob(INTEGR_DATA_STRING))['swgCallbackData']
     );
-    expect(sr.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-    expect(sr.purchaseData.signature).to.equal('PD_SIG');
-    expect(sr.userData.idToken).to.equal(EMPTY_ID_TOK);
-    expect(sr.entitlements.raw).to.equal(ENTITLEMENTS_JWT);
+    expect(sr.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+    expect(sr.purchaseData.signature).toBe('PD_SIG');
+    expect(sr.userData.idToken).toBe(EMPTY_ID_TOK);
+    expect(sr.entitlements.raw).toBe(ENTITLEMENTS_JWT);
   });
 
   it('should parse a string response w/o entitlements', () => {
@@ -2252,26 +2554,26 @@ describes.realWin('parseSubscriptionResponse', (env) => {
       runtime,
       INTEGR_DATA_STRING_NO_ENTITLEMENTS
     );
-    expect(JSON.parse(sr.raw)).to.deep.equal(
+    expect(JSON.parse(sr.raw)).toEqual(
       JSON.parse(atob(INTEGR_DATA_STRING_NO_ENTITLEMENTS))['swgCallbackData']
     );
-    expect(sr.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-    expect(sr.purchaseData.signature).to.equal('PD_SIG');
-    expect(sr.userData.idToken).to.equal(EMPTY_ID_TOK);
-    expect(sr.entitlements).to.be.null;
+    expect(sr.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+    expect(sr.purchaseData.signature).toBe('PD_SIG');
+    expect(sr.userData.idToken).toBe(EMPTY_ID_TOK);
+    expect(sr.entitlements).toBeNull();
   });
 
   it('should parse a json response', () => {
     const sr = parseSubscriptionResponse(runtime, INTEGR_DATA_OBJ);
-    expect(JSON.parse(sr.raw)).to.deep.equal(
+    expect(JSON.parse(sr.raw)).toEqual(
       JSON.parse(atob(INTEGR_DATA_STRING))['swgCallbackData']
     );
-    expect(sr.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-    expect(sr.purchaseData.signature).to.equal('PD_SIG');
-    expect(sr.userData.idToken).to.equal(EMPTY_ID_TOK);
-    expect(sr.entitlements.raw).to.equal(ENTITLEMENTS_JWT);
-    expect(sr.productType).to.equal(ProductType.SUBSCRIPTION);
-    expect(sr.oldSku).to.be.null;
+    expect(sr.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+    expect(sr.purchaseData.signature).toBe('PD_SIG');
+    expect(sr.userData.idToken).toBe(EMPTY_ID_TOK);
+    expect(sr.entitlements.raw).toBe(ENTITLEMENTS_JWT);
+    expect(sr.productType).toBe(ProductType.SUBSCRIPTION);
+    expect(sr.oldSku).toBeNull();
   });
 
   it('should parse a json response w/o entitlements', () => {
@@ -2280,24 +2582,24 @@ describes.realWin('parseSubscriptionResponse', (env) => {
       runtime,
       INTEGR_DATA_OBJ_NO_ENTITLEMENTS
     );
-    expect(JSON.parse(sr.raw)).to.deep.equal(
+    expect(JSON.parse(sr.raw)).toEqual(
       JSON.parse(atob(INTEGR_DATA_STRING_NO_ENTITLEMENTS))['swgCallbackData']
     );
-    expect(sr.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-    expect(sr.purchaseData.signature).to.equal('PD_SIG');
-    expect(sr.userData.idToken).to.equal(EMPTY_ID_TOK);
-    expect(sr.entitlements).to.be.null;
+    expect(sr.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+    expect(sr.purchaseData.signature).toBe('PD_SIG');
+    expect(sr.userData.idToken).toBe(EMPTY_ID_TOK);
+    expect(sr.entitlements).toBeNull();
   });
 
   it('should parse a decoded json response', () => {
     const sr = parseSubscriptionResponse(runtime, INTEGR_DATA_OBJ_DECODED);
-    expect(JSON.parse(sr.raw)).to.deep.equal(
+    expect(JSON.parse(sr.raw)).toEqual(
       JSON.parse(atob(INTEGR_DATA_STRING))['swgCallbackData']
     );
-    expect(sr.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-    expect(sr.purchaseData.signature).to.equal('PD_SIG');
-    expect(sr.userData.idToken).to.equal(EMPTY_ID_TOK);
-    expect(sr.entitlements.raw).to.equal(ENTITLEMENTS_JWT);
+    expect(sr.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+    expect(sr.purchaseData.signature).toBe('PD_SIG');
+    expect(sr.userData.idToken).toBe(EMPTY_ID_TOK);
+    expect(sr.entitlements.raw).toBe(ENTITLEMENTS_JWT);
   });
 
   it('should parse a decoded json response w/o entitlements', () => {
@@ -2306,13 +2608,13 @@ describes.realWin('parseSubscriptionResponse', (env) => {
       runtime,
       INTEGR_DATA_OBJ_DECODED_NO_ENTITLEMENTS
     );
-    expect(JSON.parse(sr.raw)).to.deep.equal(
+    expect(JSON.parse(sr.raw)).toEqual(
       JSON.parse(atob(INTEGR_DATA_STRING_NO_ENTITLEMENTS))['swgCallbackData']
     );
-    expect(sr.purchaseData.raw).to.equal('{"orderId":"ORDER"}');
-    expect(sr.purchaseData.signature).to.equal('PD_SIG');
-    expect(sr.userData.idToken).to.equal(EMPTY_ID_TOK);
-    expect(sr.entitlements).to.be.null;
+    expect(sr.purchaseData.raw).toBe('{"orderId":"ORDER"}');
+    expect(sr.purchaseData.signature).toBe('PD_SIG');
+    expect(sr.userData.idToken).toBe(EMPTY_ID_TOK);
+    expect(sr.entitlements).toBeNull();
   });
 
   it('should parse productType and oldSku', () => {
@@ -2322,16 +2624,16 @@ describes.realWin('parseSubscriptionResponse', (env) => {
       'i': {'productType': ProductType.UI_CONTRIBUTION},
     };
     const sr = parseSubscriptionResponse(runtime, data);
-    expect(sr.productType).to.equal(ProductType.UI_CONTRIBUTION);
-    expect(sr.oldSku).to.equal('sku_to_replace');
+    expect(sr.productType).toBe(ProductType.UI_CONTRIBUTION);
+    expect(sr.oldSku).toBe('sku_to_replace');
   });
 
   it('handles missing "swg" and "i" objects', () => {
     const data = Object.assign({}, INTEGR_DATA_OBJ);
     data['paymentRequest'] = {};
     const sr = parseSubscriptionResponse(runtime, data);
-    expect(sr.productType).to.equal(ProductType.SUBSCRIPTION);
-    expect(sr.oldSku).to.be.null;
+    expect(sr.productType).toBe(ProductType.SUBSCRIPTION);
+    expect(sr.oldSku).toBeNull();
   });
 
   it('parses productType when paymentRequest is not present', () => {
@@ -2340,11 +2642,11 @@ describes.realWin('parseSubscriptionResponse', (env) => {
 
     const response = parseSubscriptionResponse(runtime, data);
 
-    expect(response.productType).to.equal(ProductType.UI_CONTRIBUTION);
+    expect(response.productType).toBe(ProductType.UI_CONTRIBUTION);
   });
 
   it('should throw error', () => {
-    expect(() => parseSubscriptionResponse(runtime, null)).to.throw(
+    expect(() => parseSubscriptionResponse(runtime, null)).toThrow(
       'unexpected payment response'
     );
   });
@@ -2357,29 +2659,29 @@ describes.realWin('parseSubscriptionResponse', (env) => {
       'dmF0YXIvdGVzdCIsImdpdmVuX25hbWUiOiJUZXN0IiwiZmFtaWx5X25hbWUiOiJPbmU' +
       'ifQ.SIG';
     const ud = parseUserData({idToken});
-    expect(ud.idToken).to.equal(idToken);
-    expect(ud.id).to.equal('12345');
-    expect(ud.email).to.equal(USER_EMAIL);
-    expect(ud.emailVerified).to.be.true;
-    expect(ud.name).to.equal('Test One');
-    expect(ud.givenName).to.equal('Test');
-    expect(ud.familyName).to.equal('One');
-    expect(ud.pictureUrl).to.equal('https://example.org/avatar/test');
+    expect(ud.idToken).toBe(idToken);
+    expect(ud.id).toBe('12345');
+    expect(ud.email).toBe(USER_EMAIL);
+    expect(ud.emailVerified).toBe(true);
+    expect(ud.name).toBe('Test One');
+    expect(ud.givenName).toBe('Test');
+    expect(ud.familyName).toBe('One');
+    expect(ud.pictureUrl).toBe('https://example.org/avatar/test');
   });
 
   it('should return null for bad token', () => {
-    expect(parseUserData({})).to.be.null;
+    expect(parseUserData({})).toBeNull();
   });
 
   it('should parse absent entitlements', () => {
-    expect(parseEntitlements(runtime, {})).to.be.null;
+    expect(parseEntitlements(runtime, {})).toBeNull();
   });
 
   it('should parse complete entitlements', () => {
     const ent = parseEntitlements(runtime, {
       'signedEntitlements': ENTITLEMENTS_JWT,
     });
-    expect(ent.raw).to.equal(ENTITLEMENTS_JWT);
-    expect(ent.entitlements[0].source).to.equal('TEST');
+    expect(ent.raw).toBe(ENTITLEMENTS_JWT);
+    expect(ent.entitlements[0].source).toBe('TEST');
   });
 });

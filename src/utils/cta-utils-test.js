@@ -54,50 +54,52 @@ describes.realWin('CTA utils', (env) => {
   beforeEach(() => {
     deps = new MockDeps();
     win = Object.assign({}, env.win, {});
-    sandbox.stub(deps, 'win').returns(win);
+    vi.spyOn(deps, 'win').mockReturnValue(win);
     doc = new GlobalDoc(win);
-    sandbox.stub(deps, 'doc').returns(doc);
-    sandbox
-      .stub(deps, 'clientConfigManager')
-      .returns({getLanguage: () => 'en'});
+    vi.spyOn(deps, 'doc').mockReturnValue(doc);
+    vi.spyOn(deps, 'clientConfigManager').mockReturnValue({
+      getLanguage: () => 'en',
+    });
   });
 
   describe('showAlreadyOptedInToast', () => {
     it('shows basic toast for regwall', () => {
-      toastOpenStub = sandbox
-        .stub(Toast.prototype, 'open')
-        .callsFake(function () {
+      toastOpenStub = vi
+        .spyOn(Toast.prototype, 'open')
+        .mockImplementation(function () {
           toast = this;
         });
 
       showAlreadyOptedInToast('TYPE_REGISTRATION_WALL', 'en', deps);
 
-      expect(toastOpenStub).to.be.called;
-      expect(toast).not.to.be.null;
-      expect(toast.src_).to.contain('flavor=basic');
+      expect(toastOpenStub).toHaveBeenCalled();
+      expect(toast).not.toBeNull();
+      expect(toast.src_).toContain('flavor=basic');
     });
 
     it('shows custom toast for newsletter', () => {
-      toastOpenStub = sandbox
-        .stub(Toast.prototype, 'open')
-        .callsFake(function () {
+      toastOpenStub = vi
+        .spyOn(Toast.prototype, 'open')
+        .mockImplementation(function () {
           toast = this;
         });
 
       showAlreadyOptedInToast('TYPE_NEWSLETTER_SIGNUP', 'en', deps);
 
-      expect(toastOpenStub).to.be.called;
-      expect(toast).not.to.be.null;
-      expect(toast.src_).to.contain('flavor=custom');
-      expect(decodeURI(toast.src_)).to.contain('You have signed up before.');
+      expect(toastOpenStub).toHaveBeenCalled();
+      expect(toast).not.toBeNull();
+      expect(toast.src_).toContain('flavor=custom');
+      expect(decodeURI(toast.src_)).toContain('You have signed up before.');
     });
 
     it('show no toast if other types', () => {
-      const toastOpenStub = sandbox.stub(Toast.prototype, 'open');
+      const toastOpenStub = vi
+        .spyOn(Toast.prototype, 'open')
+        .mockImplementation(() => {});
 
       showAlreadyOptedInToast('TYPE_REWARDED_SURVEY', 'en', deps);
 
-      expect(toastOpenStub).not.to.be.called;
+      expect(toastOpenStub).not.toHaveBeenCalled();
     });
   });
 
@@ -120,7 +122,7 @@ describes.realWin('CTA utils', (env) => {
         pageConfig
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/contributionsiframe?_=_'
       );
     });
@@ -134,17 +136,18 @@ describes.realWin('CTA utils', (env) => {
         pageConfig
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1'
       );
     });
 
     it('returns url with language setting', () => {
       const clientConfig = new ClientConfig({useUpdatedOfferFlows: true});
-      sandbox
-        .stub(clientConfigManager, 'shouldForceLangInIframes')
-        .resolves(true);
-      sandbox.stub(clientConfigManager, 'getLanguage').returns('fr-CA');
+      vi.spyOn(
+        clientConfigManager,
+        'shouldForceLangInIframes'
+      ).mockResolvedValue(true);
+      vi.spyOn(clientConfigManager, 'getLanguage').mockReturnValue('fr-CA');
 
       const result = getContributionsUrl(
         clientConfig,
@@ -152,7 +155,7 @@ describes.realWin('CTA utils', (env) => {
         pageConfig
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&hl=fr-CA'
       );
     });
@@ -168,17 +171,18 @@ describes.realWin('CTA utils', (env) => {
         /* isInlineCta */ true
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE'
       );
     });
 
     it('returns url with inline cta mode and language setting', () => {
       const clientConfig = new ClientConfig({useUpdatedOfferFlows: true});
-      sandbox
-        .stub(clientConfigManager, 'shouldForceLangInIframes')
-        .resolves(true);
-      sandbox.stub(clientConfigManager, 'getLanguage').returns('fr-CA');
+      vi.spyOn(
+        clientConfigManager,
+        'shouldForceLangInIframes'
+      ).mockResolvedValue(true);
+      vi.spyOn(clientConfigManager, 'getLanguage').mockReturnValue('fr-CA');
 
       const result = getContributionsUrl(
         clientConfig,
@@ -188,7 +192,7 @@ describes.realWin('CTA utils', (env) => {
         /* isInlineCta */ true
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&hl=fr-CA&ctaMode=CTA_MODE_INLINE'
       );
     });
@@ -205,7 +209,7 @@ describes.realWin('CTA utils', (env) => {
         pageConfig
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&purchaseUnavailableRegion=true'
       );
     });
@@ -220,7 +224,7 @@ describes.realWin('CTA utils', (env) => {
         'test_config_id'
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&configurationId=test_config_id'
       );
     });
@@ -237,77 +241,77 @@ describes.realWin('CTA utils', (env) => {
         'https://example.com'
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&origin=https%3A%2F%2Fexample.com'
       );
     });
   });
 
   describe('startContributionPayFlow', () => {
-    let analyticsMock;
+    let analyticsService;
 
     beforeEach(() => {
       const eventManager = new ClientEventManager(Promise.resolve());
-      sandbox.stub(deps, 'eventManager').returns(eventManager);
+      vi.spyOn(deps, 'eventManager').mockReturnValue(eventManager);
       const pageConfig = new PageConfig(productId, true);
-      sandbox.stub(deps, 'pageConfig').returns(pageConfig);
-      const analyticsService = new AnalyticsService(deps);
-      analyticsMock = sandbox.mock(analyticsService);
-      sandbox.stub(deps, 'analytics').returns(analyticsService);
+      vi.spyOn(deps, 'pageConfig').mockReturnValue(pageConfig);
+      analyticsService = new AnalyticsService(deps);
+      vi.spyOn(deps, 'analytics').mockReturnValue(analyticsService);
     });
 
     it('calls PayStartFlow with right params', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
       skuSelected.setOneTime(true);
-      analyticsMock
-        .expects('removeLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const removeLabelsSpy = vi
+        .spyOn(analyticsService, 'removeLabels')
+        .mockImplementation(() => {});
 
       startContributionPayFlow(deps, skuSelected, /* isInlineCta */ false);
 
-      expect(payStub).to.be.calledOnce;
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-        .true;
-      expect(payStub.getCalls()[0].thisValue.isInlineCta_).to.be.false;
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
+      expect(payStub.mock.contexts[0].subscriptionRequest_.oneTime).toBe(true);
+      expect(payStub.mock.contexts[0].isInlineCta_).toBe(false);
+      expect(removeLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(removeLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('calls PayStartFlow with right params for inline CTA', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
       skuSelected.setOneTime(true);
-      analyticsMock
-        .expects('addLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const addLabelsSpy = vi
+        .spyOn(analyticsService, 'addLabels')
+        .mockImplementation(() => {});
 
       startContributionPayFlow(deps, skuSelected, /* isInlineCta */ true);
 
-      expect(payStub).to.be.calledOnce;
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-        .true;
-      expect(payStub.getCalls()[0].thisValue.isInlineCta_).to.be.true;
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
+      expect(payStub.mock.contexts[0].subscriptionRequest_.oneTime).toBe(true);
+      expect(payStub.mock.contexts[0].isInlineCta_).toBe(true);
+      expect(addLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(addLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('calls PayStartFlow with right configId params', async () => {
       const configId = 'test_config_id';
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
       skuSelected.setOneTime(true);
-      analyticsMock
-        .expects('addLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const addLabelsSpy = vi
+        .spyOn(analyticsService, 'addLabels')
+        .mockImplementation(() => {});
 
       startContributionPayFlow(
         deps,
@@ -316,146 +320,149 @@ describes.realWin('CTA utils', (env) => {
         configId
       );
 
-      expect(payStub).to.be.calledOnce;
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-        .true;
-      expect(payStub.getCalls()[0].thisValue.isInlineCta_).to.be.true;
-      expect(payStub.getCalls()[0].thisValue.configId_).to.equal(configId);
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
+      expect(payStub.mock.contexts[0].subscriptionRequest_.oneTime).toBe(true);
+      expect(payStub.mock.contexts[0].isInlineCta_).toBe(true);
+      expect(payStub.mock.contexts[0].configId_).toBe(configId);
+      expect(addLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(addLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('does not set oneTime param for contribution if SkuSelectedResponse has oneTime as false', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
       skuSelected.setOneTime(false);
-      analyticsMock
-        .expects('removeLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const removeLabelsSpy = vi
+        .spyOn(analyticsService, 'removeLabels')
+        .mockImplementation(() => {});
 
       startContributionPayFlow(deps, skuSelected, /* isInlineCta */ false);
 
-      expect(payStub).to.be.calledOnce;
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
       expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-        .undefined;
-      analyticsMock.verify();
+        payStub.mock.contexts[0].subscriptionRequest_.oneTime
+      ).toBeUndefined();
+      expect(removeLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(removeLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('does not set oneTime param for contribution if SkuSelectedResponse has oneTime as undefined', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
-      analyticsMock
-        .expects('removeLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const removeLabelsSpy = vi
+        .spyOn(analyticsService, 'removeLabels')
+        .mockImplementation(() => {});
 
       startContributionPayFlow(deps, skuSelected, /* isInlineCta */ false);
 
-      expect(payStub).to.be.calledOnce;
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
       expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-        .undefined;
-      analyticsMock.verify();
+        payStub.mock.contexts[0].subscriptionRequest_.oneTime
+      ).toBeUndefined();
+      expect(removeLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(removeLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
   });
 
   describe('startSubscriptionPayFlow', () => {
-    let analyticsMock;
-    let eventManagerMock;
+    let analyticsService;
+    let eventManager;
 
     beforeEach(() => {
-      const eventManager = new ClientEventManager(Promise.resolve());
-      eventManagerMock = sandbox.mock(eventManager);
-      sandbox.stub(deps, 'eventManager').returns(eventManager);
+      eventManager = new ClientEventManager(Promise.resolve());
+      vi.spyOn(deps, 'eventManager').mockReturnValue(eventManager);
       const pageConfig = new PageConfig(productId, true);
-      sandbox.stub(deps, 'pageConfig').returns(pageConfig);
-      const analyticsService = new AnalyticsService(deps);
-      analyticsMock = sandbox.mock(analyticsService);
-      sandbox.stub(deps, 'analytics').returns(analyticsService);
+      vi.spyOn(deps, 'pageConfig').mockReturnValue(pageConfig);
+      analyticsService = new AnalyticsService(deps);
+      vi.spyOn(deps, 'analytics').mockReturnValue(analyticsService);
     });
 
     it('calls PayStartFlow with right params', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
       skuSelected.setOldSku('sku2');
-      analyticsMock.expects('setSku').withExactArgs('sku2').once();
-      analyticsMock
-        .expects('removeLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const setSkuSpy = vi
+        .spyOn(analyticsService, 'setSku')
+        .mockImplementation(() => {});
+      const removeLabelsSpy = vi
+        .spyOn(analyticsService, 'removeLabels')
+        .mockImplementation(() => {});
 
       startSubscriptionPayFlow(deps, skuSelected);
 
-      expect(payStub).to.be.calledOnce;
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.oldSku
-      ).to.equal('sku2');
-      expect(payStub.getCalls()[0].thisValue.isInlineCta_).to.be.false;
-      analyticsMock.verify();
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
+      expect(payStub.mock.contexts[0].subscriptionRequest_.oldSku).toBe('sku2');
+      expect(payStub.mock.contexts[0].isInlineCta_).toBe(false);
+      expect(setSkuSpy).toHaveBeenCalledTimes(1);
+      expect(setSkuSpy).toHaveBeenCalledWith('sku2');
+      expect(removeLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(removeLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('logs offer selection event', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(
-          AnalyticsEvent.ACTION_OFFER_SELECTED,
-          true,
-          new EventParams([, , , , 'sku1', , , , , , , CtaMode.CTA_MODE_POPUP])
-        )
-        .once();
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockImplementation(() => {});
 
       startSubscriptionPayFlow(deps, skuSelected);
 
-      expect(payStub).to.be.calledOnce;
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_OFFER_SELECTED,
+        true,
+        new EventParams([, , , , 'sku1', , , , , , , CtaMode.CTA_MODE_POPUP])
+      );
     });
 
     it('calls PayStartFlow with right params for inline CTA', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
-      analyticsMock
-        .expects('addLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const addLabelsSpy = vi
+        .spyOn(analyticsService, 'addLabels')
+        .mockImplementation(() => {});
 
       startSubscriptionPayFlow(deps, skuSelected, /* isInlineCta */ true);
 
-      expect(payStub).to.be.calledOnce;
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.isInlineCta_).to.be.true;
-      analyticsMock.verify();
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
+      expect(payStub.mock.contexts[0].isInlineCta_).toBe(true);
+      expect(addLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(addLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('calls PayStartFlow with right configId params', async () => {
       const configId = 'test_config_id';
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
-      analyticsMock
-        .expects('addLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const addLabelsSpy = vi
+        .spyOn(analyticsService, 'addLabels')
+        .mockImplementation(() => {});
 
       startSubscriptionPayFlow(
         deps,
@@ -464,79 +471,79 @@ describes.realWin('CTA utils', (env) => {
         configId
       );
 
-      expect(payStub).to.be.calledOnce;
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.isInlineCta_).to.be.true;
-      expect(payStub.getCalls()[0].thisValue.configId_).to.equal(configId);
-      analyticsMock.verify();
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
+      expect(payStub.mock.contexts[0].isInlineCta_).toBe(true);
+      expect(payStub.mock.contexts[0].configId_).toBe(configId);
+      expect(addLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(addLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('calls PayStartFlow with right params for one-time offer', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
       skuSelected.setOneTime(true);
-      analyticsMock
-        .expects('removeLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const removeLabelsSpy = vi
+        .spyOn(analyticsService, 'removeLabels')
+        .mockImplementation(() => {});
 
       startSubscriptionPayFlow(deps, skuSelected);
 
-      expect(payStub).to.be.calledOnce;
-      expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-        .true;
-      expect(payStub.getCalls()[0].thisValue.productType_).to.equal(
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
+      expect(payStub.mock.contexts[0].subscriptionRequest_.oneTime).toBe(true);
+      expect(payStub.mock.contexts[0].productType_).toBe(
         ProductType.SUBSCRIPTION
       );
-      expect(payStub.getCalls()[0].thisValue.isInlineCta_).to.be.false;
-      analyticsMock.verify();
+      expect(payStub.mock.contexts[0].isInlineCta_).toBe(false);
+      expect(removeLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(removeLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('does not set oneTime param for subscription if SkuSelectedResponse has oneTime as false', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
       skuSelected.setOneTime(false);
-      analyticsMock
-        .expects('removeLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const removeLabelsSpy = vi
+        .spyOn(analyticsService, 'removeLabels')
+        .mockImplementation(() => {});
 
       startSubscriptionPayFlow(deps, skuSelected);
 
-      expect(payStub).to.be.calledOnce;
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
       expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-        .undefined;
-      analyticsMock.verify();
+        payStub.mock.contexts[0].subscriptionRequest_.oneTime
+      ).toBeUndefined();
+      expect(removeLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(removeLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
 
     it('does not set oneTime param for subscription if SkuSelectedResponse has oneTime as undefined', async () => {
-      const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
+      const payStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
       const skuSelected = new SkuSelectedResponse();
       skuSelected.setSku('sku1');
-      analyticsMock
-        .expects('removeLabels')
-        .withExactArgs(['CTA_MODE_INLINE'])
-        .once();
+      const removeLabelsSpy = vi
+        .spyOn(analyticsService, 'removeLabels')
+        .mockImplementation(() => {});
 
       startSubscriptionPayFlow(deps, skuSelected);
 
-      expect(payStub).to.be.calledOnce;
+      expect(payStub).toHaveBeenCalledTimes(1);
+      expect(payStub.mock.contexts[0].subscriptionRequest_.skuId).toBe('sku1');
       expect(
-        payStub.getCalls()[0].thisValue.subscriptionRequest_.skuId
-      ).to.equal('sku1');
-      expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-        .undefined;
-      analyticsMock.verify();
+        payStub.mock.contexts[0].subscriptionRequest_.oneTime
+      ).toBeUndefined();
+      expect(removeLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(removeLabelsSpy).toHaveBeenCalledWith(['CTA_MODE_INLINE']);
     });
   });
 
@@ -561,7 +568,7 @@ describes.realWin('CTA utils', (env) => {
         query
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/offersiframe?_=_&useNewOfferCard=1'
       );
     });
@@ -576,17 +583,18 @@ describes.realWin('CTA utils', (env) => {
         query
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1'
       );
     });
 
     it('returns url with language setting', () => {
       const clientConfig = new ClientConfig({useUpdatedOfferFlows: true});
-      sandbox
-        .stub(clientConfigManager, 'shouldForceLangInIframes')
-        .resolves(true);
-      sandbox.stub(clientConfigManager, 'getLanguage').returns('fr-CA');
+      vi.spyOn(
+        clientConfigManager,
+        'shouldForceLangInIframes'
+      ).mockResolvedValue(true);
+      vi.spyOn(clientConfigManager, 'getLanguage').mockReturnValue('fr-CA');
 
       const result = getSubscriptionUrl(
         clientConfig,
@@ -595,7 +603,7 @@ describes.realWin('CTA utils', (env) => {
         query
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&hl=fr-CA'
       );
     });
@@ -613,7 +621,7 @@ describes.realWin('CTA utils', (env) => {
         query
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&purchaseUnavailableRegion=true'
       );
     });
@@ -630,17 +638,18 @@ describes.realWin('CTA utils', (env) => {
         /* isInlineCta */ true
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE'
       );
     });
 
     it('returns url with inline cta mode and language setting', () => {
       const clientConfig = new ClientConfig({useUpdatedOfferFlows: true});
-      sandbox
-        .stub(clientConfigManager, 'shouldForceLangInIframes')
-        .resolves(true);
-      sandbox.stub(clientConfigManager, 'getLanguage').returns('fr-CA');
+      vi.spyOn(
+        clientConfigManager,
+        'shouldForceLangInIframes'
+      ).mockResolvedValue(true);
+      vi.spyOn(clientConfigManager, 'getLanguage').mockReturnValue('fr-CA');
 
       const result = getSubscriptionUrl(
         clientConfig,
@@ -651,7 +660,7 @@ describes.realWin('CTA utils', (env) => {
         /* isInlineCta */ true
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&hl=fr-CA&ctaMode=CTA_MODE_INLINE'
       );
     });
@@ -667,7 +676,7 @@ describes.realWin('CTA utils', (env) => {
         'test_config_id'
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&configurationId=test_config_id'
       );
     });
@@ -685,7 +694,7 @@ describes.realWin('CTA utils', (env) => {
         'https://example.com'
       );
 
-      expect(result).to.equal(
+      expect(result).toBe(
         'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&origin=https%3A%2F%2Fexample.com'
       );
     });
@@ -696,9 +705,9 @@ describes.realWin('CTA utils', (env) => {
 
     beforeEach(() => {
       eventManagerStub = {
-        logSwgEvent: sandbox.stub(),
+        logSwgEvent: vi.fn(),
       };
-      sandbox.stub(deps, 'eventManager').returns(eventManagerStub);
+      vi.spyOn(deps, 'eventManager').mockReturnValue(eventManagerStub);
     });
 
     it('Survey is eligible when gTag logging is eligible', () => {
@@ -712,7 +721,7 @@ describes.realWin('CTA utils', (env) => {
         {}
       );
 
-      expect(isEligible).to.be.true;
+      expect(isEligible).toBe(true);
     });
 
     it('Survey is eligible when GA logging is eligible', () => {
@@ -726,7 +735,7 @@ describes.realWin('CTA utils', (env) => {
         {}
       );
 
-      expect(isEligible).to.be.true;
+      expect(isEligible).toBe(true);
     });
 
     it('Survey is eligible when GTM logging is eligible', () => {
@@ -740,7 +749,7 @@ describes.realWin('CTA utils', (env) => {
         {}
       );
 
-      expect(isEligible).to.be.true;
+      expect(isEligible).toBe(true);
     });
 
     it('Survey is not eligible when no Analytics logging is eligible', () => {
@@ -754,7 +763,7 @@ describes.realWin('CTA utils', (env) => {
         {}
       );
 
-      expect(isEligible).to.be.false;
+      expect(isEligible).toBe(false);
     });
 
     it('Survey is not eligible when there are previous completions', () => {
@@ -770,7 +779,7 @@ describes.realWin('CTA utils', (env) => {
         }
       );
 
-      expect(isEligible).to.be.false;
+      expect(isEligible).toBe(false);
     });
 
     it('Rewarded ad is not eligible when googletag is not available', () => {
@@ -778,8 +787,8 @@ describes.realWin('CTA utils', (env) => {
 
       const isEligible = isActionEligible({type: 'TYPE_REWARDED_AD'}, deps, {});
 
-      expect(isEligible).to.be.false;
-      expect(eventManagerStub.logSwgEvent).to.be.calledWith(
+      expect(isEligible).toBe(false);
+      expect(eventManagerStub.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.EVENT_REWARDED_AD_GPT_FILTERED
       );
     });
@@ -792,8 +801,8 @@ describes.realWin('CTA utils', (env) => {
 
       const isEligible = isActionEligible({type: 'TYPE_REWARDED_AD'}, deps, {});
 
-      expect(isEligible).to.be.false;
-      expect(eventManagerStub.logSwgEvent).to.be.calledWith(
+      expect(isEligible).toBe(false);
+      expect(eventManagerStub.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.EVENT_REWARDED_AD_GPT_FILTERED
       );
     });
@@ -806,8 +815,8 @@ describes.realWin('CTA utils', (env) => {
 
       const isEligible = isActionEligible({type: 'TYPE_REWARDED_AD'}, deps, {});
 
-      expect(isEligible).to.be.true;
-      expect(eventManagerStub.logSwgEvent).to.not.be.called;
+      expect(isEligible).toBe(true);
+      expect(eventManagerStub.logSwgEvent).not.toHaveBeenCalled();
     });
 
     it('Rewarded ad with adsense is not eligible when adsbygoogle is not available', () => {
@@ -822,8 +831,8 @@ describes.realWin('CTA utils', (env) => {
         {}
       );
 
-      expect(isEligible).to.be.false;
-      expect(eventManagerStub.logSwgEvent).to.be.calledWith(
+      expect(isEligible).toBe(false);
+      expect(eventManagerStub.logSwgEvent).toHaveBeenCalledWith(
         AnalyticsEvent.EVENT_REWARDED_AD_ADSENSE_FILTERED
       );
     });
@@ -840,8 +849,8 @@ describes.realWin('CTA utils', (env) => {
         {}
       );
 
-      expect(isEligible).to.be.true;
-      expect(eventManagerStub.logSwgEvent).to.not.be.called;
+      expect(isEligible).toBe(true);
+      expect(eventManagerStub.logSwgEvent).not.toHaveBeenCalled();
     });
   });
 
@@ -851,14 +860,14 @@ describes.realWin('CTA utils', (env) => {
 
     beforeEach(() => {
       storageMock = {
-        get: sandbox.stub(),
+        get: vi.fn(),
       };
-      sandbox.stub(deps, 'storage').returns(storageMock);
+      vi.spyOn(deps, 'storage').mockReturnValue(storageMock);
 
       eventManagerStub = {
-        logSwgEvent: sandbox.stub(),
+        logSwgEvent: vi.fn(),
       };
-      sandbox.stub(deps, 'eventManager').returns(eventManagerStub);
+      vi.spyOn(deps, 'eventManager').mockReturnValue(eventManagerStub);
     });
 
     [
@@ -898,12 +907,12 @@ describes.realWin('CTA utils', (env) => {
       }),
     ].forEach((timestamps, index) => {
       it(`should return empty object for invalid timestamps - case ${index}`, async () => {
-        storageMock.get.resolves(timestamps);
+        storageMock.get.mockResolvedValue(timestamps);
 
         const result = await getTimestamps(deps);
 
-        expect(result).to.deep.equal({});
-        expect(eventManagerStub.logSwgEvent).to.be.calledWith(
+        expect(result).toEqual({});
+        expect(eventManagerStub.logSwgEvent).toHaveBeenCalledWith(
           AnalyticsEvent.EVENT_LOCAL_STORAGE_TIMESTAMPS_PARSING_ERROR
         );
       });
@@ -918,12 +927,12 @@ describes.realWin('CTA utils', (env) => {
           completions: [now],
         },
       };
-      storageMock.get.resolves(JSON.stringify(validTimestamps));
+      storageMock.get.mockResolvedValue(JSON.stringify(validTimestamps));
 
       const result = await getTimestamps(deps);
 
-      expect(result).to.deep.equal(validTimestamps);
-      expect(eventManagerStub.logSwgEvent).to.not.be.called;
+      expect(result).toEqual(validTimestamps);
+      expect(eventManagerStub.logSwgEvent).not.toHaveBeenCalled();
     });
   });
 
@@ -937,7 +946,7 @@ describes.realWin('CTA utils', (env) => {
       const result = getVisitFrequency({}, now);
 
       // Then it returns VISIT_FREQUENCY_NEW
-      expect(result).to.equal('VISIT_FREQUENCY_NEW');
+      expect(result).toBe('VISIT_FREQUENCY_NEW');
     });
 
     it('should return VISIT_FREQUENCY_CASUAL for 1 past visit (2 total)', () => {
@@ -954,7 +963,7 @@ describes.realWin('CTA utils', (env) => {
       const result = getVisitFrequency(visitHistory, now);
 
       // Then it returns VISIT_FREQUENCY_CASUAL
-      expect(result).to.equal('VISIT_FREQUENCY_CASUAL');
+      expect(result).toBe('VISIT_FREQUENCY_CASUAL');
     });
 
     it('should return VISIT_FREQUENCY_CASUAL for 2 past visits (3 total)', () => {
@@ -971,7 +980,7 @@ describes.realWin('CTA utils', (env) => {
       const result = getVisitFrequency(visitHistory, now);
 
       // Then it returns VISIT_FREQUENCY_CASUAL
-      expect(result).to.equal('VISIT_FREQUENCY_CASUAL');
+      expect(result).toBe('VISIT_FREQUENCY_CASUAL');
     });
 
     it('should return VISIT_FREQUENCY_FREQUENT for 3 past visits (4 total)', () => {
@@ -988,7 +997,7 @@ describes.realWin('CTA utils', (env) => {
       const result = getVisitFrequency(visitHistory, now);
 
       // Then it returns VISIT_FREQUENCY_FREQUENT
-      expect(result).to.equal('VISIT_FREQUENCY_FREQUENT');
+      expect(result).toBe('VISIT_FREQUENCY_FREQUENT');
     });
 
     it('should return VISIT_FREQUENCY_FREQUENT for 6 past visits (7 total)', () => {
@@ -1012,7 +1021,7 @@ describes.realWin('CTA utils', (env) => {
       const result = getVisitFrequency(visitHistory, now);
 
       // Then it returns VISIT_FREQUENCY_FREQUENT
-      expect(result).to.equal('VISIT_FREQUENCY_FREQUENT');
+      expect(result).toBe('VISIT_FREQUENCY_FREQUENT');
     });
 
     it('should ignore visits older than 1 week', () => {
@@ -1033,7 +1042,7 @@ describes.realWin('CTA utils', (env) => {
       const result = getVisitFrequency(visitHistory, now);
 
       // Then it returns VISIT_FREQUENCY_CASUAL (accounting for 1 past fresh visit + 1 current visit)
-      expect(result).to.equal('VISIT_FREQUENCY_CASUAL');
+      expect(result).toBe('VISIT_FREQUENCY_CASUAL');
     });
   });
 });

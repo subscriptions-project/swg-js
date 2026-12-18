@@ -28,20 +28,16 @@ export default defineConfig([{
             ...globals.amd,
             ...globals.browser,
             it: false,
-            chai: false,
+            test: false,
             expect: false,
+            vi: false,
             describe: false,
             beforeEach: false,
             afterEach: false,
-            before: false,
-            after: false,
+            beforeAll: false,
+            afterAll: false,
             SUBSCRIPTIONS: false,
             SWG: false,
-            assert: false,
-            sinon: true,
-            sandbox: true,
-            context: false,
-            global: false,
             describes: true,
         },
 
@@ -128,7 +124,7 @@ export default defineConfig([{
     rules: {
         "no-restricted-syntax": [2, {
             selector: "TryStatement",
-            message: "Within unit tests, try/catch can hide silent failures. Explicitly expect errors/rejects instead. Ex: `expect(fn).to.throw` or `await expect(promise).to.eventually.be.rejected`",
+            message: "Within unit tests, try/catch can hide silent failures. Explicitly expect errors/rejects instead. Ex: `expect(fn).toThrow()` or `await expect(promise).rejects.toThrow()`",
         }],
     },
 }, {

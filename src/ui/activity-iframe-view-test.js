@@ -54,20 +54,20 @@ describes.realWin('ActivityIframeView', (env) => {
       activityPorts
     );
 
-    sandbox
-      .stub(activityIframePort, 'whenReady')
-      .callsFake(() => Promise.resolve(true));
+    vi.spyOn(activityIframePort, 'whenReady').mockImplementation(() =>
+      Promise.resolve(true)
+    );
 
-    sandbox
-      .stub(activityPorts, 'openIframe')
-      .callsFake(() => Promise.resolve(activityIframePort));
+    vi.spyOn(activityPorts, 'openIframe').mockImplementation(() =>
+      Promise.resolve(activityIframePort)
+    );
 
-    sandbox
-      .stub(activityIframePort, 'onResizeRequest')
-      .callsFake((callback) => {
+    vi.spyOn(activityIframePort, 'onResizeRequest').mockImplementation(
+      (callback) => {
         onResizeRequestCallback = callback;
         return true;
-      });
+      }
+    );
 
     activityIframeView = new ActivityIframeView(
       win,
@@ -85,10 +85,10 @@ describes.realWin('ActivityIframeView', (env) => {
   describe('ActivityIframeView', () => {
     it('should have activityIframeView constructed', () => {
       const activityIframe = activityIframeView.getElement();
-      expect(activityIframe.nodeType).to.equal(1);
-      expect(activityIframe.nodeName).to.equal('IFRAME');
-      expect(activityIframe.getAttribute('frameborder')).to.equal('0');
-      expect(activityIframe.getAttribute('title')).to.equal(
+      expect(activityIframe.nodeType).toBe(1);
+      expect(activityIframe.nodeName).toBe('IFRAME');
+      expect(activityIframe.getAttribute('frameborder')).toBe('0');
+      expect(activityIframe.getAttribute('title')).toBe(
         'Subscribe with Google CTA'
       );
     });
@@ -102,7 +102,7 @@ describes.realWin('ActivityIframeView', (env) => {
         /* titleLang */ 'en',
         /* shouldFadeBody */ true
       );
-      expect(activityIframeView.shouldFadeBody()).to.be.true;
+      expect(activityIframeView.shouldFadeBody()).toBe(true);
     });
 
     it('returns hasLoadingIndicator specified in constructor', () => {
@@ -115,7 +115,7 @@ describes.realWin('ActivityIframeView', (env) => {
         /* shouldFadeBody */ true,
         /* hasLoadingIndicator */ true
       );
-      expect(activityIframeView.hasLoadingIndicator()).to.be.true;
+      expect(activityIframeView.hasLoadingIndicator()).toBe(true);
     });
 
     it('should initialize and open an iframe', async () => {
@@ -125,23 +125,23 @@ describes.realWin('ActivityIframeView', (env) => {
       dialog.getContainer().appendChild(activityIframeView.getElement());
 
       const activityResponse = await activityIframeView.init(openedDialog);
-      expect(activityResponse).to.be.true;
-      expect(activityPorts.openIframe).to.have.been.calledOnce;
+      expect(activityResponse).toBe(true);
+      expect(activityPorts.openIframe).toHaveBeenCalledTimes(1);
 
-      const firstArgument = activityPorts.openIframe.getCall(0).args[0];
-      expect(firstArgument.nodeName).to.equal('IFRAME');
-      const secondArgument = activityPorts.openIframe.getCall(0).args[1];
-      expect(secondArgument).to.equal(src);
-      const thirdArgument = activityPorts.openIframe.getCall(0).args[2];
-      expect(thirdArgument).to.equal(activityArgs);
+      const firstArgument = activityPorts.openIframe.mock.calls[0][0];
+      expect(firstArgument.nodeName).toBe('IFRAME');
+      const secondArgument = activityPorts.openIframe.mock.calls[0][1];
+      expect(secondArgument).toBe(src);
+      const thirdArgument = activityPorts.openIframe.mock.calls[0][2];
+      expect(thirdArgument).toBe(activityArgs);
 
-      expect(activityIframePort.onResizeRequest).to.have.been.calledOnce;
-      expect(activityIframePort.whenReady).to.have.been.calledOnce;
+      expect(activityIframePort.onResizeRequest).toHaveBeenCalledTimes(1);
+      expect(activityIframePort.whenReady).toHaveBeenCalledTimes(1);
 
       // Verify `onResizeRequest` is set.
-      sandbox.stub(dialog, 'resizeView');
+      vi.spyOn(dialog, 'resizeView').mockImplementation(() => {});
       onResizeRequestCallback();
-      expect(dialog.resizeView).to.have.been.calledOnce;
+      expect(dialog.resizeView).toHaveBeenCalledTimes(1);
     });
 
     it('disallows scrolling within dialogs', async () => {
@@ -153,47 +153,47 @@ describes.realWin('ActivityIframeView', (env) => {
         /* titleLang */ 'en'
       ).getElement();
 
-      expect(iframe.scrolling).to.equal('no');
+      expect(iframe.scrolling).toBe('no');
     });
 
     it('calls resized method on port', async () => {
-      sandbox.stub(activityIframePort, 'resized');
+      vi.spyOn(activityIframePort, 'resized').mockImplementation(() => {});
 
       await activityIframeView.init(dialog);
 
       activityIframeView.resized();
 
-      expect(activityIframePort.resized).to.have.been.calledOnce;
+      expect(activityIframePort.resized).toHaveBeenCalledTimes(1);
     });
 
     it('should accept port and result', async () => {
       const result = new ActivityResult('OK');
-      sandbox
-        .stub(activityIframePort, 'acceptResult')
-        .callsFake(() => Promise.resolve(result));
+      vi.spyOn(activityIframePort, 'acceptResult').mockImplementation(() =>
+        Promise.resolve(result)
+      );
 
       await activityIframeView.init(dialog);
-      expect(activityIframePort.whenReady).to.have.been.calledOnce;
+      expect(activityIframePort.whenReady).toHaveBeenCalledTimes(1);
 
       const actualPort = await activityIframeView.getPortPromise_();
       const actualResult = await activityIframeView.acceptResult();
-      expect(actualPort).to.equal(activityIframePort);
-      expect(actualResult).to.equal(result);
+      expect(actualPort).toBe(activityIframePort);
+      expect(actualResult).toBe(result);
     });
 
     it('should accept port and result without dialog', async () => {
       const result = new ActivityResult('OK');
-      sandbox
-        .stub(activityIframePort, 'acceptResult')
-        .callsFake(() => Promise.resolve(result));
+      vi.spyOn(activityIframePort, 'acceptResult').mockImplementation(() =>
+        Promise.resolve(result)
+      );
 
       await activityIframeView.init();
-      expect(activityIframePort.whenReady).to.have.been.calledOnce;
+      expect(activityIframePort.whenReady).toHaveBeenCalledTimes(1);
 
       const actualPort = await activityIframeView.getPortPromise_();
       const actualResult = await activityIframeView.acceptResult();
-      expect(actualPort).to.equal(activityIframePort);
-      expect(actualResult).to.equal(result);
+      expect(actualPort).toBe(activityIframePort);
+      expect(actualResult).toBe(result);
     });
 
     it('should accept port and result and verify', async () => {
@@ -208,11 +208,11 @@ describes.realWin('ActivityIframeView', (env) => {
         VERIFIED,
         SECURE
       );
-      sandbox
-        .stub(activityIframePort, 'acceptResult')
-        .callsFake(() => Promise.resolve(result));
+      vi.spyOn(activityIframePort, 'acceptResult').mockImplementation(() =>
+        Promise.resolve(result)
+      );
       await activityIframeView.init(dialog);
-      expect(activityIframePort.whenReady).to.have.been.calledOnce;
+      expect(activityIframePort.whenReady).toHaveBeenCalledTimes(1);
 
       const actualPort = await activityIframeView.getPortPromise_();
       const actualResult = await activityIframeView.acceptResultAndVerify(
@@ -220,8 +220,8 @@ describes.realWin('ActivityIframeView', (env) => {
         VERIFIED,
         SECURE
       );
-      expect(actualPort).to.equal(activityIframePort);
-      expect(actualResult).to.equal(result.data);
+      expect(actualPort).toBe(activityIframePort);
+      expect(actualResult).toBe(result.data);
     });
 
     it('should send and receive messages', async () => {
@@ -233,7 +233,7 @@ describes.realWin('ActivityIframeView', (env) => {
       const message = new SkuSelectedResponse();
       message.setSku('sku1');
 
-      sandbox.stub(activityIframePort, 'on').callsFake((Message, cb) => {
+      vi.spyOn(activityIframePort, 'on').mockImplementation((Message, cb) => {
         messageLabel = Message.prototype.label();
         onCb = cb;
       });
@@ -241,7 +241,7 @@ describes.realWin('ActivityIframeView', (env) => {
         messageFromOnCallback = message;
       });
 
-      sandbox.stub(activityIframePort, 'execute').callsFake((message) => {
+      vi.spyOn(activityIframePort, 'execute').mockImplementation((message) => {
         messageFromExecuteFake = message;
       });
       activityIframeView.execute(message);
@@ -249,17 +249,15 @@ describes.realWin('ActivityIframeView', (env) => {
       await activityIframeView.init(dialog);
       await activityIframeView.getPortPromise_();
       onCb(message);
-      expect(message).to.equal(messageFromExecuteFake);
-      expect(message).to.equal(messageFromOnCallback);
-      expect(messageLabel).to.equal('SkuSelectedResponse');
+      expect(message).toBe(messageFromExecuteFake);
+      expect(message).toBe(messageFromOnCallback);
+      expect(messageLabel).toBe('SkuSelectedResponse');
     });
 
     it('should await cancel callback', async () => {
-      sandbox
-        .stub(activityIframePort, 'acceptResult')
-        .callsFake(() =>
-          Promise.reject(new DOMException('cancel', 'AbortError'))
-        );
+      vi.spyOn(activityIframePort, 'acceptResult').mockImplementation(() =>
+        Promise.reject(new DOMException('cancel', 'AbortError'))
+      );
       const cancelPromise = new Promise((resolve) => {
         activityIframeView.onCancel(resolve);
       });
@@ -268,7 +266,7 @@ describes.realWin('ActivityIframeView', (env) => {
     });
 
     it('should cache loading indicator', async () => {
-      expect(activityIframeView.hasLoadingIndicator()).to.be.false;
+      expect(activityIframeView.hasLoadingIndicator()).toBe(false);
       const activityIframeView2 = new ActivityIframeView(
         win,
         activityPorts,
@@ -278,7 +276,7 @@ describes.realWin('ActivityIframeView', (env) => {
         /* shouldFadeBody */ false,
         /* hasLoadingIndicator */ true
       );
-      expect(activityIframeView2.hasLoadingIndicator()).to.be.true;
+      expect(activityIframeView2.hasLoadingIndicator()).toBe(true);
     });
 
     it('adopts iframe into dialog document when dialog is connected', async () => {
@@ -287,20 +285,20 @@ describes.realWin('ActivityIframeView', (env) => {
 
       await activityIframeView.init(openedDialog);
 
-      expect(activityIframeView.getElement().ownerDocument).to.equal(dialogDoc);
+      expect(activityIframeView.getElement().ownerDocument).toBe(dialogDoc);
     });
 
     it('reloads iframe src with cache-busting param if init times out', async () => {
       let timeoutCallback;
-      sandbox.stub(win, 'setTimeout').callsFake((cb) => {
+      vi.spyOn(win, 'setTimeout').mockImplementation((cb) => {
         timeoutCallback = cb;
         return 123;
       });
-      const clearTimeoutSpy = sandbox.spy(win, 'clearTimeout');
-      sandbox.stub(Date, 'now').returns(99999);
+      const clearTimeoutSpy = vi.spyOn(win, 'clearTimeout');
+      vi.spyOn(Date, 'now').mockReturnValue(99999);
 
       let resolveReady;
-      activityIframePort.whenReady.callsFake(
+      activityIframePort.whenReady.mockImplementation(
         () =>
           new Promise((resolve) => {
             resolveReady = resolve;
@@ -311,16 +309,16 @@ describes.realWin('ActivityIframeView', (env) => {
 
       // Simulate timeout firing before whenReady resolves.
       await Promise.resolve();
-      expect(timeoutCallback).to.be.a('function');
+      expect(typeof timeoutCallback).toBe('function');
       timeoutCallback();
 
-      expect(activityIframeView.getElement().src).to.equal(
+      expect(activityIframeView.getElement().src).toBe(
         'https://news.google.com/offersiframe?_=99999'
       );
 
       resolveReady(true);
       await initPromise;
-      expect(clearTimeoutSpy).to.have.been.calledWith(123);
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(123);
     });
   });
 });

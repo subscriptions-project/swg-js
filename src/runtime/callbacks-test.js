@@ -18,7 +18,7 @@ import {ActivityIframeView} from '../ui/activity-iframe-view';
 import {Callbacks} from './callbacks';
 import {tick} from '../../test/tick';
 
-describes.sandboxed('Callbacks', () => {
+describe('Callbacks', () => {
   let callbacks;
 
   beforeEach(() => {
@@ -26,136 +26,142 @@ describes.sandboxed('Callbacks', () => {
   });
 
   it('should schedule and trigger callback', async () => {
-    const spy1 = sandbox.spy();
-    const spy2 = sandbox.spy();
+    const spy1 = vi.fn();
+    const spy2 = vi.fn();
     callbacks.setCallback_(1, spy1);
     callbacks.setCallback_(2, spy2);
-    expect(spy1).to.not.be.called;
-    expect(spy2).to.not.be.called;
+    expect(spy1).not.toHaveBeenCalled();
+    expect(spy2).not.toHaveBeenCalled();
 
     await tick();
-    expect(spy1).to.not.be.called;
-    expect(spy2).to.not.be.called;
-    expect(callbacks.trigger_(1, 'one')).to.be.true;
+    expect(spy1).not.toHaveBeenCalled();
+    expect(spy2).not.toHaveBeenCalled();
+    expect(callbacks.trigger_(1, 'one')).toBe(true);
 
     await tick();
-    expect(spy1).to.be.calledOnce;
-    expect(spy1).to.be.calledWith('one');
-    expect(spy2).to.not.be.called;
-    expect(callbacks.trigger_(2, 'two')).to.be.true;
+    expect(spy1).toHaveBeenCalledTimes(1);
+    expect(spy1).toHaveBeenCalledWith('one');
+    expect(spy2).not.toHaveBeenCalled();
+    expect(callbacks.trigger_(2, 'two')).toBe(true);
 
     await tick();
-    expect(spy1).to.be.calledOnce;
-    expect(spy1).to.be.calledWith('one');
-    expect(spy2).to.be.calledOnce;
-    expect(spy2).to.be.calledWith('two');
+    expect(spy1).toHaveBeenCalledTimes(1);
+    expect(spy1).toHaveBeenCalledWith('one');
+    expect(spy2).toHaveBeenCalledTimes(1);
+    expect(spy2).toHaveBeenCalledWith('two');
   });
 
   it('should trigger first can callback later', async () => {
-    const spy1 = sandbox.spy();
-    const spy2 = sandbox.spy();
-    expect(callbacks.trigger_(1, 'one')).to.be.false;
-    expect(callbacks.trigger_(2, 'two')).to.be.false;
+    const spy1 = vi.fn();
+    const spy2 = vi.fn();
+    expect(callbacks.trigger_(1, 'one')).toBe(false);
+    expect(callbacks.trigger_(2, 'two')).toBe(false);
     callbacks.setCallback_(1, spy1);
     callbacks.setCallback_(2, spy2);
-    expect(spy1).to.not.be.called;
-    expect(spy2).to.not.be.called;
+    expect(spy1).not.toHaveBeenCalled();
+    expect(spy2).not.toHaveBeenCalled();
 
     await tick();
-    expect(spy1).to.be.calledOnce;
-    expect(spy1).to.be.calledWith('one');
-    expect(spy2).to.be.calledOnce;
-    expect(spy2).to.be.calledWith('two');
+    expect(spy1).toHaveBeenCalledTimes(1);
+    expect(spy1).toHaveBeenCalledWith('one');
+    expect(spy2).toHaveBeenCalledTimes(1);
+    expect(spy2).toHaveBeenCalledWith('two');
   });
 
   it('should trigger and execute linkProgress', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     callbacks.setOnLinkProgress(spy);
-    expect(callbacks.triggerLinkProgress()).to.be.true;
+    expect(callbacks.triggerLinkProgress()).toBe(true);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWithExactly(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(true);
   });
 
   it('should trigger and execute linkComplete', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     callbacks.setOnLinkComplete(spy);
-    expect(callbacks.hasLinkCompletePending()).to.be.false;
-    expect(callbacks.triggerLinkComplete()).to.be.true;
-    expect(callbacks.hasLinkCompletePending()).to.be.true;
+    expect(callbacks.hasLinkCompletePending()).toBe(false);
+    expect(callbacks.triggerLinkComplete()).toBe(true);
+    expect(callbacks.hasLinkCompletePending()).toBe(true);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWithExactly(true);
-    expect(callbacks.hasLinkCompletePending()).to.be.false;
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(true);
+    expect(callbacks.hasLinkCompletePending()).toBe(false);
   });
 
   it('should trigger and execute loginRequest', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     callbacks.setOnLoginRequest(spy);
-    expect(callbacks.triggerLoginRequest({linkRequested: true})).to.be.true;
+    expect(callbacks.triggerLoginRequest({linkRequested: true})).toBe(true);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWith({linkRequested: true});
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({linkRequested: true});
   });
 
   it('triggers and executes payConfirmOpened', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     callbacks.setOnPayConfirmOpened(spy);
 
     const activityIframeView = new ActivityIframeView(self, null, 'src', {});
-    expect(callbacks.triggerPayConfirmOpened(activityIframeView)).to.be.true;
+    expect(callbacks.triggerPayConfirmOpened(activityIframeView)).toBe(true);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWith(activityIframeView);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(activityIframeView);
   });
 
   it('should trigger and execute subscribeRequest', async () => {
-    const spy = sandbox.spy();
-    expect(callbacks.hasSubscribeRequestCallback()).to.be.false;
+    const spy = vi.fn();
+    expect(callbacks.hasSubscribeRequestCallback()).toBe(false);
     callbacks.setOnSubscribeRequest(spy);
-    expect(callbacks.hasSubscribeRequestCallback()).to.be.true;
-    expect(callbacks.triggerSubscribeRequest()).to.be.true;
+    expect(callbacks.hasSubscribeRequestCallback()).toBe(true);
+    expect(callbacks.triggerSubscribeRequest()).toBe(true);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWithExactly(true);
-    expect(callbacks.hasSubscribeRequestCallback()).to.be.true;
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(true);
+    expect(callbacks.hasSubscribeRequestCallback()).toBe(true);
   });
 
   it('should trigger and execute offersFlowRequest', async () => {
-    const spy = sandbox.spy();
-    expect(callbacks.hasOffersFlowRequestCallback()).to.be.false;
+    const spy = vi.fn();
+    expect(callbacks.hasOffersFlowRequestCallback()).toBe(false);
     callbacks.setOnOffersFlowRequest(spy);
-    expect(callbacks.hasOffersFlowRequestCallback()).to.be.true;
-    expect(callbacks.triggerOffersFlowRequest()).to.be.true;
+    expect(callbacks.hasOffersFlowRequestCallback()).toBe(true);
+    expect(callbacks.triggerOffersFlowRequest()).toBe(true);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWithExactly(true);
-    expect(callbacks.hasOffersFlowRequestCallback()).to.be.true;
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(true);
+    expect(callbacks.hasOffersFlowRequestCallback()).toBe(true);
   });
 
   describe('warnings', () => {
     let warnFn;
 
     beforeEach(() => {
-      warnFn = sandbox.spy(self.console, 'warn');
+      warnFn = vi.spyOn(self.console, 'warn');
     });
 
     function getLastWarningMessage() {
-      const calls = warnFn.getCalls();
+      const calls = warnFn.mock.calls;
       const lastCall = calls[calls.length - 1];
-      return lastCall.args[0];
+      return lastCall[0];
     }
 
     it('warns setOnSubscribeResponse is deprecated', () => {
       callbacks.setOnSubscribeResponse();
       const warningMessage = getLastWarningMessage();
-      expect(warningMessage).to.contain('This method has been deprecated');
+      expect(warningMessage).toContain('This method has been deprecated');
     });
 
     it('warns setOnContributionResponse is deprecated', () => {
       callbacks.setOnContributionResponse();
       const warningMessage = getLastWarningMessage();
-      expect(warningMessage).to.contain('This method has been deprecated');
+      expect(warningMessage).toContain('This method has been deprecated');
     });
 
     it('warns about multiple callbacks for the same response', () => {
@@ -165,7 +171,7 @@ describes.sandboxed('Callbacks', () => {
       }
 
       const warningMessage = getLastWarningMessage();
-      expect(warningMessage).to.contain(
+      expect(warningMessage).toContain(
         'You have registered multiple callbacks for the same response'
       );
     });
@@ -178,19 +184,20 @@ describes.sandboxed('Callbacks', () => {
     let paymentResponsePromise;
 
     beforeEach(() => {
-      spy = sandbox.spy();
+      spy = vi.fn();
       paymentResponsePromise = new Promise((resolve, fail) => {
         resolver = resolve;
         failer = fail;
       });
       callbacks.setOnLinkComplete(spy); // Make sure there's no ID conflict.
       callbacks.setOnPaymentResponse(spy);
-      expect(callbacks.hasLinkCompletePending()).to.be.false;
-      expect(callbacks.hasPaymentResponsePending()).to.be.false;
-      expect(callbacks.triggerPaymentResponse(paymentResponsePromise)).to.be
-        .true;
+      expect(callbacks.hasLinkCompletePending()).toBe(false);
+      expect(callbacks.hasPaymentResponsePending()).toBe(false);
+      expect(callbacks.triggerPaymentResponse(paymentResponsePromise)).toBe(
+        true
+      );
       // Should wait for the passed promise to resolve.
-      expect(callbacks.hasPaymentResponsePending()).to.be.false;
+      expect(callbacks.hasPaymentResponsePending()).toBe(false);
     });
 
     it('should work with a response', async () => {
@@ -198,11 +205,11 @@ describes.sandboxed('Callbacks', () => {
         clone: () => {},
       });
       // Now its pending until the next tick
-      expect(callbacks.hasPaymentResponsePending()).to.be.true;
+      expect(callbacks.hasPaymentResponsePending()).toBe(true);
       await callbacks.paymentResponsePromise_;
       // Now everything should execute
-      expect(spy).to.be.calledOnce.calledWith();
-      expect(callbacks.hasPaymentResponsePending()).to.be.false;
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(callbacks.hasPaymentResponsePending()).toBe(false);
     });
 
     it('should not throw user canceled errors', async () => {
@@ -210,8 +217,8 @@ describes.sandboxed('Callbacks', () => {
       await callbacks.paymentResponsePromise_;
       await tick();
       // Now everything should execute
-      expect(spy).to.not.be.called;
-      expect(callbacks.hasPaymentResponsePending()).to.be.false;
+      expect(spy).not.toHaveBeenCalled();
+      expect(callbacks.hasPaymentResponsePending()).toBe(false);
     });
 
     it('should throw other errors', async () => {
@@ -222,59 +229,63 @@ describes.sandboxed('Callbacks', () => {
       });
       await tick();
       // Now everything should execute
-      expect(spy).to.not.be.called;
-      expect(receivedReason).to.deep.equal({name: 'OtherError'});
-      expect(callbacks.hasPaymentResponsePending()).to.be.false;
+      expect(spy).not.toHaveBeenCalled();
+      expect(receivedReason).toEqual({name: 'OtherError'});
+      expect(callbacks.hasPaymentResponsePending()).toBe(false);
     });
   });
 
   it('should trigger and execute entitlementsResponse', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     const p = Promise.resolve();
     callbacks.setOnLinkComplete(spy); // Make sure there's no ID conflict.
     callbacks.setOnEntitlementsResponse(spy);
-    expect(callbacks.triggerEntitlementsResponse(p)).to.be.true;
-    expect(callbacks.hasLinkCompletePending()).to.be.false;
+    expect(callbacks.triggerEntitlementsResponse(p)).toBe(true);
+    expect(callbacks.hasLinkCompletePending()).toBe(false);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWith();
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('should trigger and execute flowStarted', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     callbacks.setOnFlowCanceled(spy); // Make sure there's no ID conflict.
     callbacks.setOnFlowStarted(spy);
-    expect(callbacks.triggerFlowStarted('flow1')).to.be.true;
+    expect(callbacks.triggerFlowStarted('flow1')).toBe(true);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWith({flow: 'flow1', data: {}});
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({flow: 'flow1', data: {}});
   });
 
   it('should trigger and execute flowStarted with data', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     callbacks.setOnFlowStarted(spy);
     callbacks.triggerFlowStarted('flow1', {a: 1});
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWith({flow: 'flow1', data: {a: 1}});
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({flow: 'flow1', data: {a: 1}});
   });
 
   it('should trigger and execute flowCanceled', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     callbacks.setOnFlowStarted(spy); // Make sure there's no ID conflict.
     callbacks.setOnFlowCanceled(spy);
-    expect(callbacks.triggerFlowCanceled('flow1')).to.be.true;
+    expect(callbacks.triggerFlowCanceled('flow1')).toBe(true);
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWith({flow: 'flow1', data: {}});
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({flow: 'flow1', data: {}});
   });
 
   it('should trigger and execute flowCanceled with data', async () => {
-    const spy = sandbox.spy();
+    const spy = vi.fn();
     callbacks.setOnFlowCanceled(spy);
     callbacks.triggerFlowCanceled('flow1', {a: 1});
 
     await tick();
-    expect(spy).to.be.calledOnce.calledWith({flow: 'flow1', data: {a: 1}});
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith({flow: 'flow1', data: {a: 1}});
   });
 });

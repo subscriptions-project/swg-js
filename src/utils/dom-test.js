@@ -31,12 +31,12 @@ describes.realWin('Dom', (env) => {
       const styles = 'body{padding:0;margin:0}';
       dom.injectStyleSheet(resolveDoc(doc), styles);
       const newStylesCount = doc.querySelectorAll(query).length;
-      expect(newStylesCount).to.equal(existingStylesCount + 1);
+      expect(newStylesCount).toBe(existingStylesCount + 1);
       const styleList = doc.querySelectorAll(query);
       const newStyle = styleList.item(styleList.length - 1);
       const newStyleContent = newStyle.textContent;
-      expect(newStyleContent).to.equal(styles);
-      expect(newStyle.type).to.equal(dom.styleType);
+      expect(newStyleContent).toBe(styles);
+      expect(newStyle.type).toBe(dom.styleType);
     });
 
     it('should create an element with attributes', () => {
@@ -47,24 +47,24 @@ describes.realWin('Dom', (env) => {
         'height': '100%',
       };
       const element = dom.createElement(doc, 'iframe', attrs);
-      expect(element.getAttribute('frameborder')).to.equal(
+      expect(element.getAttribute('frameborder')).toBe(
         attrs['frameborder'].toString()
       );
-      expect(element.getAttribute('scrolling')).to.equal(attrs['scrolling']);
-      expect(element.getAttribute('width')).to.equal(attrs['width']);
-      expect(element.getAttribute('height')).to.equal(attrs['height']);
-      expect(element.getAttribute('border')).to.equal(null);
-      expect(element.getAttribute('class')).to.equal(null);
-      expect(element.getAttribute('style')).to.equal(null);
-      expect(element.firstChild).to.be.null;
+      expect(element.getAttribute('scrolling')).toBe(attrs['scrolling']);
+      expect(element.getAttribute('width')).toBe(attrs['width']);
+      expect(element.getAttribute('height')).toBe(attrs['height']);
+      expect(element.getAttribute('border')).toBe(null);
+      expect(element.getAttribute('class')).toBe(null);
+      expect(element.getAttribute('style')).toBe(null);
+      expect(element.firstChild).toBeNull();
     });
 
     it('should create an element with no attributes', () => {
       const element = dom.createElement(doc, 'iframe', {});
-      expect(element.getAttribute('frameborder')).to.equal(null);
-      expect(element.getAttribute('scrolling')).to.equal(null);
-      expect(element.getAttribute('border')).to.equal(null);
-      expect(element.firstChild).to.be.null;
+      expect(element.getAttribute('frameborder')).toBe(null);
+      expect(element.getAttribute('scrolling')).toBe(null);
+      expect(element.getAttribute('border')).toBe(null);
+      expect(element.firstChild).toBeNull();
     });
 
     it('should create an element with attributes', () => {
@@ -74,21 +74,21 @@ describes.realWin('Dom', (env) => {
       };
 
       const element = dom.createElement(doc, 'div', attrs);
-      expect(element.getAttribute('width')).to.equal(attrs['width']);
-      expect(element.getAttribute('width')).to.equal(attrs['height']);
-      expect(element.firstChild).to.be.null;
+      expect(element.getAttribute('width')).toBe(attrs['width']);
+      expect(element.getAttribute('width')).toBe(attrs['height']);
+      expect(element.firstChild).toBeNull();
     });
 
     it('should create an element with empty text content', () => {
       const element = dom.createElement(doc, 'div', {}, '');
-      expect(element.firstChild).to.be.null;
-      expect(element.textContent).to.equal('');
+      expect(element.firstChild).toBeNull();
+      expect(element.textContent).toBe('');
     });
 
     it('should create an element with text content', () => {
       const element = dom.createElement(doc, 'div', {}, 'A');
-      expect(element.childNodes).to.have.length(1);
-      expect(element.textContent).to.equal('A');
+      expect(element.childNodes).toHaveLength(1);
+      expect(element.textContent).toBe('A');
     });
 
     it('should remove all the children', () => {
@@ -99,12 +99,12 @@ describes.realWin('Dom', (env) => {
       element.appendChild(childElement1);
       element.appendChild(childElement2);
 
-      expect(element.children.length).to.equal(2);
-      expect(element.firstChild).to.not.equal(null);
+      expect(element.children.length).toBe(2);
+      expect(element.firstChild).not.toBe(null);
 
       dom.removeChildren(element);
-      expect(element.children.length).to.equal(0);
-      expect(element.firstChild).to.equal(null);
+      expect(element.children.length).toBe(0);
+      expect(element.firstChild).toBe(null);
     });
   });
 
@@ -114,12 +114,12 @@ describes.realWin('Dom', (env) => {
       const childElement = dom.createElement(doc, 'div', {});
       element.appendChild(childElement);
 
-      expect(element.children.length).to.equal(1);
-      expect(element.firstChild).to.not.equal(null);
+      expect(element.children.length).toBe(1);
+      expect(element.firstChild).not.toBe(null);
 
       dom.removeElement(childElement);
-      expect(element.children.length).to.equal(0);
-      expect(element.firstChild).to.equal(null);
+      expect(element.children.length).toBe(0);
+      expect(element.firstChild).toBe(null);
     });
 
     it('should not throw when passed an orphaned element', () => {
@@ -133,11 +133,11 @@ describes.realWin('Dom', (env) => {
       const element = doc.createElement('div');
       const parent = doc.createElement('div');
       const sibling = doc.createElement('div');
-      expect(dom.hasNextNodeInDocumentOrder(element)).to.be.false;
+      expect(dom.hasNextNodeInDocumentOrder(element)).toBe(false);
       parent.appendChild(element);
-      expect(dom.hasNextNodeInDocumentOrder(element)).to.be.false;
+      expect(dom.hasNextNodeInDocumentOrder(element)).toBe(false);
       parent.appendChild(sibling);
-      expect(dom.hasNextNodeInDocumentOrder(element)).to.be.true;
+      expect(dom.hasNextNodeInDocumentOrder(element)).toBe(true);
     });
 
     it('should return true when element ancestor has nextSibling', () => {
@@ -145,11 +145,11 @@ describes.realWin('Dom', (env) => {
       const parent = doc.createElement('div');
       const uncle = doc.createElement('div');
       const ancestor = doc.createElement('div');
-      expect(dom.hasNextNodeInDocumentOrder(element)).to.be.false;
+      expect(dom.hasNextNodeInDocumentOrder(element)).toBe(false);
       ancestor.appendChild(parent);
       ancestor.appendChild(uncle);
       parent.appendChild(element);
-      expect(dom.hasNextNodeInDocumentOrder(element)).to.be.true;
+      expect(dom.hasNextNodeInDocumentOrder(element)).toBe(true);
     });
   });
 });

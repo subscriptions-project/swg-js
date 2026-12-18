@@ -164,14 +164,14 @@ describes.realWin('GaaMetering', () => {
 
   beforeEach(() => {
     // Mock clock.
-    // clock = sandbox.useFakeTimers();
+    // vi.useFakeTimers();
 
     // Mock query string.
-    sandbox.stub(QueryStringUtils, 'getQueryString');
-    QueryStringUtils.getQueryString.returns('?lang=en');
+    vi.spyOn(QueryStringUtils, 'getQueryString').mockImplementation(() => {});
+    QueryStringUtils.getQueryString.mockReturnValue('?lang=en');
 
     // Mock console.log method.
-    sandbox.stub(self.console, 'log');
+    vi.spyOn(self.console, 'log').mockImplementation(() => {});
 
     // Add JSON-LD with a publisher name.
     script = self.document.createElement('script');
@@ -193,30 +193,30 @@ describes.realWin('GaaMetering', () => {
     currentReferrer = self.document.referrer;
 
     // Mock SwG API.
-    logEvent = sandbox.fake();
+    logEvent = vi.fn();
     subscriptionsMock = {
-      triggerLoginRequest: sandbox.fake(),
-      init: sandbox.fake(),
-      configure: sandbox.fake(),
-      setOnLoginRequest: sandbox.fake(),
-      setOnNativeSubscribeRequest: sandbox.fake(),
-      setOnEntitlementsResponse: sandbox.fake(),
-      consumeShowcaseEntitlementJwt: sandbox.fake((entJwt, callback) => {
+      triggerLoginRequest: vi.fn(),
+      init: vi.fn(),
+      configure: vi.fn(),
+      setOnLoginRequest: vi.fn(),
+      setOnNativeSubscribeRequest: vi.fn(),
+      setOnEntitlementsResponse: vi.fn(),
+      consumeShowcaseEntitlementJwt: vi.fn((entJwt, callback) => {
         callback();
       }),
-      setShowcaseEntitlement: sandbox.fake(),
-      getEntitlements: sandbox.fake(),
+      setShowcaseEntitlement: vi.fn(),
+      getEntitlements: vi.fn(),
       getEventManager: () => Promise.resolve({logEvent}),
     };
     self.SWG = {
-      push: sandbox.fake((callback) => void callback(subscriptionsMock)),
+      push: vi.fn((callback) => void callback(subscriptionsMock)),
     };
   });
 
   afterEach(() => {
     script.remove();
     microdata.remove();
-    QueryStringUtils.getQueryString.restore();
+    QueryStringUtils.getQueryString.mockRestore();
     GaaMeteringRegwall.remove();
 
     const styles = [...self.document.head.querySelectorAll('style')];
@@ -225,7 +225,6 @@ describes.realWin('GaaMetering', () => {
     }
 
     self.document.referrer = currentReferrer;
-    self.console.log.restore();
   });
 
   /**
@@ -236,10 +235,10 @@ describes.realWin('GaaMetering', () => {
    * }>} events
    */
   function expectAnalyticsEvents(events) {
-    expect(logEvent).to.have.callCount(events.length);
+    expect(logEvent).toHaveBeenCalledTimes(events.length);
     for (let i = 0; i < events.length; i++) {
       const {analyticsEvent, isFromUserAction} = events[i];
-      expect(logEvent.getCall(i)).to.be.calledWithExactly({
+      expect(logEvent).toHaveBeenNthCalledWith(i + 1, {
         eventType: analyticsEvent,
         eventOriginator: 1,
         isFromUserAction,
@@ -272,7 +271,7 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.true;
+      ).toBe(true);
     });
 
     it('succeeds for valid params with showcaseEntitlement', () => {
@@ -294,7 +293,7 @@ describes.realWin('GaaMetering', () => {
           registerUserPromise: new Promise(() => {}),
           handleLoginPromise: new Promise(() => {}),
         })
-      ).to.be.true;
+      ).toBe(true);
     });
 
     it('succeeds for valid params with paywallType', () => {
@@ -316,7 +315,7 @@ describes.realWin('GaaMetering', () => {
           registerUserPromise: new Promise(() => {}),
           handleLoginPromise: new Promise(() => {}),
         })
-      ).to.be.true;
+      ).toBe(true);
     });
 
     it('succeeds for valid params with authorizationUrl', () => {
@@ -337,7 +336,7 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.true;
+      ).toBe(true);
     });
 
     it('fails for invalid googleApiClientId', () => {
@@ -359,9 +358,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Missing googleApiClientId, or it is not a string, or it is not in a correct format'
       );
@@ -385,9 +384,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'authorizationUrl is not a valid URL'
       );
@@ -413,9 +412,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Either googleApiClientId or authorizationUrl should be supplied but not both.'
       );
@@ -439,9 +438,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Either googleApiClientId or authorizationUrl should be supplied but not both.'
       );
@@ -465,9 +464,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Missing allowedReferrers or it is not an array'
       );
@@ -491,9 +490,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Missing unlockArticle or it is not a function'
       );
@@ -518,9 +517,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'handleSwGEntitlement is provided but it is not a function'
       );
@@ -544,9 +543,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Missing registerUserPromise or it is not a promise'
       );
@@ -566,9 +565,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState is not an object'
       );
@@ -591,9 +590,9 @@ describes.realWin('GaaMetering', () => {
           registerUserPromise: new Promise(() => {}),
           handleLoginPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Either granted and grantReason have to be supplied or you have to provide pubisherEntitlementPromise'
       );
@@ -611,9 +610,9 @@ describes.realWin('GaaMetering', () => {
           registerUserPromise: new Promise(() => {}),
           handleLoginPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState or publisherEntitlementPromise needs to be provided'
       );
@@ -631,9 +630,9 @@ describes.realWin('GaaMetering', () => {
           registerUserPromise: new Promise(() => {}),
           handleLoginPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState needs to be provided'
       );
@@ -651,9 +650,9 @@ describes.realWin('GaaMetering', () => {
           registerUserPromise: new Promise(() => {}),
           handleLoginPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState needs to be provided'
       );
@@ -678,9 +677,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: () => {},
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'publisherEntitlementPromise is provided but it is not a promise'
       );
@@ -706,17 +705,19 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'shouldInitializeSwG is provided but the value is not a boolean'
       );
     });
 
     it('succeeds for free articles where granted is true but grantedReason is not required', () => {
-      sandbox.stub(GaaMetering, 'isArticleFreeFromPageConfig_');
-      GaaMetering.isArticleFreeFromPageConfig_.returns(true);
+      vi.spyOn(GaaMetering, 'isArticleFreeFromPageConfig_').mockImplementation(
+        () => {}
+      );
+      GaaMetering.isArticleFreeFromPageConfig_.mockReturnValue(true);
 
       expect(
         GaaMetering.validateParameters({
@@ -732,7 +733,7 @@ describes.realWin('GaaMetering', () => {
           registerUserPromise: new Promise(() => {}),
           handleLoginPromise: new Promise(() => {}),
         })
-      ).to.be.true;
+      ).toBe(true);
     });
 
     it('fails for invalid paywallType', () => {
@@ -755,9 +756,9 @@ describes.realWin('GaaMetering', () => {
           handleLoginPromise: new Promise(() => {}),
           publisherEntitlementPromise: new Promise(() => {}),
         })
-      ).to.be.false;
+      ).toBe(false);
 
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'invalid_value is not a valid paywallType'
       );
@@ -766,7 +767,7 @@ describes.realWin('GaaMetering', () => {
 
   describe('getProductIDFromPageConfig_', () => {
     it('gets the product ID from object page config', () => {
-      expect(GaaMetering.getProductIDFromPageConfig_()).to.equal(PRODUCT_ID);
+      expect(GaaMetering.getProductIDFromPageConfig_()).toBe(PRODUCT_ID);
     });
 
     it('gets the product ID from array page config', () => {
@@ -776,7 +777,7 @@ describes.realWin('GaaMetering', () => {
         </script>
       `;
 
-      expect(GaaMetering.getProductIDFromPageConfig_()).to.equal(PRODUCT_ID);
+      expect(GaaMetering.getProductIDFromPageConfig_()).toBe(PRODUCT_ID);
     });
 
     it('gets product ID from microdata', () => {
@@ -784,7 +785,7 @@ describes.realWin('GaaMetering', () => {
 
       // Add Microdata.
       microdata.innerHTML = ARTICLE_MICRODATA_METADATA;
-      expect(GaaMetering.getProductIDFromPageConfig_()).to.equal(PRODUCT_ID);
+      expect(GaaMetering.getProductIDFromPageConfig_()).toBe(PRODUCT_ID);
     });
 
     it('throws if article metadata lacks a product id', () => {
@@ -801,7 +802,7 @@ describes.realWin('GaaMetering', () => {
 
   describe('isArticleFreeFromPageConfig_', () => {
     it('gets isAccessibleForFree from object page config', () => {
-      expect(GaaMetering.isArticleFreeFromPageConfig_()).to.be.false;
+      expect(GaaMetering.isArticleFreeFromPageConfig_()).toBe(false);
     });
 
     it('gets isAccessibleForFree from array page config', () => {
@@ -815,7 +816,7 @@ describes.realWin('GaaMetering', () => {
         </script>
       `;
 
-      expect(GaaMetering.isArticleFreeFromPageConfig_()).to.be.false;
+      expect(GaaMetering.isArticleFreeFromPageConfig_()).toBe(false);
     });
 
     it('gets isAccessibleForFree (true) from array page config', () => {
@@ -827,7 +828,7 @@ describes.realWin('GaaMetering', () => {
         </script>
       `;
 
-      expect(GaaMetering.isArticleFreeFromPageConfig_()).to.be.true;
+      expect(GaaMetering.isArticleFreeFromPageConfig_()).toBe(true);
     });
 
     it('gets isAccessibleForFree from microdata false', () => {
@@ -835,7 +836,7 @@ describes.realWin('GaaMetering', () => {
 
       // Add Microdata.
       microdata.innerHTML = ARTICLE_MICRODATA_METADATA;
-      expect(GaaMetering.isArticleFreeFromPageConfig_()).to.be.false;
+      expect(GaaMetering.isArticleFreeFromPageConfig_()).toBe(false);
     });
 
     it('gets isAccessibleForFree from microdata', () => {
@@ -843,7 +844,7 @@ describes.realWin('GaaMetering', () => {
 
       // Add Microdata.
       microdata.innerHTML = ARTICLE_MICRODATA_METADATA_TRUE;
-      expect(GaaMetering.isArticleFreeFromPageConfig_()).to.be.true;
+      expect(GaaMetering.isArticleFreeFromPageConfig_()).toBe(true);
     });
 
     it('if article metadata lacks a isAccessibleForFree value', () => {
@@ -851,7 +852,7 @@ describes.realWin('GaaMetering', () => {
       // Remove microdata
       microdata.innerHTML = '';
 
-      expect(GaaMetering.isArticleFreeFromPageConfig_()).to.be.false;
+      expect(GaaMetering.isArticleFreeFromPageConfig_()).toBe(false);
     });
   });
 
@@ -866,16 +867,16 @@ describes.realWin('GaaMetering', () => {
         granted: false,
       });
 
-      expect(newUserState.metering.state.id).to.equal('user1235');
+      expect(newUserState.metering.state.id).toBe('user1235');
       expect(
         newUserState.metering.state.standardAttributes.registered_user.timestamp
-      ).to.equal(1602763054);
+      ).toBe(1602763054);
     });
   });
 
   describe('validateUserState', () => {
     it('fails for missing userState', () => {
-      expect(GaaMetering.validateUserState()).to.be.false;
+      expect(GaaMetering.validateUserState()).toBe(false);
     });
 
     it('succeeds for valid userState', () => {
@@ -889,7 +890,7 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           grantReason: 'SUBSCRIBER',
         })
-      ).to.be.true;
+      ).toBe(true);
     });
 
     it('fails with a warning in debug mode for missing or invalid userState.granted', () => {
@@ -901,8 +902,8 @@ describes.realWin('GaaMetering', () => {
           subscriptionTimestamp: 1602763094,
           grantReason: 'SUBSCRIBER',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState.granted is missing or invalid (must be true or false)'
       );
@@ -917,8 +918,8 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           grantReason: 'SUBSCRIBER',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Missing user ID or registrationTimestamp in userState object'
       );
@@ -934,8 +935,8 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           grantReason: 'WRONG VALUE',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'if userState.granted is true then userState.grantReason has to be either METERING, or SUBSCRIBER'
       );
@@ -951,8 +952,8 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           grantReason: 'SUBSCRIBER',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState.registrationTimestamp invalid, userState.registrationTimestamp needs to be an integer and in seconds'
       );
@@ -968,8 +969,8 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           grantReason: 'SUBSCRIBER',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState.registrationTimestamp is in the future'
       );
@@ -984,8 +985,8 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           grantReason: 'SUBSCRIBER',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'subscriptionTimestamp is required if userState.grantReason is SUBSCRIBER'
       );
@@ -1001,8 +1002,8 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           grantReason: 'SUBSCRIBER',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState.subscriptionTimestamp invalid, userState.subscriptionTimestamp needs to be an integer and in seconds'
       );
@@ -1015,8 +1016,8 @@ describes.realWin('GaaMetering', () => {
           registrationTimestamp: 1602763054,
           granted: false,
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Missing user ID in userState object'
       );
@@ -1029,8 +1030,8 @@ describes.realWin('GaaMetering', () => {
           id: 'user12345',
           granted: false,
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Missing registrationTimestamp in userState object'
       );
@@ -1046,8 +1047,8 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           grantReason: 'SUBSCRIBER',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState.subscriptionTimestamp is in the future'
       );
@@ -1060,8 +1061,8 @@ describes.realWin('GaaMetering', () => {
           granted: true,
           paywallReason: 'RESERVED_USER',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState.granted must be false when paywallReason is supplied.'
       );
@@ -1074,8 +1075,8 @@ describes.realWin('GaaMetering', () => {
           granted: false,
           paywallReason: 'INVALID',
         })
-      ).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      ).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'userState.paywallReason has to be empty or set to RESERVED_USER.'
       );
@@ -1091,7 +1092,7 @@ describes.realWin('GaaMetering', () => {
       const gaaUser = 'test gaaUser';
       const gaaUserPromise = GaaMetering.getGaaUserPromise();
       GaaMetering.setGaaUser(gaaUser);
-      expect(await gaaUserPromise).to.equal(gaaUser);
+      expect(await gaaUserPromise).toBe(gaaUser);
     });
   });
 
@@ -1099,48 +1100,48 @@ describes.realWin('GaaMetering', () => {
     it('sets up the promise', async () => {
       const promise = GaaMetering.getLoginPromise();
       GaaMetering.resolveLogin();
-      await expect(promise).to.be.fulfilled;
+      await expect(promise).resolves.toBeUndefined();
     });
   });
 
   describe('isGaa', () => {
     it('fails when gaa parameters are not present in URL', () => {
-      expect(GaaMetering.isGaa()).to.be.false;
+      expect(GaaMetering.isGaa()).toBe(false);
     });
 
     it('fails when the referer is not Google or the publisher', () => {
       self.document.referrer = 'https://badreferrer.com';
-      expect(GaaMetering.isGaa()).to.be.false;
+      expect(GaaMetering.isGaa()).toBe(false);
     });
 
     it('fails with a warning in debug mode for an invalid referrer', () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       location.hash = `#swg.debug=1`;
       const badReferrer = 'https://www.badreferrer.com';
       self.document.referrer = badReferrer;
-      expect(GaaMetering.isGaa()).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(GaaMetering.isGaa()).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         `This page's referrer ("${badReferrer}") can't grant Google Article Access.`
       );
     });
 
     it('succeeds when the gaa parameters are present and the referer is Google', () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
-      expect(GaaMetering.isGaa()).to.be.true;
+      expect(GaaMetering.isGaa()).toBe(true);
     });
 
     it("succeeds when the gaa parameters are present and the referer is in partner's list", () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.examplenews.com';
-      expect(GaaMetering.isGaa(['www.examplenews.com'])).to.be.true;
+      expect(GaaMetering.isGaa(['www.examplenews.com'])).toBe(true);
     });
   });
 
@@ -1150,12 +1151,12 @@ describes.realWin('GaaMetering', () => {
     });
 
     it('fails with a warning in debug mode for invalid params', () => {
-      expect(GaaMetering.init({})).to.be.false;
-      expect(self.console.log).to.have.been.calledWithExactly(
+      expect(GaaMetering.init({})).toBe(false);
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         '[gaa.js:GaaMetering.init]: Invalid params.'
       );
-      expect(logEvent).not.to.have.been.called;
+      expect(logEvent).not.toHaveBeenCalled();
     });
 
     it('GaaMetering.init fails the isGaa', () => {
@@ -1177,15 +1178,15 @@ describes.realWin('GaaMetering', () => {
         handleLoginPromise: new Promise(() => {}),
         publisherEntitlementPromise: new Promise(() => {}),
       });
-      expect(self.console.log).to.have.been.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Extended Access - Invalid gaa parameters or referrer.'
       );
-      expect(logEvent).not.to.have.been.called;
+      expect(logEvent).not.toHaveBeenCalled();
     });
 
     it('initializes SwG by default', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1207,11 +1208,11 @@ describes.realWin('GaaMetering', () => {
         publisherEntitlementPromise: new Promise(() => {}),
       });
 
-      expect(subscriptionsMock.init).to.be.called;
+      expect(subscriptionsMock.init).toHaveBeenCalled();
     });
 
     it('does not initialize SwG when shouldInitializeSwG is false', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1234,11 +1235,11 @@ describes.realWin('GaaMetering', () => {
         publisherEntitlementPromise: new Promise(() => {}),
       });
 
-      expect(subscriptionsMock.init).to.not.be.called;
+      expect(subscriptionsMock.init).not.toHaveBeenCalled();
     });
 
     it('Should run the subscription.configure method if a configuration is present', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1262,11 +1263,11 @@ describes.realWin('GaaMetering', () => {
         swgInitConfig: {test: true},
       });
 
-      expect(subscriptionsMock.configure).to.be.called;
+      expect(subscriptionsMock.configure).toHaveBeenCalled();
     });
 
     it('Should not run the subscription.configure method if a configuration is absent', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1289,11 +1290,11 @@ describes.realWin('GaaMetering', () => {
         publisherEntitlementPromise: new Promise(() => {}),
       });
 
-      expect(subscriptionsMock.configure).to.not.be.called;
+      expect(subscriptionsMock.configure).not.toHaveBeenCalled();
     });
 
     it('Should not run the subscription.configure method when swgInitConfig is present and shouldInitializeSwG is false', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1317,11 +1318,11 @@ describes.realWin('GaaMetering', () => {
         swgInitConfig: {test: true},
       });
 
-      expect(subscriptionsMock.configure).to.not.be.called;
+      expect(subscriptionsMock.configure).not.toHaveBeenCalled();
     });
 
     it('Should pass the configuration object to the SwG initializer', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1345,11 +1346,11 @@ describes.realWin('GaaMetering', () => {
         swgInitConfig: {test: true},
       });
 
-      expect(subscriptionsMock.configure).to.calledWith({test: true});
+      expect(subscriptionsMock.configure).toHaveBeenCalledWith({test: true});
     });
 
     it('succeeds for a subscriber', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1380,12 +1381,12 @@ describes.realWin('GaaMetering', () => {
 
       await tick();
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'unlocked for SUBSCRIBER'
       );
 
-      expect(subscriptionsMock.setShowcaseEntitlement).to.calledWith({
+      expect(subscriptionsMock.setShowcaseEntitlement).toHaveBeenCalledWith({
         entitlement: ShowcaseEvent.EVENT_SHOWCASE_UNLOCKED_BY_SUBSCRIPTION,
         isUserRegistered: true,
         subscriptionTimestamp: 1602763094,
@@ -1400,7 +1401,7 @@ describes.realWin('GaaMetering', () => {
     });
 
     it('succeeds for metering', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1426,12 +1427,12 @@ describes.realWin('GaaMetering', () => {
 
       await tick();
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'unlocked for METERING'
       );
 
-      expect(subscriptionsMock.setShowcaseEntitlement).to.calledWith({
+      expect(subscriptionsMock.setShowcaseEntitlement).toHaveBeenCalledWith({
         entitlement: ShowcaseEvent.EVENT_SHOWCASE_UNLOCKED_BY_METER,
         isUserRegistered: true,
         subscriptionTimestamp: null,
@@ -1446,7 +1447,7 @@ describes.realWin('GaaMetering', () => {
     });
 
     it('succeeds for free', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1476,12 +1477,12 @@ describes.realWin('GaaMetering', () => {
 
       await tick();
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'unlocked for FREE'
       );
 
-      expect(subscriptionsMock.setShowcaseEntitlement).to.calledWith({
+      expect(subscriptionsMock.setShowcaseEntitlement).toHaveBeenCalledWith({
         entitlement: ShowcaseEvent.EVENT_SHOWCASE_UNLOCKED_FREE_PAGE,
         isUserRegistered: true,
         subscriptionTimestamp: null,
@@ -1496,7 +1497,7 @@ describes.realWin('GaaMetering', () => {
     });
 
     it('fails for invalid userState', () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1525,7 +1526,7 @@ describes.realWin('GaaMetering', () => {
         publisherEntitlementPromise: new Promise(() => {}),
       });
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Invalid userState object'
       );
@@ -1540,7 +1541,7 @@ describes.realWin('GaaMetering', () => {
       </script>
       `;
 
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1565,12 +1566,12 @@ describes.realWin('GaaMetering', () => {
         publisherEntitlementPromise: new Promise(() => {}),
       });
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'Article free from markup.'
       );
 
-      expect(subscriptionsMock.setShowcaseEntitlement).to.calledWith({
+      expect(subscriptionsMock.setShowcaseEntitlement).toHaveBeenCalledWith({
         entitlement: ShowcaseEvent.EVENT_SHOWCASE_UNLOCKED_FREE_PAGE,
         isUserRegistered: true,
         subscriptionTimestamp: null,
@@ -1586,11 +1587,11 @@ describes.realWin('GaaMetering', () => {
       </script>
       `;
 
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
-      const unlockArticle = sandbox.fake(() => {});
+      const unlockArticle = vi.fn(() => {});
 
       GaaMetering.init({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
@@ -1614,25 +1615,25 @@ describes.realWin('GaaMetering', () => {
         publisherEntitlementPromise: new Promise(() => {}),
       });
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'test showcaseEntitlement'
       );
 
-      expect(subscriptionsMock.consumeShowcaseEntitlementJwt).to.calledWith(
-        'test showcaseEntitlement'
-      );
+      expect(
+        subscriptionsMock.consumeShowcaseEntitlementJwt
+      ).toHaveBeenCalledWith('test showcaseEntitlement', expect.any(Function));
 
       // No client-side entitlement checks: Google
-      expect(subscriptionsMock.getEntitlements).to.not.be.called;
+      expect(subscriptionsMock.getEntitlements).not.toHaveBeenCalled();
 
       // No client-side entitlement checks: publisher
-      expect(self.console.log).to.not.be.calledWith(
+      expect(self.console.log).not.toHaveBeenCalledWith(
         '[Subscriptions]',
         'resolving publisherEntitlement'
       );
 
-      expect(unlockArticle).to.be.called;
+      expect(unlockArticle).toHaveBeenCalled();
     });
 
     it('makes unlockArticle optional when showcaseEntitlements is provided', () => {
@@ -1646,7 +1647,7 @@ describes.realWin('GaaMetering', () => {
       </script>
       `;
 
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1673,14 +1674,14 @@ describes.realWin('GaaMetering', () => {
         publisherEntitlementPromise: new Promise(() => {}),
       });
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'test showcaseEntitlement'
       );
 
-      expect(subscriptionsMock.consumeShowcaseEntitlementJwt).to.calledWith(
-        'test showcaseEntitlement'
-      );
+      expect(
+        subscriptionsMock.consumeShowcaseEntitlementJwt
+      ).toHaveBeenCalledWith('test showcaseEntitlement', expect.any(Function));
     });
 
     it('should not check entitlements on client-side for server-side paywall', () => {
@@ -1692,11 +1693,11 @@ describes.realWin('GaaMetering', () => {
       </script>
       `;
 
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
-      const unlockArticle = sandbox.fake(() => {});
+      const unlockArticle = vi.fn(() => {});
 
       GaaMetering.init({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
@@ -1720,14 +1721,14 @@ describes.realWin('GaaMetering', () => {
         handleLoginPromise: new Promise(() => {}),
       });
 
-      expect(subscriptionsMock.getEntitlements).to.not.be.called;
+      expect(subscriptionsMock.getEntitlements).not.toHaveBeenCalled();
 
-      expect(self.console.log).to.not.be.calledWith(
+      expect(self.console.log).not.toHaveBeenCalledWith(
         '[Subscriptions]',
         'resolving publisherEntitlement'
       );
 
-      expect(unlockArticle).to.not.be.called;
+      expect(unlockArticle).not.toHaveBeenCalled();
     });
 
     it('should render Google RegWall to anonymous user for server-side paywall', () => {
@@ -1739,11 +1740,11 @@ describes.realWin('GaaMetering', () => {
       </script>
       `;
 
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
-      const unlockArticle = sandbox.fake(() => {});
+      const unlockArticle = vi.fn(() => {});
 
       GaaMetering.init({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
@@ -1765,9 +1766,9 @@ describes.realWin('GaaMetering', () => {
         handleLoginPromise: new Promise(() => {}),
       });
 
-      expect(subscriptionsMock.getEntitlements).to.not.be.called;
+      expect(subscriptionsMock.getEntitlements).not.toHaveBeenCalled();
 
-      expect(self.console.log).to.be.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'show Google Regwall'
       );
@@ -1777,7 +1778,7 @@ describes.realWin('GaaMetering', () => {
       location.hash = `#swg.debug=1`;
       self.document.referrer = 'https://www.google.com';
 
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
 
@@ -1818,14 +1819,14 @@ describes.realWin('GaaMetering', () => {
 
       await tick();
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'resolving publisherEntitlement'
       );
     });
 
     it('has invalid publisherEntitlements', async () => {
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1868,22 +1869,22 @@ describes.realWin('GaaMetering', () => {
 
       await tick();
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'if userState.granted is true then userState.grantReason has to be either METERING, or SUBSCRIBER'
       );
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         "Publisher entitlement isn't valid"
       );
     });
 
     it('sets onLoginRequest callback', async () => {
-      sandbox.stub(GaaMetering, 'handleLoginRequest');
+      vi.spyOn(GaaMetering, 'handleLoginRequest').mockImplementation(() => {});
 
       // Successfully init, setting a callback in the process.
-      QueryStringUtils.getQueryString.returns(
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1905,17 +1906,17 @@ describes.realWin('GaaMetering', () => {
         publisherEntitlementPromise: new Promise(() => {}),
       });
 
-      expect(subscriptionsMock.setOnLoginRequest).to.be.called;
-      expect(GaaMetering.handleLoginRequest).to.not.be.called;
-      const callback = subscriptionsMock.setOnLoginRequest.lastCall.firstArg;
+      expect(subscriptionsMock.setOnLoginRequest).toHaveBeenCalled();
+      expect(GaaMetering.handleLoginRequest).not.toHaveBeenCalled();
+      const callback = subscriptionsMock.setOnLoginRequest.mock.calls.at(-1)[0];
       callback();
-      expect(GaaMetering.handleLoginRequest).to.be.called;
+      expect(GaaMetering.handleLoginRequest).toHaveBeenCalled();
     });
   });
 
   describe('determinePaywallType', () => {
     it('returns CLIENT_SIDE by default when there is no showcaseEntitlement', () => {
-      expect(GaaMetering.determinePaywallType({})).to.be.equal('CLIENT_SIDE');
+      expect(GaaMetering.determinePaywallType({})).toBe('CLIENT_SIDE');
     });
 
     it('returns SERVER_SIDE when there is showcaseEntitlement', () => {
@@ -1923,14 +1924,14 @@ describes.realWin('GaaMetering', () => {
         GaaMetering.determinePaywallType({
           showcaseEntitlement: 'showcase_entitlement',
         })
-      ).to.equal(PaywallType.SERVER_SIDE);
+      ).toBe(PaywallType.SERVER_SIDE);
       // showcaseEntitlement should take precedence over paywallType
       expect(
         GaaMetering.determinePaywallType({
           showcaseEntitlement: 'showcase_entitlement',
           paywallType: 'CLIENT_SIDE',
         })
-      ).to.equal(PaywallType.SERVER_SIDE);
+      ).toBe(PaywallType.SERVER_SIDE);
     });
 
     it('returns paywallType set by publisher when there is no showcaseEntitlement', () => {
@@ -1938,21 +1939,21 @@ describes.realWin('GaaMetering', () => {
         GaaMetering.determinePaywallType({
           paywallType: 'SERVER_SIDE',
         })
-      ).to.equal(PaywallType.SERVER_SIDE);
+      ).toBe(PaywallType.SERVER_SIDE);
       expect(
         GaaMetering.determinePaywallType({
           paywallType: 'CLIENT_SIDE',
         })
-      ).to.equal(PaywallType.CLIENT_SIDE);
+      ).toBe(PaywallType.CLIENT_SIDE);
     });
   });
 
   describe('checkShowcaseEntitlement', () => {
     beforeEach(() => {
-      sandbox
-        .stub(GaaMetering, 'getOnReadyPromise')
-        .returns(new Promise((resolve) => resolve()));
-      QueryStringUtils.getQueryString.returns(
+      vi.spyOn(GaaMetering, 'getOnReadyPromise').mockReturnValue(
+        new Promise((resolve) => resolve())
+      );
+      QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=99999999'
       );
       self.document.referrer = 'https://www.google.com';
@@ -1960,7 +1961,7 @@ describes.realWin('GaaMetering', () => {
     });
 
     afterEach(() => {
-      GaaMetering.getOnReadyPromise.reset();
+      GaaMetering.getOnReadyPromise.mockReset();
     });
 
     it('checkShowcaseEntitlement for registered users', async () => {
@@ -1989,16 +1990,16 @@ describes.realWin('GaaMetering', () => {
 
       await tick();
 
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'getting entitlements from Google'
       );
 
-      expect(subscriptionsMock.getEntitlements).to.calledOnce;
+      expect(subscriptionsMock.getEntitlements).toHaveBeenCalledTimes(1);
     });
 
     it('shows GoogleRegwall', async () => {
-      const showWithNativeRegistrationButtonSpy = sandbox.spy(
+      const showWithNativeRegistrationButtonSpy = vi.spyOn(
         GaaMeteringRegwall,
         'showWithNativeRegistrationButton'
       );
@@ -2028,7 +2029,7 @@ describes.realWin('GaaMetering', () => {
       await tick();
 
       await GaaMetering.getOnReadyPromise();
-      expect(showWithNativeRegistrationButtonSpy).to.be.calledWith({
+      expect(showWithNativeRegistrationButtonSpy).toHaveBeenCalledWith({
         caslUrl: undefined,
         googleApiClientId: GOOGLE_API_CLIENT_ID,
         rawJwt: undefined,
@@ -2036,7 +2037,7 @@ describes.realWin('GaaMetering', () => {
     });
 
     it('shows GoogleRegwall with optional caslUrl', async () => {
-      const showWithNativeRegistrationButtonSpy = sandbox.spy(
+      const showWithNativeRegistrationButtonSpy = vi.spyOn(
         GaaMeteringRegwall,
         'showWithNativeRegistrationButton'
       );
@@ -2067,7 +2068,7 @@ describes.realWin('GaaMetering', () => {
       await tick();
 
       await GaaMetering.getOnReadyPromise();
-      expect(showWithNativeRegistrationButtonSpy).to.be.calledWith({
+      expect(showWithNativeRegistrationButtonSpy).toHaveBeenCalledWith({
         caslUrl: CASL_URL,
         googleApiClientId: GOOGLE_API_CLIENT_ID,
         rawJwt: undefined,
@@ -2075,7 +2076,7 @@ describes.realWin('GaaMetering', () => {
     });
 
     it('shows GoogleRegwall with optional rawJwt', async () => {
-      const showWithNativeRegistrationButtonSpy = sandbox.spy(
+      const showWithNativeRegistrationButtonSpy = vi.spyOn(
         GaaMeteringRegwall,
         'showWithNativeRegistrationButton'
       );
@@ -2106,7 +2107,7 @@ describes.realWin('GaaMetering', () => {
       await tick();
 
       await GaaMetering.getOnReadyPromise();
-      expect(showWithNativeRegistrationButtonSpy).to.be.calledWith({
+      expect(showWithNativeRegistrationButtonSpy).toHaveBeenCalledWith({
         caslUrl: undefined,
         googleApiClientId: GOOGLE_API_CLIENT_ID,
         rawJwt: false,
@@ -2114,16 +2115,13 @@ describes.realWin('GaaMetering', () => {
     });
 
     it('showGoogleRegwall - registerUserPromise', async () => {
-      const setGaaUserSpy = sandbox.spy(GaaMetering, 'setGaaUser');
+      const setGaaUserSpy = vi.spyOn(GaaMetering, 'setGaaUser');
       const returnedUserState = {
         id: SIGN_IN_WITH_GOOGLE_DECODED_JWT.credential.payload.email,
         registrationTimestamp: Date.now() / 1000,
         granted: false,
       };
-      const validateUserStateSpy = sandbox.spy(
-        GaaMetering,
-        'validateUserState'
-      );
+      const validateUserStateSpy = vi.spyOn(GaaMetering, 'validateUserState');
       const registerUserPromise = new Promise(async (resolve) => {
         await GaaMetering.getGaaUserPromise();
         resolve(returnedUserState);
@@ -2133,9 +2131,10 @@ describes.realWin('GaaMetering', () => {
       const showWithNativeRegistrationButtonPromise = new Promise((resolve) => {
         resolve(SIGN_IN_WITH_GOOGLE_JWT);
       });
-      sandbox
-        .stub(GaaMeteringRegwall, 'showWithNativeRegistrationButton')
-        .returns(showWithNativeRegistrationButtonPromise);
+      vi.spyOn(
+        GaaMeteringRegwall,
+        'showWithNativeRegistrationButton'
+      ).mockReturnValue(showWithNativeRegistrationButtonPromise);
 
       GaaMetering.init({
         googleApiClientId: GOOGLE_API_CLIENT_ID,
@@ -2156,18 +2155,18 @@ describes.realWin('GaaMetering', () => {
       await tick();
       await GaaMetering.getOnReadyPromise();
       await showWithNativeRegistrationButtonPromise;
-      expect(setGaaUserSpy).to.have.been.calledWith(SIGN_IN_WITH_GOOGLE_JWT);
+      expect(setGaaUserSpy).toHaveBeenCalledWith(SIGN_IN_WITH_GOOGLE_JWT);
 
       await registerUserPromise;
-      expect(self.console.log).to.calledWith(
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'registerUserPromise resolved'
       );
-      expect(validateUserStateSpy).to.be.calledWithExactly(returnedUserState);
+      expect(validateUserStateSpy).toHaveBeenCalledWith(returnedUserState);
     });
 
     it('shows GoogleRegwall with 3P button when authorizationUrl is supplied', async () => {
-      const showWithNative3PRegistrationButtonSpy = sandbox.spy(
+      const showWithNative3PRegistrationButtonSpy = vi.spyOn(
         GaaMeteringRegwall,
         'showWithNative3PRegistrationButton'
       );
@@ -2197,14 +2196,14 @@ describes.realWin('GaaMetering', () => {
       await tick();
 
       await GaaMetering.getOnReadyPromise();
-      expect(showWithNative3PRegistrationButtonSpy).to.calledWith({
+      expect(showWithNative3PRegistrationButtonSpy).toHaveBeenCalledWith({
         caslUrl: undefined,
         authorizationUrl: GOOGLE_3P_AUTH_URL,
       });
     });
 
     it('shows GoogleRegwall with 3P button with optional caslUrl', async () => {
-      const showWithNative3PRegistrationButtonSpy = sandbox.spy(
+      const showWithNative3PRegistrationButtonSpy = vi.spyOn(
         GaaMeteringRegwall,
         'showWithNative3PRegistrationButton'
       );
@@ -2235,7 +2234,7 @@ describes.realWin('GaaMetering', () => {
       await tick(10);
 
       await GaaMetering.getOnReadyPromise();
-      expect(showWithNative3PRegistrationButtonSpy).to.calledWith({
+      expect(showWithNative3PRegistrationButtonSpy).toHaveBeenCalledWith({
         caslUrl: CASL_URL,
         authorizationUrl: GOOGLE_3P_AUTH_URL,
       });
@@ -2249,12 +2248,12 @@ describes.realWin('GaaMetering', () => {
         registrationTimestamp: 1602763054,
         subscriptionTimestamp: 1602763094,
       };
-      expect(GaaMetering.isCurrentUserRegistered()).to.be.true;
+      expect(GaaMetering.isCurrentUserRegistered()).toBe(true);
     });
 
     it('returns false for an anonymous user', () => {
       GaaMetering.userState = {};
-      expect(GaaMetering.isCurrentUserRegistered()).to.be.false;
+      expect(GaaMetering.isCurrentUserRegistered()).toBe(false);
     });
   });
 
@@ -2265,12 +2264,12 @@ describes.realWin('GaaMetering', () => {
         registrationTimestamp: 1602763054,
         subscriptionTimestamp: 1602763094,
       };
-      expect(GaaMetering.isUserRegistered(userState)).to.be.true;
+      expect(GaaMetering.isUserRegistered(userState)).toBe(true);
     });
 
     it('returns false for an anonymous user', () => {
       const userState = {};
-      expect(GaaMetering.isUserRegistered(userState)).to.be.false;
+      expect(GaaMetering.isUserRegistered(userState)).toBe(false);
     });
   });
 
@@ -2284,7 +2283,7 @@ describes.realWin('GaaMetering', () => {
       </script>
       `;
 
-      expect(GaaMetering.isArticleFreeFromJsonLdPageConfig_()).to.be.true;
+      expect(GaaMetering.isArticleFreeFromJsonLdPageConfig_()).toBe(true);
     });
 
     it('returns true if ld+json says the article is free, following ld+json that does not say whether the article is free', () => {
@@ -2299,7 +2298,7 @@ describes.realWin('GaaMetering', () => {
       </script>
       `;
 
-      expect(GaaMetering.isArticleFreeFromJsonLdPageConfig_()).to.be.true;
+      expect(GaaMetering.isArticleFreeFromJsonLdPageConfig_()).toBe(true);
     });
 
     it('returns false if ld+json does not say whether article is free', () => {
@@ -2311,7 +2310,7 @@ describes.realWin('GaaMetering', () => {
       </script>
       `;
 
-      expect(GaaMetering.isArticleFreeFromJsonLdPageConfig_()).to.be.false;
+      expect(GaaMetering.isArticleFreeFromJsonLdPageConfig_()).toBe(false);
     });
 
     it('returns false if ld+json says the article is not free', () => {
@@ -2323,7 +2322,7 @@ describes.realWin('GaaMetering', () => {
 
       self.document.head.innerHTML = ldJsonScript;
 
-      expect(GaaMetering.isArticleFreeFromJsonLdPageConfig_()).to.be.false;
+      expect(GaaMetering.isArticleFreeFromJsonLdPageConfig_()).toBe(false);
     });
   });
 
@@ -2331,7 +2330,7 @@ describes.realWin('GaaMetering', () => {
     beforeEach(() => {
       GaaMetering.loginPromiseResolve_ = undefined;
       location.hash = `#swg.debug=1`;
-      sandbox.spy(GaaMetering, 'resolveLogin');
+      vi.spyOn(GaaMetering, 'resolveLogin');
     });
 
     it('resolves the loginPromise', async () => {
@@ -2342,11 +2341,11 @@ describes.realWin('GaaMetering', () => {
         unlockArticleIfGranted
       );
       await handleLoginPromise;
-      expect(GaaMetering.resolveLogin).to.have.been.called;
+      expect(GaaMetering.resolveLogin).toHaveBeenCalled();
     });
 
     it('calls unlockArticleIfGranted if handleLoginUserState is valid', async () => {
-      const unlockArticleIfGranted = sandbox.fake();
+      const unlockArticleIfGranted = vi.fn();
       const handleLoginPromise = new Promise(async (resolve) => {
         await GaaMetering.getLoginPromise();
         const handleLoginUserState = {
@@ -2362,15 +2361,15 @@ describes.realWin('GaaMetering', () => {
       );
       await tick();
       await handleLoginPromise;
-      expect(unlockArticleIfGranted).to.have.been.called;
-      expect(self.console.log).to.have.been.calledWith(
+      expect(unlockArticleIfGranted).toHaveBeenCalled();
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'GaaMeteringRegwall removed'
       );
     });
 
     it("doens't unlock article if handleLoginUserState is invalid", async () => {
-      const unlockArticleIfGranted = sandbox.fake();
+      const unlockArticleIfGranted = vi.fn();
       const handleLoginPromise = new Promise(async (resolve) => {
         await GaaMetering.getLoginPromise();
         const userStateInvalid = {
@@ -2385,8 +2384,8 @@ describes.realWin('GaaMetering', () => {
       );
       await tick();
       await handleLoginPromise;
-      expect(unlockArticleIfGranted).not.to.have.been.called;
-      expect(self.console.log).to.have.been.calledWith(
+      expect(unlockArticleIfGranted).not.toHaveBeenCalled();
+      expect(self.console.log).toHaveBeenCalledWith(
         '[Subscriptions]',
         'invalid handleLoginUserState'
       );
@@ -2401,14 +2400,14 @@ describes.realWin('GaaMetering', () => {
     let showPaywall = () => {};
 
     it('consumes google entitlement and unlock article', async () => {
-      unlockArticle = sandbox.fake();
+      unlockArticle = vi.fn();
 
-      sandbox.stub(GaaMetering, 'isCurrentUserRegistered').returns(true);
+      vi.spyOn(GaaMetering, 'isCurrentUserRegistered').mockReturnValue(true);
 
       const googleEntitlementsPromise = Promise.resolve({
-        enablesThisWithGoogleMetering: sandbox.fake.returns(true),
-        enablesThis: sandbox.fake.returns(false),
-        consume: sandbox.fake((callback) => {
+        enablesThisWithGoogleMetering: vi.fn().mockReturnValue(true),
+        enablesThis: vi.fn().mockReturnValue(false),
+        consume: vi.fn((callback) => {
           return callback();
         }),
       });
@@ -2423,17 +2422,17 @@ describes.realWin('GaaMetering', () => {
       );
 
       await tick(10);
-      expect(unlockArticle).to.be.called;
+      expect(unlockArticle).toHaveBeenCalled();
     });
 
     it('user is a SwG subscriber', async () => {
-      handleSwGEntitlement = sandbox.fake();
+      handleSwGEntitlement = vi.fn();
 
-      sandbox.stub(GaaMetering, 'isCurrentUserRegistered').returns(true);
+      vi.spyOn(GaaMetering, 'isCurrentUserRegistered').mockReturnValue(true);
       const googleEntitlement = {
-        enablesThisWithGoogleMetering: sandbox.fake.returns(false),
-        enablesThis: sandbox.fake.returns(true),
-        consume: sandbox.fake(),
+        enablesThisWithGoogleMetering: vi.fn().mockReturnValue(false),
+        enablesThis: vi.fn().mockReturnValue(true),
+        consume: vi.fn(),
       };
       const googleEntitlementsPromise = Promise.resolve(googleEntitlement);
 
@@ -2447,21 +2446,21 @@ describes.realWin('GaaMetering', () => {
       );
 
       await tick(10);
-      expect(handleSwGEntitlement).to.be.calledWithExactly(googleEntitlement);
+      expect(handleSwGEntitlement).toHaveBeenCalledWith(googleEntitlement);
     });
 
     it("shows regWall if user isn't registered", async () => {
-      showGoogleRegwall = sandbox.fake();
+      showGoogleRegwall = vi.fn();
 
       GaaMetering.userState = {};
 
-      sandbox.stub(GaaMetering, 'isCurrentUserRegistered').returns(false);
-      sandbox.stub(GaaMetering, 'isGaa').returns(true);
+      vi.spyOn(GaaMetering, 'isCurrentUserRegistered').mockReturnValue(false);
+      vi.spyOn(GaaMetering, 'isGaa').mockReturnValue(true);
 
       const googleEntitlementsPromise = Promise.resolve({
-        enablesThisWithGoogleMetering: sandbox.fake.returns(false),
-        enablesThis: sandbox.fake.returns(false),
-        consume: sandbox.fake(),
+        enablesThisWithGoogleMetering: vi.fn().mockReturnValue(false),
+        enablesThis: vi.fn().mockReturnValue(false),
+        consume: vi.fn(),
       });
 
       GaaMetering.setEntitlements(
@@ -2474,19 +2473,19 @@ describes.realWin('GaaMetering', () => {
       );
 
       await tick(10);
-      expect(showGoogleRegwall).to.be.called;
+      expect(showGoogleRegwall).toHaveBeenCalled();
     });
 
     it('shows the paywall and call setShowcaseEntitlement', async () => {
-      showPaywall = sandbox.fake();
+      showPaywall = vi.fn();
       GaaMetering.userState = {};
 
-      sandbox.stub(GaaMetering, 'isCurrentUserRegistered').returns(true);
+      vi.spyOn(GaaMetering, 'isCurrentUserRegistered').mockReturnValue(true);
 
       const googleEntitlementsPromise = Promise.resolve({
-        enablesThisWithGoogleMetering: sandbox.fake.returns(false),
-        enablesThis: sandbox.fake.returns(false),
-        consume: sandbox.fake(),
+        enablesThisWithGoogleMetering: vi.fn().mockReturnValue(false),
+        enablesThis: vi.fn().mockReturnValue(false),
+        consume: vi.fn(),
       });
 
       GaaMetering.setEntitlements(
@@ -2500,28 +2499,28 @@ describes.realWin('GaaMetering', () => {
 
       await tick(10);
 
-      expect(subscriptionsMock.setShowcaseEntitlement).to.calledWith({
+      expect(subscriptionsMock.setShowcaseEntitlement).toHaveBeenCalledWith({
         entitlement: ShowcaseEvent.EVENT_SHOWCASE_NO_ENTITLEMENTS_PAYWALL,
         isUserRegistered: true,
         subscriptionTimestamp: null,
       });
 
-      expect(showPaywall).to.be.called;
+      expect(showPaywall).toHaveBeenCalled();
     });
 
     it('shows the paywall and call setShowcaseEntitlement', async () => {
-      showPaywall = sandbox.fake();
+      showPaywall = vi.fn();
 
       GaaMetering.userState = {
         paywallReason: 'RESERVED_USER',
       };
 
-      sandbox.stub(GaaMetering, 'isCurrentUserRegistered').returns(true);
+      vi.spyOn(GaaMetering, 'isCurrentUserRegistered').mockReturnValue(true);
 
       const googleEntitlementsPromise = Promise.resolve({
-        enablesThisWithGoogleMetering: sandbox.fake.returns(false),
-        enablesThis: sandbox.fake.returns(false),
-        consume: sandbox.fake(),
+        enablesThisWithGoogleMetering: vi.fn().mockReturnValue(false),
+        enablesThis: vi.fn().mockReturnValue(false),
+        consume: vi.fn(),
       });
 
       GaaMetering.setEntitlements(
@@ -2535,20 +2534,20 @@ describes.realWin('GaaMetering', () => {
 
       await tick(10);
 
-      expect(subscriptionsMock.setShowcaseEntitlement).to.calledWith({
+      expect(subscriptionsMock.setShowcaseEntitlement).toHaveBeenCalledWith({
         entitlement: ShowcaseEvent.EVENT_SHOWCASE_INELIGIBLE_PAYWALL,
         isUserRegistered: true,
         subscriptionTimestamp: null,
       });
 
-      expect(showPaywall).to.be.called;
+      expect(showPaywall).toHaveBeenCalled();
     });
   });
   describe('getOnReadyPromise', () => {
     it('resolves when the page has aleady loaded', async () => {
-      expect(self.document.readyState).to.equal('complete');
+      expect(self.document.readyState).toBe('complete');
       const onReadyPromise = GaaMetering.getOnReadyPromise();
-      await expect(onReadyPromise).to.be.fulfilled;
+      await expect(onReadyPromise).resolves.toBeUndefined();
     });
     it('resolves when the load event is triggered', async () => {
       // Simulate a page that is in a loading state and then finishes loading
@@ -2562,7 +2561,7 @@ describes.realWin('GaaMetering', () => {
       setTimeout(() => {
         self.window.dispatchEvent(new Event('load'));
       }, 500);
-      await expect(onReadyPromise).to.be.fulfilled;
+      await expect(onReadyPromise).resolves.toBeUndefined();
     });
   });
 });

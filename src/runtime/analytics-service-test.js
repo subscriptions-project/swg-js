@@ -43,7 +43,6 @@ describes.realWin('AnalyticsService', (env) => {
   let eventManagerCallback;
   let pretendPortWorks;
   let loggedErrors;
-  let storageMock;
 
   const productId = 'pub1:label1';
   const defEventType = AnalyticsEvent.IMPRESSION_PAYWALL;
@@ -67,7 +66,7 @@ describes.realWin('AnalyticsService', (env) => {
     setExperimentsStringForTesting('');
 
     // Work around `location.search` being non-configurable,
-    // which means Sinon can't stub it normally.
+    // which means `vi.spyOn` can't stub it normally.
     // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Cant_redefine_property
     env.win = Object.assign({}, env.win, {
       location: {
@@ -76,23 +75,24 @@ describes.realWin('AnalyticsService', (env) => {
       addEventListener: () => {},
     });
 
-    sandbox
-      .stub(env.win.document, 'referrer')
-      .get(() => 'https://scenic-2017.appspot.com/landing.html');
+    vi.spyOn(env.win.document, 'referrer', 'get').mockImplementation(
+      () => 'https://scenic-2017.appspot.com/landing.html'
+    );
 
-    sandbox
-      .stub(ClientEventManager.prototype, 'registerEventListener')
-      .callsFake((callback) => (eventManagerCallback = callback));
+    vi.spyOn(
+      ClientEventManager.prototype,
+      'registerEventListener'
+    ).mockImplementation((callback) => (eventManagerCallback = callback));
 
     src = '/serviceiframe';
     pageConfig = new PageConfig(productId, true);
     runtime = new ConfiguredRuntime(env.win, pageConfig);
-    const mockGetCreationTimestamp = sandbox.spy(() => {
+    const mockGetCreationTimestamp = vi.fn(() => {
       return 22222;
     });
     runtime.creationTimestamp = mockGetCreationTimestamp;
     activityPorts = runtime.activities();
-    sandbox.stub(runtime.doc(), 'getRootNode').callsFake(() => {
+    vi.spyOn(runtime.doc(), 'getRootNode').mockImplementation(() => {
       return {
         querySelector: () => {
           return {href: URL};
@@ -100,25 +100,24 @@ describes.realWin('AnalyticsService', (env) => {
       };
     });
     analyticsService = new AnalyticsService(runtime);
-    storageMock = sandbox.mock(runtime.storage());
     activityIframePort = new ActivityIframePort(
       analyticsService.getElement(),
       feUrl(src),
       runtime
     );
     pretendPortWorks = true;
-    sandbox.stub(activityPorts, 'openIframe').callsFake(() => {
+    vi.spyOn(activityPorts, 'openIframe').mockImplementation(() => {
       if (pretendPortWorks) {
         return Promise.resolve(activityIframePort);
       }
       return Promise.reject('Could not open iframe');
     });
 
-    sandbox
-      .stub(activityIframePort, 'whenReady')
-      .callsFake(() => Promise.resolve(true));
+    vi.spyOn(activityIframePort, 'whenReady').mockImplementation(() =>
+      Promise.resolve(true)
+    );
 
-    sandbox.stub(console, 'log').callsFake((error) => {
+    vi.spyOn(console, 'log').mockImplementation((error) => {
       loggedErrors.push(error);
     });
     loggedErrors = [];
@@ -126,36 +125,36 @@ describes.realWin('AnalyticsService', (env) => {
 
   describe('Construction', () => {
     it('should be listening for events from events manager', () => {
-      expect(eventManagerCallback).to.not.be.null;
+      expect(eventManagerCallback).not.toBeNull();
     });
 
     it('constructs analyticsService', () => {
       const transactionId = analyticsService.getTransactionId();
-      expect(transactionId).to.match(/^.{8}-.{4}-.{4}-.{4}-.{12}\.swg$/g);
+      expect(transactionId).toMatch(/^.{8}-.{4}-.{4}-.{4}-.{12}\.swg$/g);
 
       const activityIframe = analyticsService.getElement();
-      expect(activityIframe.nodeType).to.equal(1);
-      expect(activityIframe.nodeName).to.equal('IFRAME');
-      expect(activityIframe.getAttribute('title')).to.equal(
+      expect(activityIframe.nodeType).toBe(1);
+      expect(activityIframe.nodeName).toBe('IFRAME');
+      expect(activityIframe.getAttribute('title')).toBe(
         'Subscribe with Google Service'
       );
       for (const key in IFRAME_STYLES) {
         if (typeof IFRAME_STYLES[key] === 'string') {
-          expect(getStyle(activityIframe, key)).to.equal(IFRAME_STYLES[key]);
+          expect(getStyle(activityIframe, key)).toBe(IFRAME_STYLES[key]);
         }
       }
       const txId = 'tx-id-101';
       analyticsService.setTransactionId(txId);
-      expect(analyticsService.getTransactionId()).to.equal(txId);
-      expect(analyticsService.getContext().getUrl()).to.equal(URL);
-      expect(analyticsService.getContext().getIsLockedContent()).to.be.true;
+      expect(analyticsService.getTransactionId()).toBe(txId);
+      expect(analyticsService.getContext().getUrl()).toBe(URL);
+      expect(analyticsService.getContext().getIsLockedContent()).toBe(true);
     });
 
     it('should close', () => {
       const activityIframe = analyticsService.getElement();
-      expect(activityIframe.parentNode).to.equal(runtime.doc().getBody());
+      expect(activityIframe.parentNode).toBe(runtime.doc().getBody());
       analyticsService.close();
-      expect(activityIframe.parentNode).to.be.null;
+      expect(activityIframe.parentNode).toBeNull();
     });
   });
 
@@ -165,26 +164,26 @@ describes.realWin('AnalyticsService', (env) => {
 
     beforeEach(() => {
       iframeCallback = null;
-      sandbox
-        .stub(activityIframePort, 'on')
-        .callsFake((constructor, callback) => {
+      vi.spyOn(activityIframePort, 'on').mockImplementation(
+        (constructor, callback) => {
           if (constructor === FinishedLoggingResponse) {
             iframeCallback = callback;
           }
-        });
+        }
+      );
       expectOpenIframe = false;
     });
     afterEach(async () => {
       // Ensure that analytics service registers a callback to listen for when
       // logging is finished.
-      expect(iframeCallback).to.not.be.null;
+      expect(iframeCallback).not.toBeNull();
       if (expectOpenIframe) {
-        expect(activityPorts.openIframe).to.have.been.calledOnce;
-        const args = activityPorts.openIframe.getCall(0).args;
-        expect(args[0].nodeName).to.equal('IFRAME');
-        expect(args[1]).to.equal(feUrl(src));
-        expect(args[2]).to.be.null;
-        expect(args[3]).to.be.true;
+        expect(activityPorts.openIframe).toHaveBeenCalledTimes(1);
+        const args = activityPorts.openIframe.mock.calls[0];
+        expect(args[0].nodeName).toBe('IFRAME');
+        expect(args[1]).toBe(feUrl(src));
+        expect(args[2]).toBeNull();
+        expect(args[3]).toBe(true);
       }
     });
 
@@ -197,11 +196,11 @@ describes.realWin('AnalyticsService', (env) => {
 
     it('should call openIframe with swg user token url param if in storage', () => {
       analyticsService.setReadyForLogging();
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.USER_TOKEN)
-        .resolves('swgUserToken')
-        .once();
+      vi.spyOn(runtime.storage(), 'get').mockImplementation((key) =>
+        key === StorageKeys.USER_TOKEN
+          ? Promise.resolve('swgUserToken')
+          : Promise.resolve(null)
+      );
       analyticsService.start();
       expectOpenIframe = true;
       return activityIframePort.whenReady();
@@ -209,7 +208,7 @@ describes.realWin('AnalyticsService', (env) => {
 
     it('should not call openIframe until ready for logging', () => {
       analyticsService.handleClientEvent_(event);
-      expect(iframeCallback).to.be.null;
+      expect(iframeCallback).toBeNull();
       analyticsService.setReadyForLogging();
       expectOpenIframe = true;
       return activityIframePort.whenReady();
@@ -219,7 +218,7 @@ describes.realWin('AnalyticsService', (env) => {
       analyticsService.setReadyForLogging();
 
       // This ensures nothing gets sent to the server.
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
 
       // This triggers an event.
       eventManagerCallback({
@@ -230,20 +229,20 @@ describes.realWin('AnalyticsService', (env) => {
       });
 
       // These wait for analytics server to be ready to send data.
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
 
       // These ensure the right event was communicated.
       expectOpenIframe = true;
-      const call1 = activityIframePort.execute.getCall(0);
-      const /* {?AnalyticsRequest} */ request1 = call1.args[0];
-      expect(request1.getEvent()).to.equal(AnalyticsEvent.UNKNOWN);
-      expect(request1.getMeta().getEventOriginator()).to.equal(
+      const /* {?AnalyticsRequest} */ request1 =
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request1.getEvent()).toBe(AnalyticsEvent.UNKNOWN);
+      expect(request1.getMeta().getEventOriginator()).toBe(
         EventOriginator.UNKNOWN_CLIENT
       );
-      expect(request1.getMeta().getIsFromUserAction()).to.be.false;
-      expect(request1.getMeta().getConfigurationId()).to.be.null;
+      expect(request1.getMeta().getIsFromUserAction()).toBe(false);
+      expect(request1.getMeta().getConfigurationId()).toBeNull();
       // This sends another event and waits for it to be sent
       eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
@@ -252,39 +251,37 @@ describes.realWin('AnalyticsService', (env) => {
         additionalParameters: {droppedData: true},
         configurationId: 'configurationId',
       });
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
 
       // This ensures communications were successful
-      const call2 = activityIframePort.execute.getCall(1);
-      const /* {?AnalyticsRequest} */ request2 = call2.args[0];
-      expect(request2).to.not.be.null;
+      const /* {?AnalyticsRequest} */ request2 =
+          activityIframePort.execute.mock.calls[1][0];
+      expect(request2).not.toBeNull();
       const meta = request2.getMeta();
-      expect(request2.getEvent()).to.equal(AnalyticsEvent.IMPRESSION_PAYWALL);
-      expect(meta.getEventOriginator()).to.equal(EventOriginator.SWG_CLIENT);
-      expect(meta.getIsFromUserAction()).to.be.true;
-      expect(meta.getConfigurationId()).to.equal('configurationId');
+      expect(request2.getEvent()).toBe(AnalyticsEvent.IMPRESSION_PAYWALL);
+      expect(meta.getEventOriginator()).toBe(EventOriginator.SWG_CLIENT);
+      expect(meta.getIsFromUserAction()).toBe(true);
+      expect(meta.getConfigurationId()).toBe('configurationId');
 
       // It should have a working logging promise
       const p = analyticsService.getLoggingPromise();
 
       // It should be waiting for 2 logging responses
-      expect(p).to.not.deep.equal(Promise.resolve());
+      expect(p).not.toBe(Promise.resolve());
       const loggingResponse = new FinishedLoggingResponse();
       loggingResponse.setComplete(true);
       // Simulate 1 logging response
       iframeCallback(loggingResponse);
 
       // It should still be waiting for 1
-      expect(analyticsService.getLoggingPromise()).to.not.deep.equal(
-        Promise.resolve()
-      );
+      expect(analyticsService.getLoggingPromise()).not.toBe(Promise.resolve());
       iframeCallback(loggingResponse);
 
       // Ensure it is done waiting
       await p;
       await analyticsService.getLoggingPromise();
-      expect(loggedErrors.length).to.equal(0);
+      expect(loggedErrors.length).toBe(0);
     });
   });
 
@@ -293,17 +290,17 @@ describes.realWin('AnalyticsService', (env) => {
 
     beforeEach(() => {
       // This ensure nothing gets sent to the server.
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
       analyticsService.setReadyForLogging();
 
       iframeCallback = null;
-      sandbox
-        .stub(activityIframePort, 'on')
-        .callsFake((constructor, callback) => {
+      vi.spyOn(activityIframePort, 'on').mockImplementation(
+        (constructor, callback) => {
           if (constructor === FinishedLoggingResponse) {
             iframeCallback = callback;
           }
-        });
+        }
+      );
     });
 
     it('should not wait forever when port is broken', async () => {
@@ -316,8 +313,8 @@ describes.realWin('AnalyticsService', (env) => {
         additionalParameters: null,
       });
       await analyticsService.getLoggingPromise();
-      expect(loggedErrors.length).to.equal(1);
-      expect(analyticsService.loggingBroken_).to.be.true;
+      expect(loggedErrors.length).toBe(1);
+      expect(analyticsService.loggingBroken_).toBe(true);
     });
 
     it('should not wait forever when things seem functional', async () => {
@@ -332,7 +329,7 @@ describes.realWin('AnalyticsService', (env) => {
       // done logging the way a real setup would (no inner iframe for tests).
       // So waiting should trigger a timeout error and resolve the promise.
       await analyticsService.getLoggingPromise();
-      expect(loggedErrors.length).to.equal(1);
+      expect(loggedErrors.length).toBe(1);
     });
 
     it('should report error with log', async () => {
@@ -346,14 +343,14 @@ describes.realWin('AnalyticsService', (env) => {
       const loggingResponse = new FinishedLoggingResponse();
       loggingResponse.setComplete(false);
       loggingResponse.setError(err);
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
       const p = analyticsService.getLoggingPromise();
       iframeCallback(loggingResponse);
       await p;
-      expect(loggedErrors.length).to.equal(1);
-      expect(loggedErrors[0]).to.equal('Error when logging: ' + err);
+      expect(loggedErrors.length).toBe(1);
+      expect(loggedErrors[0]).toBe('Error when logging: ' + err);
     });
 
     it('Should work without waiting for the promise', async () => {
@@ -364,20 +361,20 @@ describes.realWin('AnalyticsService', (env) => {
         isFromUserAction: true,
         additionalParameters: {droppedData: true},
       });
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
       const loggingResponse = new FinishedLoggingResponse();
       loggingResponse.setComplete(true);
       // Simulate 1 logging response that occurs before anyone calls
       // getLoggingPromise
       iframeCallback(loggingResponse);
-      expect(analyticsService.unfinishedLogs_).to.equal(0);
+      expect(analyticsService.unfinishedLogs_).toBe(0);
       const val = await analyticsService.getLoggingPromise();
-      expect(val).to.be.true;
+      expect(val).toBe(true);
     });
 
     it('reduces timeout after successful event', async () => {
-      sandbox.stub(self, 'setTimeout');
+      vi.spyOn(self, 'setTimeout').mockImplementation(() => {});
 
       async function fireEvent() {
         eventManagerCallback({
@@ -396,12 +393,12 @@ describes.realWin('AnalyticsService', (env) => {
 
       // Fire first event.
       await fireEvent();
-      expect(self.setTimeout).to.be.calledWith(sandbox.match.any, 500);
-      self.setTimeout.resetHistory();
+      expect(self.setTimeout).toHaveBeenCalledWith(expect.anything(), 500);
+      self.setTimeout.mockClear();
 
       // Fire second event.
       await fireEvent();
-      expect(self.setTimeout).to.be.calledWith(sandbox.match.any, 200);
+      expect(self.setTimeout).toHaveBeenCalledWith(expect.anything(), 200);
     });
   });
 
@@ -409,7 +406,7 @@ describes.realWin('AnalyticsService', (env) => {
     analyticsService.lastAction = null;
     event.eventType = AnalyticsEvent.EVENT_SUBSCRIPTION_STATE;
     eventManagerCallback(event);
-    expect(analyticsService.lastAction).to.be.null;
+    expect(analyticsService.lastAction).toBeNull();
     event.eventType = defEventType;
   });
 
@@ -419,44 +416,44 @@ describes.realWin('AnalyticsService', (env) => {
     });
 
     it('should create correct context for logging', async () => {
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
       analyticsService.setReadyToPay(true);
       analyticsService.setSku('basic');
       analyticsService.addLabels(['label']);
       eventManagerCallback(event);
 
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
-      expect(activityIframePort.execute).to.be.calledOnce;
+      expect(activityIframePort.execute).toHaveBeenCalledTimes(1);
       const /* {?AnalyticsRequest} */ request =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request).to.not.be.null;
-      expect(request.getEvent()).to.deep.equal(defEventType);
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request).not.toBeNull();
+      expect(request.getEvent()).toEqual(defEventType);
       const context = request.getContext();
-      expect(context).to.not.be.null;
-      expect(context.getUtmMedium()).to.equal('email');
-      expect(context.getUtmSource()).to.equal('scenic');
-      expect(context.getUtmCampaign()).to.equal('campaign');
-      expect(context.getSku()).to.equal('basic');
-      expect(context.getUrl()).to.equal(URL);
-      expect(context.getIsLockedContent()).to.be.true;
-      expect(context.getReadyToPay()).to.be.true;
-      expect(context.getTransactionId()).to.match(
+      expect(context).not.toBeNull();
+      expect(context.getUtmMedium()).toBe('email');
+      expect(context.getUtmSource()).toBe('scenic');
+      expect(context.getUtmCampaign()).toBe('campaign');
+      expect(context.getSku()).toBe('basic');
+      expect(context.getUrl()).toBe(URL);
+      expect(context.getIsLockedContent()).toBe(true);
+      expect(context.getReadyToPay()).toBe(true);
+      expect(context.getTransactionId()).toMatch(
         /^.{8}-.{4}-.{4}-.{4}-.{12}\.swg$/g
       );
-      expect(context.getReferringOrigin()).to.equal(
+      expect(context.getReferringOrigin()).toBe(
         'https://scenic-2017.appspot.com'
       );
-      expect(context.getUrlFromMarkup()).to.equal(URL);
-      expect(analyticsService.getSku()).to.equal('basic');
+      expect(context.getUrlFromMarkup()).toBe(URL);
+      expect(analyticsService.getSku()).toBe('basic');
       const labels = context.getLabelList();
-      expect(labels.length).to.equal(1);
-      expect(labels[0]).to.equal('label');
+      expect(labels.length).toBe(1);
+      expect(labels[0]).toBe('label');
     });
 
     it('should set client timestamp in context', async () => {
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
 
       event.timestamp = 12345;
 
@@ -464,35 +461,35 @@ describes.realWin('AnalyticsService', (env) => {
 
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
-      expect(activityIframePort.execute).to.be.calledOnce;
+      expect(activityIframePort.execute).toHaveBeenCalledTimes(1);
       const /* {?AnalyticsRequest} */ request =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request).to.not.be.null;
-      expect(request.getContext().getClientTimestamp()).to.deep.equal(
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request).not.toBeNull();
+      expect(request.getContext().getClientTimestamp()).toEqual(
         toTimestamp(12345)
       );
     });
 
     it('should set runtime creation timestamp in context', async () => {
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
 
       eventManagerCallback(event);
 
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
-      expect(activityIframePort.execute).to.be.calledOnce;
+      expect(activityIframePort.execute).toHaveBeenCalledTimes(1);
       const /* {?AnalyticsRequest} */ request =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request).to.not.be.null;
-      expect(request.getContext().getRuntimeCreationTimestamp()).to.deep.equal(
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request).not.toBeNull();
+      expect(request.getContext().getRuntimeCreationTimestamp()).toEqual(
         toTimestamp(22222)
       );
     });
 
     it('should set load event start delay in context', async () => {
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
 
-      const mockGetLoadEventStartDelay = sandbox.spy(() => {
+      const mockGetLoadEventStartDelay = vi.fn(() => {
         return 33333;
       });
       const temp = analyticsService.getLoadEventStartDelay_;
@@ -502,20 +499,20 @@ describes.realWin('AnalyticsService', (env) => {
 
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
-      expect(activityIframePort.execute).to.be.calledOnce;
+      expect(activityIframePort.execute).toHaveBeenCalledTimes(1);
       const /* {?AnalyticsRequest} */ request =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request).to.not.be.null;
-      expect(request.getContext().getLoadEventStartDelay()).to.deep.equal(
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request).not.toBeNull();
+      expect(request.getContext().getLoadEventStartDelay()).toEqual(
         toDuration(33333)
       );
       analyticsService.getLoadEventStartDelay_ = temp;
     });
 
     it('should not set load event start delay in context when missing', async () => {
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
 
-      const mockGetPerformanceEntryList = sandbox.spy(() => {
+      const mockGetPerformanceEntryList = vi.fn(() => {
         return [];
       });
       analyticsService.getPerformanceEntryList_ = mockGetPerformanceEntryList;
@@ -524,39 +521,39 @@ describes.realWin('AnalyticsService', (env) => {
 
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
-      expect(activityIframePort.execute).to.be.calledOnce;
+      expect(activityIframePort.execute).toHaveBeenCalledTimes(1);
       const /* {?AnalyticsRequest} */ request =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request).to.not.be.null;
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request).not.toBeNull();
       expect(!request.getContext().getLoadEventStartDelay());
     });
 
     it('should set context for empty experiments', async () => {
       setExperimentsStringForTesting('');
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
       eventManagerCallback(event);
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
-      expect(activityIframePort.execute).to.be.calledOnce;
+      expect(activityIframePort.execute).toHaveBeenCalledTimes(1);
       const /* {?AnalyticsRequest} */ request =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request).to.not.be.null;
-      expect(request.getContext().getLabelList()).to.deep.equal([]);
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request).not.toBeNull();
+      expect(request.getContext().getLabelList()).toEqual([]);
     });
 
     it('should set context for non-empty experiments', async () => {
       setExperimentsStringForTesting('experiment-A,experiment-B');
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
       await activityIframePort.whenReady();
       eventManagerCallback(event);
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
-      expect(activityIframePort.execute).to.be.calledOnce;
+      expect(activityIframePort.execute).toHaveBeenCalledTimes(1);
       const /* {?AnalyticsRequest} */ request =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request).to.not.be.null;
-      expect(request.getContext().getLabelList()).to.deep.equal([
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request).not.toBeNull();
+      expect(request.getContext().getLabelList()).toEqual([
         'experiment-A',
         'experiment-B',
       ]);
@@ -565,14 +562,14 @@ describes.realWin('AnalyticsService', (env) => {
     it('should add additional labels to experiments', async () => {
       analyticsService.addLabels(['L1', 'L2']);
       setExperimentsStringForTesting('E1,E2');
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
       eventManagerCallback(event);
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
       const /** {?AnalyticsRequest} */ request1 =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request1.getContext().getLabelList()).to.deep.equal([
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request1.getContext().getLabelList()).toEqual([
         'L1',
         'L2',
         'E1',
@@ -581,11 +578,11 @@ describes.realWin('AnalyticsService', (env) => {
 
       analyticsService.addLabels(['L3', 'L4']);
       eventManagerCallback(event);
-      expect(analyticsService.lastAction).to.not.be.null;
+      expect(analyticsService.lastAction).not.toBeNull();
       await analyticsService.lastAction;
       const /** {?AnalyticsRequest} */ request2 =
-          activityIframePort.execute.getCall(1).args[0];
-      expect(request2.getContext().getLabelList()).to.deep.equal([
+          activityIframePort.execute.mock.calls[1][0];
+      expect(request2.getContext().getLabelList()).toEqual([
         'L1',
         'L2',
         'E1',
@@ -597,12 +594,9 @@ describes.realWin('AnalyticsService', (env) => {
 
     it('should dedupe duplicate labels', () => {
       analyticsService.addLabels(['L1', 'L2', 'L1', 'L2']);
-      expect(analyticsService.context_.getLabelList()).to.deep.equal([
-        'L1',
-        'L2',
-      ]);
+      expect(analyticsService.context_.getLabelList()).toEqual(['L1', 'L2']);
       analyticsService.addLabels(['L1', 'L2', 'L3']);
-      expect(analyticsService.context_.getLabelList()).to.deep.equal([
+      expect(analyticsService.context_.getLabelList()).toEqual([
         'L1',
         'L2',
         'L3',
@@ -611,45 +605,44 @@ describes.realWin('AnalyticsService', (env) => {
 
     it('can remove labels', () => {
       analyticsService.addLabels(['L1', 'L2']);
-      expect(analyticsService.context_.getLabelList()).to.deep.equal([
-        'L1',
-        'L2',
-      ]);
+      expect(analyticsService.context_.getLabelList()).toEqual(['L1', 'L2']);
 
       analyticsService.removeLabels(['L2', 'L2', 'L3']);
-      expect(analyticsService.context_.getLabelList()).to.deep.equal(['L1']);
+      expect(analyticsService.context_.getLabelList()).toEqual(['L1']);
     });
 
     it('should respect custom URLs', async () => {
-      sandbox.stub(activityIframePort, 'execute').callsFake(() => {});
+      vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
       analyticsService.setUrl('diffUrl');
       eventManagerCallback(event);
       await analyticsService.lastAction;
       await activityIframePort.whenReady();
-      expect(activityIframePort.execute).to.be.calledOnce;
+      expect(activityIframePort.execute).toHaveBeenCalledTimes(1);
       const /* {?AnalyticsRequest} */ request =
-          activityIframePort.execute.getCall(0).args[0];
-      expect(request.getContext().getUrl()).to.equal('diffUrl');
+          activityIframePort.execute.mock.calls[0][0];
+      expect(request.getContext().getUrl()).toBe('diffUrl');
     });
 
     it('should restrict context URL to HTTP(S) origin and omit urlFromMarkup and utm params when deps.isPublisher() is true', () => {
       const publisherRuntime = new ConfiguredRuntime(env.win, pageConfig, {
         isPublisher: true,
       });
-      sandbox.stub(publisherRuntime.doc(), 'getRootNode').callsFake(() => ({
-        querySelector: () => ({
-          href: 'https://www.example.com/news/article-123?utm_source=x#top',
-        }),
-      }));
+      vi.spyOn(publisherRuntime.doc(), 'getRootNode').mockImplementation(
+        () => ({
+          querySelector: () => ({
+            href: 'https://www.example.com/news/article-123?utm_source=x#top',
+          }),
+        })
+      );
 
       const publisherAnalytics = new AnalyticsService(publisherRuntime);
       const context = publisherAnalytics.getContext();
 
-      expect(context.getUrl()).to.equal('https://www.example.com');
-      expect(context.getUrlFromMarkup()).to.be.null;
-      expect(context.getUtmSource()).to.be.null;
-      expect(context.getUtmMedium()).to.be.null;
-      expect(context.getUtmCampaign()).to.be.null;
+      expect(context.getUrl()).toBe('https://www.example.com');
+      expect(context.getUrlFromMarkup()).toBeNull();
+      expect(context.getUtmSource()).toBeNull();
+      expect(context.getUtmMedium()).toBeNull();
+      expect(context.getUtmCampaign()).toBeNull();
       publisherAnalytics.close();
     });
 
@@ -657,18 +650,20 @@ describes.realWin('AnalyticsService', (env) => {
       const publisherRuntime = new ConfiguredRuntime(env.win, pageConfig, {
         isPublisher: true,
       });
-      sandbox.stub(publisherRuntime.doc(), 'getRootNode').callsFake(() => ({
-        querySelector: () => ({href: 'about:blank'}),
-      }));
+      vi.spyOn(publisherRuntime.doc(), 'getRootNode').mockImplementation(
+        () => ({
+          querySelector: () => ({href: 'about:blank'}),
+        })
+      );
 
       const publisherAnalytics = new AnalyticsService(publisherRuntime);
       const context = publisherAnalytics.getContext();
 
-      expect(context.getUrl()).to.be.null;
-      expect(context.getUrlFromMarkup()).to.be.null;
-      expect(context.getUtmSource()).to.be.null;
-      expect(context.getUtmMedium()).to.be.null;
-      expect(context.getUtmCampaign()).to.be.null;
+      expect(context.getUrl()).toBeNull();
+      expect(context.getUrlFromMarkup()).toBeNull();
+      expect(context.getUtmSource()).toBeNull();
+      expect(context.getUtmMedium()).toBeNull();
+      expect(context.getUtmCampaign()).toBeNull();
       publisherAnalytics.close();
     });
   });
@@ -690,7 +685,7 @@ describes.realWin('AnalyticsService', (env) => {
       event.eventOriginator = originator;
       eventManagerCallback(event);
       const didLog = analyticsService.lastAction !== null;
-      expect(shouldLog).to.equal(didLog);
+      expect(shouldLog).toBe(didLog);
       event.eventOriginator = prevOriginator;
     };
 
@@ -719,13 +714,13 @@ describes.realWin('AnalyticsService', (env) => {
   describe('EventParams', () => {
     it('should ignore additionalParameters', () => {
       const logRequest = analyticsService.createLogRequest_(event);
-      expect(logRequest.setParams()).to.be.undefined;
+      expect(logRequest.setParams()).toBeUndefined();
     });
 
     it('should process EventParams', () => {
       event.additionalParameters = new EventParams();
       const logRequest = analyticsService.createLogRequest_(event);
-      expect(logRequest.getParams()).to.be.instanceOf(EventParams);
+      expect(logRequest.getParams()).toBeInstanceOf(EventParams);
       event.additionalParameters = {};
     });
   });

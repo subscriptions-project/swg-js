@@ -45,7 +45,7 @@ describes.realWin('XhrFetcher', (env) => {
     win = env.win;
     fetchInit = null;
     fetchUrl = null;
-    sandbox.stub(win, 'fetch').callsFake((url, init) => {
+    vi.spyOn(win, 'fetch').mockImplementation((url, init) => {
       fetchInit = init;
       fetchUrl = url;
       return Promise.resolve({});
@@ -57,7 +57,7 @@ describes.realWin('XhrFetcher', (env) => {
     it('should send beacon', () => {
       let receivedUrl = null;
       let receivedBody = null;
-      sandbox.stub(navigator, 'sendBeacon').callsFake((url, body) => {
+      vi.spyOn(navigator, 'sendBeacon').mockImplementation((url, body) => {
         receivedUrl = url;
         receivedBody = body;
       });
@@ -69,8 +69,8 @@ describes.realWin('XhrFetcher', (env) => {
         ['f.req=' + serializeProtoMessageForUrl(CONTEXT)],
         {type: 'application/x-www-form-urlencoded;charset=UTF-8'}
       );
-      expect(receivedBody).to.deep.equal(expectedBlob);
-      expect(receivedUrl).to.equal(sentUrl);
+      expect(receivedBody).toEqual(expectedBlob);
+      expect(receivedUrl).toBe(sentUrl);
     });
   });
 
@@ -79,8 +79,8 @@ describes.realWin('XhrFetcher', (env) => {
     const sentUrl = 'url?f.req=' + encodeURIComponent(JSON.stringify({}));
 
     afterEach(() => {
-      expect(fetchUrl).to.equal(sentUrl);
-      expect(fetchInit).to.deep.equal(sentInit);
+      expect(fetchUrl).toBe(sentUrl);
+      expect(fetchInit).toEqual(sentInit);
     });
 
     it('should pass through to fetch', () => {
@@ -98,8 +98,8 @@ describes.realWin('XhrFetcher', (env) => {
     });
 
     it('should fetch credentialed JSON with safety prefix', async () => {
-      sandbox.restore();
-      sandbox.stub(win, 'fetch').callsFake((url, init) => {
+      vi.restoreAllMocks();
+      vi.spyOn(win, 'fetch').mockImplementation((url, init) => {
         fetchInit = init;
         fetchUrl = url;
         return Promise.resolve({
@@ -112,12 +112,12 @@ describes.realWin('XhrFetcher', (env) => {
         credentials: 'include',
       };
       const response = await fetcher.fetchCredentialedJson(sentUrl);
-      expect(response).to.deep.equal({});
+      expect(response).toEqual({});
     });
 
     it('should post json', async () => {
-      sandbox.restore();
-      sandbox.stub(win, 'fetch').callsFake((url, init) => {
+      vi.restoreAllMocks();
+      vi.spyOn(win, 'fetch').mockImplementation((url, init) => {
         fetchInit = init;
         fetchUrl = url;
         return Promise.resolve({
@@ -133,14 +133,16 @@ describes.realWin('XhrFetcher', (env) => {
         body: 'f.req=' + serializeProtoMessageForUrl(CONTEXT),
       };
       const response = await fetcher.sendPost(sentUrl, CONTEXT);
-      expect(response).to.deep.equal({});
+      expect(response).toEqual({});
     });
 
     it('suggests devs look at Publisher Center setup when a fetch fails', async () => {
       // Make `fetch` method fail.
       const errorMessage = 'Woops';
-      sandbox.restore();
-      sandbox.stub(win, 'fetch').callsFake(() => Promise.reject(errorMessage));
+      vi.restoreAllMocks();
+      vi.spyOn(win, 'fetch').mockImplementation(() =>
+        Promise.reject(errorMessage)
+      );
 
       // Pass the `afterEach` expectations.
       sentInit = null;
@@ -148,18 +150,16 @@ describes.realWin('XhrFetcher', (env) => {
 
       // Verify original error message is augmented with a mention of Publisher Center.
       const fetchPromise = fetcher.fetch(sentUrl, CONTEXT);
-      await expect(fetchPromise).to.eventually.be.rejectedWith(
-        'Publisher Center'
-      );
-      await expect(fetchPromise).to.eventually.be.rejectedWith(errorMessage);
+      await expect(fetchPromise).rejects.toThrow('Publisher Center');
+      await expect(fetchPromise).rejects.toThrow(errorMessage);
     });
 
     it("should throw error if post json's response cannot be parsed", async () => {
-      sandbox.restore();
-      const throwAsyncStub = sandbox
-        .stub(ErrorUtils, 'throwAsync')
-        .callsFake(() => {});
-      sandbox.stub(win, 'fetch').callsFake((url, init) => {
+      vi.restoreAllMocks();
+      const throwAsyncStub = vi
+        .spyOn(ErrorUtils, 'throwAsync')
+        .mockImplementation(() => {});
+      vi.spyOn(win, 'fetch').mockImplementation((url, init) => {
         fetchInit = init;
         fetchUrl = url;
         return Promise.resolve({
@@ -175,8 +175,8 @@ describes.realWin('XhrFetcher', (env) => {
         body: 'f.req=' + serializeProtoMessageForUrl(CONTEXT),
       };
       const response = await fetcher.sendPost(sentUrl, CONTEXT);
-      expect(throwAsyncStub.callCount).to.equal(1);
-      expect(response).to.deep.equal({});
+      expect(throwAsyncStub.mock.calls.length).toBe(1);
+      expect(response).toEqual({});
     });
   });
 });

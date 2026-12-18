@@ -57,22 +57,22 @@ describes.realWin('PageConfigWriter', (env) => {
     it('should wait until the element is ready (dom ready)', async () => {
       const configWriter = new PageConfigWriter(gd);
       configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getHead().childElementCount).to.equal(0);
+      expect(gd.getHead().childElementCount).toBe(0);
     });
 
     it('should write the config after the doc is read', async () => {
       readyState = 'complete';
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getHead().childNodes).to.have.length(1);
+      expect(gd.getHead().childNodes).toHaveLength(1);
     });
 
     it('should write a new node if there is no existing schema', async () => {
       readyState = 'complete';
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getHead().childNodes).to.have.length(1);
-      expect(gd.getHead().firstChild.textContent).to.equal(
+      expect(gd.getHead().childNodes).toHaveLength(1);
+      expect(gd.getHead().firstChild.textContent).toBe(
         JSON.stringify({
           '@context': 'http://schema.org',
           '@type': 'CreativeWork',
@@ -89,8 +89,8 @@ describes.realWin('PageConfigWriter', (env) => {
       readyState = 'complete';
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getHead().childNodes).to.have.length(1);
-      expect(gd.getHead().firstChild.textContent).to.equal(
+      expect(gd.getHead().childNodes).toHaveLength(1);
+      expect(gd.getHead().firstChild.textContent).toBe(
         JSON.stringify({
           '@context': 'http://schema.org',
           '@type': 'CreativeWork',
@@ -102,7 +102,7 @@ describes.realWin('PageConfigWriter', (env) => {
         })
       );
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getHead().childNodes).to.have.length(1);
+      expect(gd.getHead().childNodes).toHaveLength(1);
     });
 
     it('should write a new node if there is an existing but malformed schema', async () => {
@@ -119,7 +119,7 @@ describes.realWin('PageConfigWriter', (env) => {
 
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getHead().childNodes).to.have.length(1);
+      expect(gd.getHead().childNodes).toHaveLength(1);
     });
 
     it('should write a new node if there is an existing JSON+LD script node without any content', async () => {
@@ -131,7 +131,7 @@ describes.realWin('PageConfigWriter', (env) => {
 
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getHead().childNodes).to.have.length(1);
+      expect(gd.getHead().childNodes).toHaveLength(1);
     });
 
     it('should merge metadata for an existing schema', async () => {
@@ -144,13 +144,13 @@ describes.realWin('PageConfigWriter', (env) => {
         },
       };
       addJsonLd(schema);
-      expect(gd.getBody().childNodes).to.have.length(1);
+      expect(gd.getBody().childNodes).toHaveLength(1);
       readyState = 'complete';
 
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getBody().childNodes).to.have.length(1);
-      expect(gd.getBody().firstChild.textContent).to.equal(
+      expect(gd.getBody().childNodes).toHaveLength(1);
+      expect(gd.getBody().firstChild.textContent).toBe(
         JSON.stringify({
           '@context': 'http://schema.org',
           '@type': 'CreativeWork',
@@ -169,13 +169,13 @@ describes.realWin('PageConfigWriter', (env) => {
         '@context': 'http://schema.org',
       };
       addJsonLd(incompleteSchema);
-      expect(gd.getBody().childNodes).to.have.length(1);
+      expect(gd.getBody().childNodes).toHaveLength(1);
       readyState = 'complete';
 
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getBody().childNodes).to.have.length(1);
-      expect(gd.getBody().firstChild.textContent).to.equal(
+      expect(gd.getBody().childNodes).toHaveLength(1);
+      expect(gd.getBody().firstChild.textContent).toBe(
         JSON.stringify({
           '@context': 'http://schema.org',
           '@type': 'CreativeWork',
@@ -203,13 +203,13 @@ describes.realWin('PageConfigWriter', (env) => {
         },
       };
       addJsonLd(schema);
-      expect(gd.getBody().childNodes).to.have.length(1);
+      expect(gd.getBody().childNodes).toHaveLength(1);
       readyState = 'complete';
 
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(incompleteMarkupConfig);
-      expect(gd.getBody().childNodes).to.have.length(1);
-      expect(gd.getBody().firstChild.textContent).to.equal(
+      expect(gd.getBody().childNodes).toHaveLength(1);
+      expect(gd.getBody().firstChild.textContent).toBe(
         JSON.stringify({
           '@context': 'http://schema.org',
           '@type': ['CreativeWork', 'NewsArticle'],
@@ -231,13 +231,13 @@ describes.realWin('PageConfigWriter', (env) => {
         '@context': 'http://schema.org',
       };
       addJsonLd(incompleteSchema);
-      expect(gd.getBody().childNodes).to.have.length(1);
+      expect(gd.getBody().childNodes).toHaveLength(1);
       readyState = 'complete';
 
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(incompleteMarkupConfig);
-      expect(gd.getBody().childNodes).to.have.length(1);
-      expect(gd.getBody().firstChild.textContent).to.equal(
+      expect(gd.getBody().childNodes).toHaveLength(1);
+      expect(gd.getBody().firstChild.textContent).toBe(
         JSON.stringify({
           '@context': 'http://schema.org',
           '@type': [],
@@ -267,15 +267,15 @@ describes.realWin('PageConfigWriter', (env) => {
         },
       ];
       addJsonLd(multipleValidSchemas);
-      expect(gd.getBody().childNodes).to.have.length(1);
+      expect(gd.getBody().childNodes).toHaveLength(1);
       readyState = 'complete';
 
       const configWriter = new PageConfigWriter(gd);
       await configWriter.writeConfigWhenReady(markupConfig);
-      expect(gd.getBody().childNodes).to.have.length(1);
+      expect(gd.getBody().childNodes).toHaveLength(1);
       // The first schema should be merged, the second schema should be
       // unmodified.
-      expect(gd.getBody().firstChild.textContent).to.equal(
+      expect(gd.getBody().firstChild.textContent).toBe(
         JSON.stringify([
           {
             '@context': 'http://schema.org',

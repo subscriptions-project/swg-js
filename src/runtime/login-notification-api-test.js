@@ -22,13 +22,10 @@ import {PageConfig} from '../model/page-config';
 describes.realWin('LoginNotificationApi', (env) => {
   let win;
   let runtime;
-  let activitiesMock;
-  let callbacksMock;
   let pageConfig;
   let loginNotificationApi;
   let resultResolver;
   let port;
-  let dialogManagerMock;
   const productId = 'pub1:label1';
   const publicationId = 'pub1';
 
@@ -36,9 +33,6 @@ describes.realWin('LoginNotificationApi', (env) => {
     win = env.win;
     pageConfig = new PageConfig(productId);
     runtime = new ConfiguredRuntime(win, pageConfig);
-    activitiesMock = sandbox.mock(runtime.activities());
-    callbacksMock = sandbox.mock(runtime.callbacks());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
@@ -50,39 +44,48 @@ describes.realWin('LoginNotificationApi', (env) => {
     port.acceptResult = () => resultPromise;
   });
 
-  afterEach(() => {
-    activitiesMock.verify();
-    callbacksMock.verify();
-    dialogManagerMock.verify();
-  });
-
   it('should start the flow correctly', async () => {
-    callbacksMock.expects('triggerFlowStarted').once();
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/loginiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId,
-          productId,
-          userConsent: false,
-        }
-      )
-      .resolves(port);
+    const triggerFlowStartedSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
     resultResolver();
-    dialogManagerMock.expects('completeView').once();
 
-    loginNotificationApi.start();
+    const startPromise = loginNotificationApi.start();
     await loginNotificationApi.openViewPromise;
+    await startPromise;
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/loginiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId,
+        productId,
+        userConsent: false,
+      }
+    );
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should handle failure', async () => {
-    activitiesMock.expects('openIframe').resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     resultResolver(Promise.reject(new Error('broken')));
-    dialogManagerMock.expects('completeView').once();
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
 
-    await expect(loginNotificationApi.start()).to.be.rejectedWith(/broken/);
+    await expect(loginNotificationApi.start()).rejects.toThrow(/broken/);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -28,8 +28,9 @@ describes.realWin('Types', () => {
     it('should return true for valid enum values', () => {
       const values = ['x', 'y', 'z'];
       for (const value of values) {
-        expect(types.isEnumValue(enumObj, value), 'enum value = ' + value).to.be
-          .true;
+        expect(types.isEnumValue(enumObj, value), 'enum value = ' + value).toBe(
+          true
+        );
       }
     });
 
@@ -51,8 +52,9 @@ describes.realWin('Types', () => {
         undefined,
       ];
       for (const value of values) {
-        expect(types.isEnumValue(enumObj, value), 'enum value = ' + value).to.be
-          .false;
+        expect(types.isEnumValue(enumObj, value), 'enum value = ' + value).toBe(
+          false
+        );
       }
     });
   });
@@ -61,7 +63,7 @@ describes.realWin('Types', () => {
     it('identifies objects', () => {
       const values = [{}, {x: 1}];
       for (const value of values) {
-        expect(types.isObject(value)).to.be.true;
+        expect(types.isObject(value)).toBe(true);
       }
     });
 
@@ -81,14 +83,14 @@ describes.realWin('Types', () => {
         undefined,
       ];
       for (const value of values) {
-        expect(types.isObject(value)).to.be.false;
+        expect(types.isObject(value)).toBe(false);
       }
     });
   });
 
   describe('isFunction', () => {
     it('identifies functions', () => {
-      expect(types.isFunction(() => {})).to.be.true;
+      expect(types.isFunction(() => {})).toBe(true);
     });
 
     it('identifies non-functions', () => {
@@ -108,7 +110,7 @@ describes.realWin('Types', () => {
         undefined,
       ];
       for (const value of values) {
-        expect(types.isFunction(value)).to.be.false;
+        expect(types.isFunction(value)).toBe(false);
       }
     });
   });
@@ -117,7 +119,7 @@ describes.realWin('Types', () => {
     it('identifies booleans', () => {
       const values = [true, false];
       for (const value of values) {
-        expect(types.isBoolean(value)).to.be.true;
+        expect(types.isBoolean(value)).toBe(true);
       }
     });
 
@@ -137,7 +139,7 @@ describes.realWin('Types', () => {
         undefined,
       ];
       for (const value of values) {
-        expect(types.isBoolean(value)).to.be.false;
+        expect(types.isBoolean(value)).toBe(false);
       }
     });
   });

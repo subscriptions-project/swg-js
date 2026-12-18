@@ -21,7 +21,7 @@ import {
 } from './document-ready';
 import {tick} from '../../test/tick';
 
-describes.sandboxed('documentReady', () => {
+describe('documentReady', () => {
   let testDoc;
   let eventListeners;
 
@@ -56,109 +56,109 @@ describes.sandboxed('documentReady', () => {
   }
 
   it('should interpret readyState correctly', () => {
-    expect(isDocumentReady(testDoc)).to.equal(false);
+    expect(isDocumentReady(testDoc)).toBe(false);
 
     testDoc.readyState = 'uninitialized';
-    expect(isDocumentReady(testDoc)).to.equal(false);
+    expect(isDocumentReady(testDoc)).toBe(false);
 
     testDoc.readyState = 'interactive';
-    expect(isDocumentReady(testDoc)).to.equal(true);
+    expect(isDocumentReady(testDoc)).toBe(true);
 
     testDoc.readyState = 'complete';
-    expect(isDocumentReady(testDoc)).to.equal(true);
+    expect(isDocumentReady(testDoc)).toBe(true);
   });
 
   it('should call callback immediately when ready', () => {
     testDoc.readyState = 'complete';
-    const callback = sandbox.spy();
+    const callback = vi.fn();
     onDocumentReady(testDoc, callback);
-    expect(callback).to.be.calledOnce;
-    expect(callback.getCall(0).args).to.deep.equal([testDoc]);
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0]).toEqual([testDoc]);
   });
 
   it('should wait to call callback until ready', () => {
     testDoc.readyState = 'loading';
-    const callback = sandbox.spy();
+    const callback = vi.fn();
     onDocumentReady(testDoc, callback);
-    expect(callback).to.have.not.been.called;
-    expect(countListeners()).to.equal(1);
+    expect(callback).not.toHaveBeenCalled();
+    expect(countListeners()).toBe(1);
 
     // Complete
     testDoc.readyState = 'complete';
     callListeners();
-    expect(callback).to.be.calledOnce;
-    expect(callback.getCall(0).args).to.deep.equal([testDoc]);
-    expect(countListeners()).to.equal(0);
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0]).toEqual([testDoc]);
+    expect(countListeners()).toBe(0);
   });
 
   it('should wait to call callback for several loading events', () => {
     testDoc.readyState = 'loading';
-    const callback = sandbox.spy();
+    const callback = vi.fn();
     onDocumentReady(testDoc, callback);
-    expect(callback).to.have.not.been.called;
-    expect(countListeners()).to.equal(1);
+    expect(callback).not.toHaveBeenCalled();
+    expect(countListeners()).toBe(1);
 
     // Still loading
     callListeners();
-    expect(callback).to.have.not.been.called;
-    expect(countListeners()).to.equal(1);
+    expect(callback).not.toHaveBeenCalled();
+    expect(countListeners()).toBe(1);
 
     // Complete
     testDoc.readyState = 'complete';
     callListeners();
-    expect(callback).to.be.calledOnce;
-    expect(callback.getCall(0).args).to.deep.equal([testDoc]);
-    expect(countListeners()).to.equal(0);
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0]).toEqual([testDoc]);
+    expect(countListeners()).toBe(0);
   });
 
   describe('whenDocumentReady', () => {
     it('should call callback immediately when ready', async () => {
       testDoc.readyState = 'complete';
-      const spy = sandbox.spy();
-      const spy2 = sandbox.spy();
-      const spy3 = sandbox.spy();
+      const spy = vi.fn();
+      const spy2 = vi.fn();
+      const spy3 = vi.fn();
 
       whenDocumentReady(testDoc).then(spy).then(spy2);
 
       whenDocumentReady(testDoc).then(spy3);
 
-      expect(spy).to.have.not.been.called;
-      expect(spy2).to.have.not.been.called;
-      expect(spy3).to.have.not.been.called;
+      expect(spy).not.toHaveBeenCalled();
+      expect(spy2).not.toHaveBeenCalled();
+      expect(spy3).not.toHaveBeenCalled();
 
       await tick();
-      expect(spy).to.be.calledOnce;
-      expect(spy.getCall(0).args).to.deep.equal([testDoc]);
-      expect(spy2).to.be.calledOnce;
-      expect(spy3).to.be.calledOnce;
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]).toEqual([testDoc]);
+      expect(spy2).toHaveBeenCalledTimes(1);
+      expect(spy3).toHaveBeenCalledTimes(1);
     });
 
     it('should not call callback', async () => {
-      const spy = sandbox.spy();
+      const spy = vi.fn();
       whenDocumentReady(testDoc).then(spy);
-      expect(spy).to.have.not.been.called;
+      expect(spy).not.toHaveBeenCalled();
 
       await tick(99);
-      expect(spy).to.have.not.been.called;
+      expect(spy).not.toHaveBeenCalled();
     });
 
     it('should wait to call callback until ready', async () => {
       testDoc.readyState = 'loading';
-      const callback = sandbox.spy();
+      const callback = vi.fn();
       whenDocumentReady(testDoc).then(callback);
 
       await tick(99);
-      expect(callback).to.have.not.been.called;
-      expect(countListeners()).to.equal(1);
+      expect(callback).not.toHaveBeenCalled();
+      expect(countListeners()).toBe(1);
 
       // Complete
       testDoc.readyState = 'complete';
       callListeners();
 
       await tick();
-      expect(callback).to.be.calledOnce;
-      expect(callback.getCall(0).args).to.deep.equal([testDoc]);
-      expect(countListeners()).to.equal(0);
+      expect(callback).toHaveBeenCalledTimes(1);
+      expect(callback.mock.calls[0]).toEqual([testDoc]);
+      expect(countListeners()).toBe(0);
     });
   });
 });

@@ -31,59 +31,48 @@ describes.realWin('ContributionsFlow', (env) => {
   let win;
   let contributionsFlow;
   let runtime;
-  let activitiesMock;
-  let callbacksMock;
   let pageConfig;
   let port;
   let messageMap;
-  let dialogManagerMock;
 
   beforeEach(() => {
     win = env.win;
     messageMap = {};
     pageConfig = new PageConfig('pub1:label1');
     runtime = new ConfiguredRuntime(win, pageConfig);
-    activitiesMock = sandbox.mock(runtime.activities());
-    callbacksMock = sandbox.mock(runtime.callbacks());
     contributionsFlow = new ContributionsFlow(runtime, {'isClosable': true});
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.resolve();
-    sandbox.stub(port, 'on').callsFake((ctor, cb) => {
+    vi.spyOn(port, 'on').mockImplementation((ctor, cb) => {
       const messageType = new ctor();
       const messageLabel = messageType.label();
       messageMap[messageLabel] = cb;
     });
   });
 
-  afterEach(() => {
-    activitiesMock.verify();
-    callbacksMock.verify();
-    dialogManagerMock.verify();
-  });
-
   it('has valid ContributionsFlow constructed with a list', async () => {
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          'productType': ProductType.UI_CONTRIBUTION,
-          list: 'other',
-          skus: null,
-          isClosable: true,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        'productType': ProductType.UI_CONTRIBUTION,
+        list: 'other',
+        skus: null,
+        isClosable: true,
+        supportsEventManager: true,
+      }
+    );
   });
 
   it('allows non-closable dialogs', async () => {
@@ -92,48 +81,50 @@ describes.realWin('ContributionsFlow', (env) => {
       isClosable,
       list: 'other',
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
-        {
-          isClosable,
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          'productType': ProductType.UI_CONTRIBUTION,
-          list: 'other',
-          skus: null,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
+      {
+        isClosable,
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        'productType': ProductType.UI_CONTRIBUTION,
+        list: 'other',
+        skus: null,
+        supportsEventManager: true,
+      }
+    );
   });
 
   it('has valid ContributionsFlow constructed with skus', async () => {
     contributionsFlow = new ContributionsFlow(runtime, {
       skus: ['sku1', 'sku2'],
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          'productType': ProductType.UI_CONTRIBUTION,
-          list: 'default',
-          skus: ['sku1', 'sku2'],
-          isClosable: true,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        'productType': ProductType.UI_CONTRIBUTION,
+        list: 'default',
+        skus: ['sku1', 'sku2'],
+        isClosable: true,
+        supportsEventManager: true,
+      }
+    );
   });
 
   it('sends an empty EntitlementsResponse to show "no contribution found" toast on Activity iFrame view', async () => {
@@ -141,293 +132,351 @@ describes.realWin('ContributionsFlow', (env) => {
       skus: ['sku1', 'sku2'],
     });
 
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          'productType': ProductType.UI_CONTRIBUTION,
-          list: 'default',
-          skus: ['sku1', 'sku2'],
-          isClosable: true,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     // ContributionsFlow needs to start first in order to have a valid ActivityIframeView
     await contributionsFlow.start();
 
     const activityIframeView =
       await contributionsFlow.activityIframeViewPromise_;
-    const activityIframeViewMock = sandbox.mock(activityIframeView);
-    activityIframeViewMock
-      .expects('execute')
-      .withExactArgs(new EntitlementsResponse())
-      .once();
+    const executeSpy = vi
+      .spyOn(activityIframeView, 'execute')
+      .mockImplementation(() => {});
 
     await contributionsFlow.showNoEntitlementFoundToast();
 
-    activityIframeViewMock.verify();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        'productType': ProductType.UI_CONTRIBUTION,
+        list: 'default',
+        skus: ['sku1', 'sku2'],
+        isClosable: true,
+        supportsEventManager: true,
+      }
+    );
+    expect(executeSpy).toHaveBeenCalledTimes(1);
+    expect(executeSpy).toHaveBeenCalledWith(new EntitlementsResponse());
   });
 
   it('handles flow cancellation', async () => {
     contributionsFlow = new ContributionsFlow(runtime, {
       skus: ['sku1', 'sku2'],
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          'productType': ProductType.UI_CONTRIBUTION,
-          list: 'default',
-          skus: ['sku1', 'sku2'],
-          isClosable: true,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     // Trigger the cancellation callback.
     let onCancelCallback;
     const activityIframeView =
       await contributionsFlow.activityIframeViewPromise_;
-    const activityIframeViewMock = sandbox.mock(activityIframeView);
-    activityIframeViewMock.expects('onCancel').callsFake((cb) => {
-      onCancelCallback = cb;
-    });
+    const onCancelSpy = vi
+      .spyOn(activityIframeView, 'onCancel')
+      .mockImplementation((cb) => {
+        onCancelCallback = cb;
+      });
+    const triggerFlowCanceledSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowCanceled'
+    );
     await contributionsFlow.start();
 
-    callbacksMock
-      .expects('triggerFlowCanceled')
-      .once()
-      .withExactArgs(SubscriptionFlows.SHOW_CONTRIBUTION_OPTIONS);
     onCancelCallback();
+
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionsiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        'productType': ProductType.UI_CONTRIBUTION,
+        list: 'default',
+        skus: ['sku1', 'sku2'],
+        isClosable: true,
+        supportsEventManager: true,
+      }
+    );
+    expect(onCancelSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowCanceledSpy).toHaveBeenCalledWith(
+      SubscriptionFlows.SHOW_CONTRIBUTION_OPTIONS
+    );
   });
 
   it('has valid ContributionsFlow constructed, routed to the new contributions iframe', async () => {
-    sandbox
-      .stub(runtime.clientConfigManager(), 'getClientConfig')
-      .resolves(new ClientConfig({useUpdatedOfferFlows: true}));
+    vi.spyOn(
+      runtime.clientConfigManager(),
+      'getClientConfig'
+    ).mockResolvedValue(new ClientConfig({useUpdatedOfferFlows: true}));
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          'productType': ProductType.UI_CONTRIBUTION,
-          list: 'other',
-          skus: null,
-          isClosable: true,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        'productType': ProductType.UI_CONTRIBUTION,
+        list: 'other',
+        skus: null,
+        isClosable: true,
+        supportsEventManager: true,
+      }
+    );
   });
 
   it('passes configurationId to contributions iframe URL', async () => {
-    sandbox
-      .stub(runtime.clientConfigManager(), 'getClientConfig')
-      .resolves(new ClientConfig({useUpdatedOfferFlows: true}));
+    vi.spyOn(
+      runtime.clientConfigManager(),
+      'getClientConfig'
+    ).mockResolvedValue(new ClientConfig({useUpdatedOfferFlows: true}));
     contributionsFlow = new ContributionsFlow(runtime, {
       list: 'other',
       configurationId: 'test-config-id',
     });
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&configurationId=test-config-id',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          'productType': ProductType.UI_CONTRIBUTION,
-          list: 'other',
-          skus: null,
-          isClosable: true,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&configurationId=test-config-id',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        'productType': ProductType.UI_CONTRIBUTION,
+        list: 'other',
+        skus: null,
+        isClosable: true,
+        supportsEventManager: true,
+      }
+    );
   });
 
   it('passes origin to contributions iframe URL when experiment enabled', async () => {
-    sandbox
-      .stub(runtime.clientConfigManager(), 'getClientConfig')
-      .resolves(new ClientConfig({useUpdatedOfferFlows: true}));
+    vi.spyOn(
+      runtime.clientConfigManager(),
+      'getClientConfig'
+    ).mockResolvedValue(new ClientConfig({useUpdatedOfferFlows: true}));
     const entitlementsManager = {
-      getExperimentConfigFlags: sandbox
-        .stub()
-        .resolves(['multi_instance_monetary_cta_experiment']),
+      getExperimentConfigFlags: vi
+        .fn()
+        .mockResolvedValue(['multi_instance_monetary_cta_experiment']),
     };
-    sandbox.stub(runtime, 'entitlementsManager').returns(entitlementsManager);
+    vi.spyOn(runtime, 'entitlementsManager').mockReturnValue(
+      entitlementsManager
+    );
 
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&origin=about%3Asrcdoc',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          'productType': ProductType.UI_CONTRIBUTION,
-          list: 'other',
-          skus: null,
-          isClosable: true,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&origin=about%3Asrcdoc',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        'productType': ProductType.UI_CONTRIBUTION,
+        list: 'other',
+        skus: null,
+        isClosable: true,
+        supportsEventManager: true,
+      }
+    );
   });
 
   it('constructs valid ContributionsFlow with forced language', async () => {
     const clientConfigManager = runtime.clientConfigManager();
-    sandbox
-      .stub(clientConfigManager, 'getClientConfig')
-      .resolves(new ClientConfig({useUpdatedOfferFlows: true}));
-    sandbox.stub(clientConfigManager, 'shouldForceLangInIframes').returns(true);
-    sandbox.stub(clientConfigManager, 'getLanguage').returns('fr-CA');
+    vi.spyOn(clientConfigManager, 'getClientConfig').mockResolvedValue(
+      new ClientConfig({useUpdatedOfferFlows: true})
+    );
+    vi.spyOn(clientConfigManager, 'shouldForceLangInIframes').mockReturnValue(
+      true
+    );
+    vi.spyOn(clientConfigManager, 'getLanguage').mockReturnValue('fr-CA');
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&hl=fr-CA',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId: 'pub1',
-          productId: 'pub1:label1',
-          productType: ProductType.UI_CONTRIBUTION,
-          list: 'other',
-          skus: null,
-          isClosable: true,
-          supportsEventManager: true,
-        }
-      )
-      .resolves(port);
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&hl=fr-CA',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId: 'pub1',
+        productId: 'pub1:label1',
+        productType: ProductType.UI_CONTRIBUTION,
+        list: 'other',
+        skus: null,
+        isClosable: true,
+        supportsEventManager: true,
+      }
+    );
   });
 
   it('start should show contributions', async () => {
-    sandbox.stub(runtime.clientConfigManager(), 'getClientConfig').resolves(
+    vi.spyOn(
+      runtime.clientConfigManager(),
+      'getClientConfig'
+    ).mockResolvedValue(
       new ClientConfig({
         useUpdatedOfferFlows: true,
       })
     );
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    callbacksMock.expects('triggerFlowStarted').once();
-
-    activitiesMock.expects('openIframe').resolves(port);
+    const triggerFlowStartedSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowStarted'
+    );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await contributionsFlow.start();
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
   });
 
   it('opens dialog without dialog config when useUpdatedOfferFlows=false', async () => {
-    sandbox.stub(runtime.clientConfigManager(), 'getClientConfig').resolves(
+    vi.spyOn(
+      runtime.clientConfigManager(),
+      'getClientConfig'
+    ).mockResolvedValue(
       new ClientConfig({
         useUpdatedOfferFlows: false,
         uiPredicates: {canDisplayAutoPrompt: true},
       })
     );
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(sandbox.match.any, false, /* dialogConfig */ {})
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockResolvedValue();
     await contributionsFlow.start();
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      /* dialogConfig */ {}
+    );
   });
 
   it('opens dialog with scrolling disabled when useUpdatedOfferFlows=true', async () => {
-    sandbox.stub(runtime.clientConfigManager(), 'getClientConfig').resolves(
+    vi.spyOn(
+      runtime.clientConfigManager(),
+      'getClientConfig'
+    ).mockResolvedValue(
       new ClientConfig({
         useUpdatedOfferFlows: true,
         uiPredicates: {canDisplayAutoPrompt: true},
       })
     );
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(
-        sandbox.match.any,
-        false,
-        sandbox.match({shouldDisableBodyScrolling: true})
-      )
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockResolvedValue();
     await contributionsFlow.start();
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      expect.objectContaining({shouldDisableBodyScrolling: true})
+    );
   });
 
   it('opens dialog with scrolling enabled when useUpdatedOfferFlows=false and allowScroll=true', async () => {
     const clientConfigManager = runtime.clientConfigManager();
-    sandbox.stub(clientConfigManager, 'getClientConfig').resolves(
+    vi.spyOn(clientConfigManager, 'getClientConfig').mockResolvedValue(
       new ClientConfig({
         useUpdatedOfferFlows: false,
         uiPredicates: {canDisplayAutoPrompt: true},
       })
     );
-    sandbox.stub(clientConfigManager, 'shouldAllowScroll').returns(true);
+    vi.spyOn(clientConfigManager, 'shouldAllowScroll').mockReturnValue(true);
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(sandbox.match.any, false, /* dialogConfig */ {})
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockResolvedValue();
     await contributionsFlow.start();
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      /* dialogConfig */ {}
+    );
   });
 
   it('opens dialog with scrolling enabled when useUpdatedOfferFlows=true and allowScroll=true', async () => {
     const clientConfigManager = runtime.clientConfigManager();
-    sandbox.stub(clientConfigManager, 'getClientConfig').resolves(
+    vi.spyOn(clientConfigManager, 'getClientConfig').mockResolvedValue(
       new ClientConfig({
         useUpdatedOfferFlows: true,
         uiPredicates: {canDisplayAutoPrompt: true},
       })
     );
-    sandbox.stub(clientConfigManager, 'shouldAllowScroll').returns(true);
+    vi.spyOn(clientConfigManager, 'shouldAllowScroll').mockReturnValue(true);
     contributionsFlow = new ContributionsFlow(runtime, {list: 'other'});
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(sandbox.match.any, false, /* dialogConfig */ {})
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockResolvedValue();
     await contributionsFlow.start();
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      /* dialogConfig */ {}
+    );
   });
 
   it('opens dialog with closeOnBackgroundClick true when isClosable=true and useUpdatedOfferFlows=true', async () => {
-    sandbox.stub(runtime.clientConfigManager(), 'getClientConfig').resolves(
+    vi.spyOn(
+      runtime.clientConfigManager(),
+      'getClientConfig'
+    ).mockResolvedValue(
       new ClientConfig({
         useUpdatedOfferFlows: true,
         uiPredicates: {canDisplayAutoPrompt: true},
       })
     );
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(
-        sandbox.match.any,
-        false,
-        sandbox.match({closeOnBackgroundClick: true})
-      )
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockResolvedValue();
     await contributionsFlow.start();
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      expect.objectContaining({closeOnBackgroundClick: true})
+    );
   });
 
   it('opens dialog with closeOnBackgroundClick false when isClosable=false and useUpdatedOfferFlows=true', async () => {
-    sandbox.stub(runtime.clientConfigManager(), 'getClientConfig').resolves(
+    vi.spyOn(
+      runtime.clientConfigManager(),
+      'getClientConfig'
+    ).mockResolvedValue(
       new ClientConfig({
         useUpdatedOfferFlows: true,
         uiPredicates: {canDisplayAutoPrompt: true},
@@ -437,67 +486,80 @@ describes.realWin('ContributionsFlow', (env) => {
       list: 'other',
       isClosable: false,
     });
-    dialogManagerMock
-      .expects('openView')
-      .withExactArgs(
-        sandbox.match.any,
-        false,
-        sandbox.match({closeOnBackgroundClick: false})
-      )
-      .once();
+    const openViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'openView')
+      .mockResolvedValue();
     await contributionsFlow.start();
+    expect(openViewSpy).toHaveBeenCalledTimes(1);
+    expect(openViewSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      false,
+      expect.objectContaining({closeOnBackgroundClick: false})
+    );
   });
 
   it('activates pay, login', async () => {
-    const payStub = sandbox.stub(PayStartFlow.prototype, 'start');
-    const loginStub = sandbox.stub(runtime.callbacks(), 'triggerLoginRequest');
-    const nativeStub = sandbox.stub(
-      runtime.callbacks(),
-      'triggerSubscribeRequest'
-    );
-    activitiesMock.expects('openIframe').resolves(port);
+    const payStub = vi
+      .spyOn(PayStartFlow.prototype, 'start')
+      .mockImplementation(() => {});
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+    const nativeStub = vi
+      .spyOn(runtime.callbacks(), 'triggerSubscribeRequest')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     let callback = messageMap['SkuSelectedResponse'];
-    expect(callback).to.not.be.null;
+    expect(callback).not.toBeNull();
     // Unrelated message.
-    expect(payStub).to.not.be.called;
-    expect(loginStub).to.not.be.called;
-    expect(nativeStub).to.not.be.called;
+    expect(payStub).not.toHaveBeenCalled();
+    expect(loginStub).not.toHaveBeenCalled();
+    expect(nativeStub).not.toHaveBeenCalled();
     const skuSelected = new SkuSelectedResponse();
     skuSelected.setSku('sku1');
     skuSelected.setOneTime(true);
     // Pay message.
     callback(skuSelected);
-    expect(payStub).to.be.calledOnce;
-    expect(payStub.getCalls()[0].thisValue.subscriptionRequest_.oneTime).to.be
-      .true;
-    expect(loginStub).to.not.be.called;
-    expect(nativeStub).to.not.be.called;
+    expect(payStub).toHaveBeenCalledTimes(1);
+    expect(payStub.mock.contexts[0].subscriptionRequest_.oneTime).toBe(true);
+    expect(loginStub).not.toHaveBeenCalled();
+    expect(nativeStub).not.toHaveBeenCalled();
     // Login message.
     callback = messageMap['AlreadySubscribedResponse'];
     const response = new AlreadySubscribedResponse();
     response.setSubscriberOrMember(true);
     response.setLinkRequested(false);
     callback(response);
-    expect(loginStub).to.be.calledOnceWithExactly({
+    expect(loginStub).toHaveBeenCalledTimes(1);
+    expect(loginStub).toHaveBeenCalledWith({
       linkRequested: false,
     });
-    expect(payStub).to.be.calledOnce; // Didn't change.
-    expect(nativeStub).to.not.be.called;
+    expect(payStub).toHaveBeenCalledTimes(1); // Didn't change.
+    expect(nativeStub).not.toHaveBeenCalled();
   });
 
   it('activates login with linking', async () => {
-    const loginStub = sandbox.stub(runtime.callbacks(), 'triggerLoginRequest');
-    activitiesMock.expects('openIframe').resolves(port);
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
 
     await contributionsFlow.start();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
     const response = new AlreadySubscribedResponse();
     response.setSubscriberOrMember(true);
     response.setLinkRequested(true);
     const callback = messageMap[response.label()];
     callback(response);
-    expect(loginStub).to.be.calledOnce.calledWithExactly({
+    expect(loginStub).toHaveBeenCalledTimes(1);
+    expect(loginStub).toHaveBeenCalledWith({
       linkRequested: true,
     });
   });

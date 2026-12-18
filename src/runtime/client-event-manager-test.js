@@ -34,7 +34,7 @@ const DEFAULT_EVENT = {
   additionalParameters: {},
 };
 
-describes.sandboxed('EventManager', () => {
+describe('EventManager', () => {
   describe('configuration', () => {
     let eventManager;
     let indicateConfigurationSucceeded;
@@ -58,7 +58,7 @@ describes.sandboxed('EventManager', () => {
 
       // Event should not be logged.
       await tick();
-      expect(events).to.deep.equal([]);
+      expect(events).toEqual([]);
     });
 
     it('should log events after configuration succeeds', async () => {
@@ -69,7 +69,7 @@ describes.sandboxed('EventManager', () => {
 
       // Event should be logged.
       await tick();
-      expect(events).to.deep.equal([DEFAULT_EVENT]);
+      expect(events).toEqual([DEFAULT_EVENT]);
     });
 
     it('should not log events if configuration fails', async () => {
@@ -80,11 +80,11 @@ describes.sandboxed('EventManager', () => {
 
       // Event should not be logged.
       await tick();
-      expect(events).to.deep.equal([]);
+      expect(events).toEqual([]);
     });
 
     it('returns ready promise', () => {
-      expect(eventManager.getReadyPromise()).to.equal(configurationPromise);
+      expect(eventManager.getReadyPromise()).toBe(configurationPromise);
     });
   });
 
@@ -97,7 +97,7 @@ describes.sandboxed('EventManager', () => {
 
     describe('invalid events', () => {
       it('should allow valid events', () => {
-        expect(() => eventManager.logEvent(DEFAULT_EVENT)).to.not.throw();
+        expect(() => eventManager.logEvent(DEFAULT_EVENT)).not.toThrow();
       });
 
       it('should handle invalid eventType values', () => {
@@ -107,7 +107,7 @@ describes.sandboxed('EventManager', () => {
           const event = Object.assign({}, DEFAULT_EVENT, {
             eventType,
           });
-          expect(() => eventManager.logEvent(event)).to.throw(
+          expect(() => eventManager.logEvent(event)).toThrow(
             `Event has an invalid eventType(${eventType})`
           );
         }
@@ -120,7 +120,7 @@ describes.sandboxed('EventManager', () => {
           const event = Object.assign({}, DEFAULT_EVENT, {
             eventType,
           });
-          expect(() => eventManager.logEvent(event)).not.to.throw();
+          expect(() => eventManager.logEvent(event)).not.toThrow();
         }
       });
 
@@ -131,7 +131,7 @@ describes.sandboxed('EventManager', () => {
           const event = Object.assign({}, DEFAULT_EVENT, {
             eventOriginator,
           });
-          expect(() => eventManager.logEvent(event)).to.throw(
+          expect(() => eventManager.logEvent(event)).toThrow(
             `Event has an invalid eventOriginator(${eventOriginator})`
           );
         }
@@ -144,7 +144,7 @@ describes.sandboxed('EventManager', () => {
           const event = Object.assign({}, DEFAULT_EVENT, {
             eventOriginator,
           });
-          expect(() => eventManager.logEvent(event)).to.not.throw();
+          expect(() => eventManager.logEvent(event)).not.toThrow();
         }
       });
 
@@ -155,7 +155,7 @@ describes.sandboxed('EventManager', () => {
           const event = Object.assign({}, DEFAULT_EVENT, {
             isFromUserAction,
           });
-          expect(() => eventManager.logEvent(event)).to.throw(
+          expect(() => eventManager.logEvent(event)).toThrow(
             `Event has an invalid isFromUserAction(${isFromUserAction})`
           );
         }
@@ -168,7 +168,7 @@ describes.sandboxed('EventManager', () => {
           const event = Object.assign({}, DEFAULT_EVENT, {
             isFromUserAction,
           });
-          expect(() => eventManager.logEvent(event)).to.not.throw();
+          expect(() => eventManager.logEvent(event)).not.toThrow();
         }
       });
 
@@ -179,7 +179,7 @@ describes.sandboxed('EventManager', () => {
           const event = Object.assign({}, DEFAULT_EVENT, {
             additionalParameters,
           });
-          expect(() => eventManager.logEvent(event)).to.throw(
+          expect(() => eventManager.logEvent(event)).toThrow(
             `Event has an invalid additionalParameters(${additionalParameters})`
           );
         }
@@ -192,12 +192,12 @@ describes.sandboxed('EventManager', () => {
           const event = Object.assign({}, DEFAULT_EVENT, {
             additionalParameters,
           });
-          expect(() => eventManager.logEvent(event)).to.not.throw();
+          expect(() => eventManager.logEvent(event)).not.toThrow();
         }
       });
 
       it('should not allow null events', () => {
-        expect(() => eventManager.logEvent(null)).to.throw(
+        expect(() => eventManager.logEvent(null)).toThrow(
           'Event must be a valid object'
         );
       });
@@ -209,7 +209,7 @@ describes.sandboxed('EventManager', () => {
       let logStub;
 
       beforeEach(() => {
-        logStub = sandbox.stub(console, 'log');
+        logStub = vi.spyOn(console, 'log').mockImplementation(() => {});
       });
 
       it('should log listener errors to the console', async () => {
@@ -220,7 +220,7 @@ describes.sandboxed('EventManager', () => {
         eventManager.logEvent(DEFAULT_EVENT);
         await tick();
 
-        expect(logStub).to.have.been.calledWith(DEFAULT_ERROR);
+        expect(logStub).toHaveBeenCalledWith(DEFAULT_ERROR);
       });
 
       it('should log filterer errors to the console', async () => {
@@ -231,7 +231,7 @@ describes.sandboxed('EventManager', () => {
         eventManager.logEvent(DEFAULT_EVENT);
         await tick();
 
-        expect(logStub).to.have.been.calledWith(DEFAULT_ERROR);
+        expect(logStub).toHaveBeenCalledWith(DEFAULT_ERROR);
       });
     });
   });
@@ -249,13 +249,13 @@ describes.sandboxed('EventManager', () => {
     it('throws if listener is not a function', async () => {
       expect(() => {
         eventManager.registerEventListener('Hey guys');
-      }).to.throw(/must be a function/);
+      }).toThrow(/must be a function/);
     });
 
     it('supports a single listener', async () => {
       eventManager.logEvent(DEFAULT_EVENT);
       await tick();
-      expect(events).to.deep.equal([DEFAULT_EVENT]);
+      expect(events).toEqual([DEFAULT_EVENT]);
     });
 
     it('supports additional listeners', async () => {
@@ -263,13 +263,13 @@ describes.sandboxed('EventManager', () => {
 
       eventManager.logEvent(DEFAULT_EVENT);
       await tick();
-      expect(events).to.deep.equal([DEFAULT_EVENT, DEFAULT_EVENT]);
+      expect(events).toEqual([DEFAULT_EVENT, DEFAULT_EVENT]);
     });
 
     it('should throw if filterer is not a function', async () => {
       expect(() => {
         eventManager.registerEventFilterer(null);
-      }).to.throw(/must be a function/);
+      }).toThrow(/must be a function/);
     });
 
     it('should be able to filter out some events', async () => {
@@ -283,7 +283,7 @@ describes.sandboxed('EventManager', () => {
       // Ensure the default origin is filtered out.
       eventManager.logEvent(DEFAULT_EVENT);
       await tick();
-      expect(events).to.deep.equal([]);
+      expect(events).toEqual([]);
 
       // Ensure the other origin is not filtered out.
       const event = Object.assign({}, DEFAULT_EVENT, {
@@ -291,7 +291,7 @@ describes.sandboxed('EventManager', () => {
       });
       eventManager.logEvent(event);
       await tick();
-      expect(events).to.deep.equal([event]);
+      expect(events).toEqual([event]);
     });
   });
 
@@ -309,7 +309,7 @@ describes.sandboxed('EventManager', () => {
       ];
       for (const eventOriginator of publisherEvents) {
         const event = Object.assign({}, DEFAULT_EVENT, {eventOriginator});
-        expect(ClientEventManager.isPublisherEvent(event)).to.equal(true);
+        expect(ClientEventManager.isPublisherEvent(event)).toBe(true);
       }
     });
 
@@ -321,7 +321,7 @@ describes.sandboxed('EventManager', () => {
       ];
       for (const eventOriginator of nonPublisherEvents) {
         const event = Object.assign({}, DEFAULT_EVENT, {eventOriginator});
-        expect(ClientEventManager.isPublisherEvent(event)).to.equal(false);
+        expect(ClientEventManager.isPublisherEvent(event)).toBe(false);
       }
     });
 
@@ -329,16 +329,16 @@ describes.sandboxed('EventManager', () => {
       let event;
 
       beforeEach(() => {
-        sandbox
-          .stub(ClientEventManager.prototype, 'logEvent')
-          .callsFake((e) => {
+        vi.spyOn(ClientEventManager.prototype, 'logEvent').mockImplementation(
+          (e) => {
             event = e;
-          });
+          }
+        );
       });
 
       it('should have appropriate defaults', () => {
         eventManager.logSwgEvent(AnalyticsEvent.ACTION_ACCOUNT_CREATED);
-        expect(event).to.deep.equal({
+        expect(event).toEqual({
           eventType: AnalyticsEvent.ACTION_ACCOUNT_CREATED,
           eventOriginator: EventOriginator.SWG_CLIENT,
           isFromUserAction: false,
@@ -354,7 +354,7 @@ describes.sandboxed('EventManager', () => {
             AnalyticsEvent.ACTION_ACCOUNT_CREATED,
             isFromUserAction
           );
-          expect(event).to.deep.equal({
+          expect(event).toEqual({
             eventType: AnalyticsEvent.ACTION_ACCOUNT_CREATED,
             eventOriginator: EventOriginator.SWG_CLIENT,
             isFromUserAction,
@@ -372,7 +372,7 @@ describes.sandboxed('EventManager', () => {
             null,
             additionalParameters
           );
-          expect(event).to.deep.equal({
+          expect(event).toEqual({
             eventType: AnalyticsEvent.ACTION_ACCOUNT_CREATED,
             eventOriginator: EventOriginator.SWG_CLIENT,
             isFromUserAction: null,
@@ -392,7 +392,7 @@ describes.sandboxed('EventManager', () => {
             null,
             configurationId
           );
-          expect(event).to.deep.equal({
+          expect(event).toEqual({
             eventType: AnalyticsEvent.ACTION_ACCOUNT_CREATED,
             eventOriginator: EventOriginator.SWG_CLIENT,
             isFromUserAction: null,

@@ -15,45 +15,8 @@
  */
 'use strict';
 
-const commonTestPaths = [
-  'test/_init_tests.js',
-  '!node_modules',
-  'test/chai-as-promised/chai-as-promised.js',
-  {
-    pattern: 'test/fixtures/*.html',
-    included: false,
-    nocache: false,
-    watched: true,
-  },
-  {
-    pattern: 'dist/**/*.js',
-    included: false,
-    nocache: false,
-    watched: true,
-  },
-  {
-    pattern: 'examples/**/*',
-    included: false,
-    nocache: false,
-    watched: true,
-  },
-  {
-    pattern: 'test/coverage/**/*',
-    included: false,
-    nocache: false,
-    watched: false,
-  },
-];
-
-const basicTestPaths = ['src/**/*-test.{js,ts}'];
-
-const unitTestPaths = commonTestPaths.concat(basicTestPaths);
-
 /** @const  */
 module.exports = {
-  commonTestPaths,
-  basicTestPaths,
-  unitTestPaths,
   lintGlobs: [
     '**/*.{js,ts}',
     '!**/*.extern.js',

@@ -23,21 +23,21 @@ const allowChar19 = '89AB'.split('');
  * @param {string} uuid
  */
 function isValidUuid(uuid) {
-  expect(uuid).to.not.be.undefined;
-  expect(uuid.length).to.equal(36);
+  expect(uuid).not.toBeUndefined();
+  expect(uuid.length).toBe(36);
   for (let i = 0; i < uuid.length; i++) {
-    expect(uuid[i]).to.be.oneOf(allowedChars);
+    expect(allowedChars).toContain(uuid[i]);
   }
-  expect(uuid[14]).to.equal('4');
-  expect(uuid[19]).to.be.oneOf(allowChar19);
+  expect(uuid[14]).toBe('4');
+  expect(allowChar19).toContain(uuid[19]);
 
   const uuidArray = uuid.split('-');
-  expect(uuidArray.length).to.equal(5);
-  expect(uuidArray[0].length).to.equal(8);
-  expect(uuidArray[1].length).to.equal(4);
-  expect(uuidArray[2].length).to.equal(4);
-  expect(uuidArray[3].length).to.equal(4);
-  expect(uuidArray[4].length).to.equal(12);
+  expect(uuidArray.length).toBe(5);
+  expect(uuidArray[0].length).toBe(8);
+  expect(uuidArray[1].length).toBe(4);
+  expect(uuidArray[2].length).toBe(4);
+  expect(uuidArray[3].length).toBe(4);
+  expect(uuidArray[4].length).toBe(12);
   //98C2426F-4138-4F14-9694-7E86FD958EBF
 }
 
@@ -49,7 +49,7 @@ describe('uuid', () => {
     for (let i = 0; i < 100; i++) {
       const uuid = getUuid();
       isValidUuid(uuid);
-      expect(uuids[uuid]).to.be.undefined;
+      expect(uuids[uuid]).toBeUndefined();
       uuids[uuid] = 1;
     }
   });
@@ -63,10 +63,10 @@ describe('swgTransactionId', () => {
     for (let i = 0; i < 100; i++) {
       const swgTransactionId = getSwgTransactionId();
       const deconstructedId = swgTransactionId.split('.');
-      expect(deconstructedId.length).to.equal(2);
+      expect(deconstructedId.length).toBe(2);
       isValidUuid(deconstructedId[0]);
-      expect(deconstructedId[1]).to.equal('swg');
-      expect(swgTransactionIds[swgTransactionId]).to.be.undefined;
+      expect(deconstructedId[1]).toBe('swg');
+      expect(swgTransactionIds[swgTransactionId]).toBeUndefined();
       swgTransactionIds[swgTransactionId] = 1;
     }
   });
@@ -76,34 +76,34 @@ describes.realWin('hash', () => {
   it("should use a stable hashing algorithm so metering doesn't break", async () => {
     const expectedValue =
       '8b16b8443e811a5238616fa150eeae441444d5a7ffd7ff59d2f5ebcc455af1c545b3e96af77e12298d756848ac3d105360492db81e2723512bb7d2c6b0b7aedd';
-    expect(await hash('string1')).to.equal(expectedValue);
+    expect(await hash('string1')).toBe(expectedValue);
   });
 
   it('should create standard length hashes', async () => {
-    expect(await hash('a').length).to.equal(
+    expect(await hash('a').length).toBe(
       await hash('aMuchLongerStringToEncode').length
     );
   });
 
   it('should create hexadecimal hashes', async () => {
     const hasOnlyHexChars = RegExp(/[0-9a-f]+/, 'g');
-    expect(hasOnlyHexChars.test(await hash('string1'))).to.be.true;
+    expect(hasOnlyHexChars.test(await hash('string1'))).toBe(true);
   });
 
   it('should create duplicatable hashes', async () => {
     const STRING = 'string1';
-    expect(await hash(STRING)).to.equal(await hash(STRING));
+    expect(await hash(STRING)).toBe(await hash(STRING));
   });
 
   it('should create unique hashes', async () => {
     const hash1 = await hash('string1');
     const hash2 = await hash('string2');
-    expect(hash1).to.not.equal(hash2);
+    expect(hash1).not.toBe(hash2);
   });
 
   it('should throw if subtle crypto API is missing', async () => {
     // Spy on console.warn method.
-    sandbox.stub(self.console, 'warn');
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
 
     // Temporarily remove the crypto APIs.
     const crypto = self.crypto;
@@ -111,13 +111,12 @@ describes.realWin('hash', () => {
 
     // Verify behavior.
     const message = 'Swgjs only works on secure (HTTPS or localhost) pages.';
-    await expect(hash('string1')).to.be.rejectedWith(message);
-    expect(self.console.warn).to.have.been.calledWithExactly(message);
+    await expect(hash('string1')).rejects.toThrow(message);
+    expect(self.console.warn).toHaveBeenCalledWith(message);
 
     // Restore the crypto APIs.
     self.crypto = crypto;
 
     // Restore console.warn method.
-    self.console.warn.restore();
   });
 });

@@ -19,7 +19,6 @@ import {DialogManager} from './dialog-manager';
 import {GlobalDoc} from '../model/doc';
 
 describes.realWin('DialogManager', (env) => {
-  let clock;
   let win;
   let dialogManager;
   let dialogIfc;
@@ -29,7 +28,7 @@ describes.realWin('DialogManager', (env) => {
   let clientConfigManager;
 
   beforeEach(() => {
-    clock = sandbox.useFakeTimers();
+    vi.useFakeTimers();
     win = env.win;
     clientConfigManager = {getLanguage: () => 'en'};
     dialogManager = new DialogManager(new GlobalDoc(win), clientConfigManager);
@@ -38,59 +37,61 @@ describes.realWin('DialogManager', (env) => {
       whenComplete: () => Promise.resolve(true),
     };
     dialogIfc = {
-      open: sandbox.stub(Dialog.prototype, 'open').callsFake(function () {
+      open: vi.spyOn(Dialog.prototype, 'open').mockImplementation(function () {
         return Promise.resolve(this);
       }),
-      close: sandbox.stub(Dialog.prototype, 'close').callsFake(() => {}),
-      openView: sandbox.stub(Dialog.prototype, 'openView').callsFake((view) => {
-        currentView = view;
-        return Promise.resolve();
-      }),
-      getCurrentView: sandbox
-        .stub(Dialog.prototype, 'getCurrentView')
-        .callsFake(() => currentView),
+      close: vi.spyOn(Dialog.prototype, 'close').mockImplementation(() => {}),
+      openView: vi
+        .spyOn(Dialog.prototype, 'openView')
+        .mockImplementation((view) => {
+          currentView = view;
+          return Promise.resolve();
+        }),
+      getCurrentView: vi
+        .spyOn(Dialog.prototype, 'getCurrentView')
+        .mockImplementation(() => currentView),
     };
     let graypaneAttached;
     const graypane = dialogManager.popupGraypane_;
     graypaneStubs = {
-      isAttached: sandbox
-        .stub(graypane, 'isAttached')
-        .callsFake(() => graypaneAttached),
-      attach: sandbox.stub(graypane, 'attach').callsFake(() => {
+      isAttached: vi
+        .spyOn(graypane, 'isAttached')
+        .mockImplementation(() => graypaneAttached),
+      attach: vi.spyOn(graypane, 'attach').mockImplementation(() => {
         graypaneAttached = true;
       }),
-      destroy: sandbox.stub(graypane, 'destroy').callsFake(() => {
+      destroy: vi.spyOn(graypane, 'destroy').mockImplementation(() => {
         graypaneAttached = false;
       }),
-      show: sandbox.stub(graypane, 'show'),
-      hide: sandbox.stub(graypane, 'hide'),
+      show: vi.spyOn(graypane, 'show').mockImplementation(() => {}),
+      hide: vi.spyOn(graypane, 'hide').mockImplementation(() => {}),
     };
   });
 
   it('should open dialog for the first time', async () => {
-    expect(dialogManager.dialog_).to.be.null;
+    expect(dialogManager.dialog_).toBeNull();
     const dialog = await dialogManager.openDialog();
-    expect(dialog).to.exist;
-    expect(dialogManager.dialog_).to.equal(dialog);
-    expect(dialogIfc.open).to.be.calledOnce;
+    expect(dialog).toBeTruthy();
+    expect(dialogManager.dialog_).toBe(dialog);
+    expect(dialogIfc.open).toHaveBeenCalledTimes(1);
   });
 
   it('should open dialog as hidden', async () => {
-    expect(dialogManager.dialog_).to.be.null;
+    expect(dialogManager.dialog_).toBeNull();
     const dialog = await dialogManager.openDialog(/* hidden */ true);
-    expect(dialog).to.exist;
-    expect(dialogManager.dialog_).to.equal(dialog);
-    expect(dialogIfc.open).to.be.calledWithExactly(true);
+    expect(dialog).toBeTruthy();
+    expect(dialogManager.dialog_).toBe(dialog);
+    expect(dialogIfc.open).toHaveBeenCalledWith(true);
   });
 
   it('opens dialog with configuration options on openDialog()', async () => {
-    expect(dialogManager.dialog_).to.be.null;
+    expect(dialogManager.dialog_).toBeNull();
     const dialog = await dialogManager.openDialog(/* hidden */ false, {
       desktopConfig: {isCenterPositioned: true},
     });
-    expect(dialog).to.exist;
-    expect(dialog.isPositionCenterOnDesktop()).to.be.true;
-    expect(dialogManager.dialog_).to.equal(dialog);
+    expect(dialog).toBeTruthy();
+    expect(dialog.isPositionCenterOnDesktop()).toBe(true);
+    expect(dialogManager.dialog_).toBe(dialog);
   });
 
   it('should pass experiment as false to Dialog', async () => {
@@ -98,7 +99,7 @@ describes.realWin('DialogManager', (env) => {
 
     const experimentValue =
       dialogManager.dialog_.enableBackgroundClickExperiment_;
-    expect(experimentValue).to.be.false;
+    expect(experimentValue).toBe(false);
   });
 
   it('should pass experiment as true to Dialog', async () => {
@@ -110,30 +111,30 @@ describes.realWin('DialogManager', (env) => {
 
     const experimentValue =
       dialogManager.dialog_.enableBackgroundClickExperiment_;
-    expect(experimentValue).to.be.true;
+    expect(experimentValue).toBe(true);
   });
 
   it('should re-open the same dialog', async () => {
     // Open dialog twice.
     const dialog1 = await dialogManager.openDialog();
     const dialog2 = await dialogManager.openDialog();
-    expect(dialog2).to.equal(dialog1);
+    expect(dialog2).toBe(dialog1);
     // `Dialog.open` is only called once.
-    expect(dialogIfc.open).to.be.calledOnce;
+    expect(dialogIfc.open).toHaveBeenCalledTimes(1);
   });
 
   it('should open view', async () => {
     await dialogManager.openView(initView);
-    expect(dialogIfc.open).to.be.calledOnce;
-    expect(dialogIfc.openView).to.be.calledOnce;
-    expect(dialogIfc.openView).to.be.calledWith(initView);
+    expect(dialogIfc.open).toHaveBeenCalledTimes(1);
+    expect(dialogIfc.openView).toHaveBeenCalledTimes(1);
+    expect(dialogIfc.openView).toHaveBeenCalledWith(initView);
   });
 
   it('should open view as hidden', async () => {
     await dialogManager.openView(initView, false);
-    expect(dialogIfc.open).to.be.calledWithExactly(false);
-    expect(dialogIfc.openView).to.be.calledOnce;
-    expect(dialogIfc.openView).to.be.calledWith(initView);
+    expect(dialogIfc.open).toHaveBeenCalledWith(false);
+    expect(dialogIfc.openView).toHaveBeenCalledTimes(1);
+    expect(dialogIfc.openView).toHaveBeenCalledWith(initView);
   });
 
   it('opens dialog with configuration options on openView()', async () => {
@@ -142,34 +143,34 @@ describes.realWin('DialogManager', (env) => {
       desktopConfig: {isCenterPositioned: true},
     });
     const dialog = dialogManager.getDialog();
-    expect(dialog).to.exist;
-    expect(dialog.getMaxAllowedHeightRatio()).to.equal(1);
-    expect(dialog.isPositionCenterOnDesktop()).to.be.true;
+    expect(dialog).toBeTruthy();
+    expect(dialog.getMaxAllowedHeightRatio()).toBe(1);
+    expect(dialog.isPositionCenterOnDesktop()).toBe(true);
   });
 
   it('should complete view and close dialog', async () => {
     await dialogManager.openView(initView);
-    expect(currentView).to.equal(initView);
+    expect(currentView).toBe(initView);
 
     dialogManager.completeView(initView);
-    expect(dialogIfc.close).to.not.be.called;
-    expect(dialogManager.dialog_).to.exist;
+    expect(dialogIfc.close).not.toHaveBeenCalled();
+    expect(dialogManager.dialog_).toBeTruthy();
 
-    clock.tick(10);
-    expect(dialogIfc.close).to.not.be.called;
-    expect(dialogManager.dialog_).to.exist;
+    vi.advanceTimersByTime(10);
+    expect(dialogIfc.close).not.toHaveBeenCalled();
+    expect(dialogManager.dialog_).toBeTruthy();
 
-    clock.tick(100);
-    expect(dialogIfc.close).to.be.calledOnce;
-    expect(dialogManager.dialog_).to.not.exist;
+    vi.advanceTimersByTime(100);
+    expect(dialogIfc.close).toHaveBeenCalledTimes(1);
+    expect(dialogManager.dialog_).toBeFalsy();
   });
 
   it('should complete all and close dialog', async () => {
     await dialogManager.openView(initView);
     dialogManager.completeAll();
-    expect(dialogIfc.close).to.be.calledOnce;
-    expect(dialogManager.dialog_).to.not.exist;
-    expect(graypaneStubs.destroy).to.not.be.called;
+    expect(dialogIfc.close).toHaveBeenCalledTimes(1);
+    expect(dialogManager.dialog_).toBeFalsy();
+    expect(graypaneStubs.destroy).not.toHaveBeenCalled();
   });
 
   it('should catch view error', async () => {
@@ -177,7 +178,7 @@ describes.realWin('DialogManager', (env) => {
       whenComplete: () =>
         Promise.reject(new DOMException('cancel', 'AbortError')),
     };
-    await expect(dialogManager.handleCancellations(view)).to.be.rejectedWith(
+    await expect(dialogManager.handleCancellations(view)).rejects.toThrow(
       'cancel'
     );
   });
@@ -185,81 +186,81 @@ describes.realWin('DialogManager', (env) => {
   it('should complete view and continue dialog', async () => {
     const view2 = Object.assign({}, initView);
     await dialogManager.openView(initView);
-    expect(currentView).to.equal(initView);
+    expect(currentView).toBe(initView);
 
     dialogManager.completeView(initView);
-    clock.tick(10);
-    expect(dialogIfc.close).to.not.be.called;
-    expect(dialogManager.dialog_).to.exist;
+    vi.advanceTimersByTime(10);
+    expect(dialogIfc.close).not.toHaveBeenCalled();
+    expect(dialogManager.dialog_).toBeTruthy();
 
     const oldDialog = dialogManager.dialog_;
     // New open view.
     await dialogManager.openView(view2);
-    clock.tick(100);
-    expect(dialogIfc.close).to.not.be.called;
-    expect(dialogManager.dialog_).to.equal(oldDialog);
-    expect(dialogIfc.open).to.be.calledOnce;
+    vi.advanceTimersByTime(100);
+    expect(dialogIfc.close).not.toHaveBeenCalled();
+    expect(dialogManager.dialog_).toBe(oldDialog);
+    expect(dialogIfc.open).toHaveBeenCalledTimes(1);
   });
 
   it('should ignore close for the different view', async () => {
     const view2 = Object.assign({}, initView);
     await dialogManager.openView(initView);
-    expect(currentView).to.equal(initView);
+    expect(currentView).toBe(initView);
 
     dialogManager.completeView(view2);
-    clock.tick(110);
-    expect(dialogIfc.close).to.not.be.called;
-    expect(dialogManager.dialog_).to.exist;
+    vi.advanceTimersByTime(110);
+    expect(dialogIfc.close).not.toHaveBeenCalled();
+    expect(dialogManager.dialog_).toBeTruthy();
   });
 
   it('should complete view and reopen dialog', async () => {
     const view2 = Object.assign({}, initView);
     await dialogManager.openView(initView);
-    expect(currentView).to.equal(initView);
+    expect(currentView).toBe(initView);
 
     dialogManager.completeView(initView);
     const oldDialog = dialogManager.dialog_;
-    clock.tick(110);
-    expect(dialogIfc.close).to.be.calledOnce;
-    expect(dialogManager.dialog_).to.not.exist;
+    vi.advanceTimersByTime(110);
+    expect(dialogIfc.close).toHaveBeenCalledTimes(1);
+    expect(dialogManager.dialog_).toBeFalsy();
 
     // New open view.
     await dialogManager.openView(view2);
-    clock.tick(100);
-    expect(dialogManager.dialog_).to.exist;
-    expect(dialogManager.dialog_).to.not.equal(oldDialog);
-    expect(dialogIfc.open).to.be.calledTwice;
+    vi.advanceTimersByTime(100);
+    expect(dialogManager.dialog_).toBeTruthy();
+    expect(dialogManager.dialog_).not.toBe(oldDialog);
+    expect(dialogIfc.open).toHaveBeenCalledTimes(2);
   });
 
   it('should open graypane w/o popup window', () => {
     dialogManager.popupOpened();
-    expect(graypaneStubs.isAttached()).to.be.true;
-    expect(graypaneStubs.show).to.be.calledOnce;
+    expect(graypaneStubs.isAttached()).toBe(true);
+    expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
   });
 
   it('should open graypane w/popup window and handle click', () => {
     const popup = {
-      focus: sandbox.spy(),
+      focus: vi.fn(),
     };
     dialogManager.popupOpened(popup);
-    expect(graypaneStubs.isAttached()).to.be.true;
-    expect(graypaneStubs.show).to.be.calledOnce;
+    expect(graypaneStubs.isAttached()).toBe(true);
+    expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
 
     dialogManager.popupGraypane_.getElement().click();
-    expect(popup.focus).to.be.calledOnce;
+    expect(popup.focus).toHaveBeenCalledTimes(1);
   });
 
   it('should close graypane', () => {
     dialogManager.popupOpened();
-    expect(graypaneStubs.isAttached()).to.be.true;
+    expect(graypaneStubs.isAttached()).toBe(true);
 
     dialogManager.popupClosed();
-    expect(graypaneStubs.hide).to.be.calledOnce;
+    expect(graypaneStubs.hide).toHaveBeenCalledTimes(1);
   });
 
   it('should complete all and close graypane when attached', () => {
     dialogManager.popupOpened();
     dialogManager.completeAll();
-    expect(graypaneStubs.destroy).to.be.calledOnce;
+    expect(graypaneStubs.destroy).toHaveBeenCalledTimes(1);
   });
 });

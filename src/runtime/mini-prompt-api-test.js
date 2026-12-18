@@ -30,7 +30,6 @@ describes.realWin('MiniPromptApi', (env) => {
   let doc;
   let gd;
   let clientConfigManager;
-  let clientConfigManagerMock;
   let events;
   let clickCallbackSpy;
 
@@ -39,34 +38,28 @@ describes.realWin('MiniPromptApi', (env) => {
 
     doc = env.win.document;
     gd = new GlobalDoc(env.win);
-    sandbox.stub(deps, 'doc').returns(gd);
+    vi.spyOn(deps, 'doc').mockReturnValue(gd);
 
     clientConfigManager = new ClientConfigManager(
       deps,
       'pubId',
       new XhrFetcher(env.win)
     );
-    clientConfigManagerMock = sandbox.mock(clientConfigManager);
-    sandbox.stub(deps, 'clientConfigManager').returns(clientConfigManager);
+    vi.spyOn(deps, 'clientConfigManager').mockReturnValue(clientConfigManager);
 
     const clientEventManager = new ClientEventManager(Promise.resolve());
-    sandbox.stub(deps, 'eventManager').returns(clientEventManager);
-    sandbox
-      .stub(ClientEventManager.prototype, 'logSwgEvent')
-      .callsFake((eventType, isFromUserAction) => {
+    vi.spyOn(deps, 'eventManager').mockReturnValue(clientEventManager);
+    vi.spyOn(ClientEventManager.prototype, 'logSwgEvent').mockImplementation(
+      (eventType, isFromUserAction) => {
         events.push({eventType, isFromUserAction});
-      });
+      }
+    );
     events = [];
 
-    clickCallbackSpy = sandbox.spy();
+    clickCallbackSpy = vi.fn();
     miniPromptApi = new MiniPromptApi(deps);
 
-    sandbox.stub(self.console, 'warn');
-  });
-
-  afterEach(() => {
-    clientConfigManagerMock.verify();
-    self.console.warn.restore();
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
   });
 
   it('should insert the mini prompt css on init', () => {
@@ -74,11 +67,11 @@ describes.realWin('MiniPromptApi', (env) => {
     const links = doc.querySelectorAll(
       'link[href="/assets/swg-mini-prompt.css"]'
     );
-    expect(links).to.have.length(1);
+    expect(links).toHaveLength(1);
     const link = links[0];
-    expect(link.getAttribute('rel')).to.equal('stylesheet');
-    expect(link.getAttribute('type')).to.equal('text/css');
-    expect(link.getAttribute('href')).to.equal('/assets/swg-mini-prompt.css');
+    expect(link.getAttribute('rel')).toBe('stylesheet');
+    expect(link.getAttribute('type')).toBe('text/css');
+    expect(link.getAttribute('href')).toBe('/assets/swg-mini-prompt.css');
   });
 
   it('should not insert the mini prompt css twice', () => {
@@ -86,26 +79,26 @@ describes.realWin('MiniPromptApi', (env) => {
     let links = doc.querySelectorAll(
       'link[href="/assets/swg-mini-prompt.css"]'
     );
-    expect(links).to.have.length(1);
+    expect(links).toHaveLength(1);
     let link = links[0];
-    expect(link.getAttribute('rel')).to.equal('stylesheet');
-    expect(link.getAttribute('type')).to.equal('text/css');
-    expect(link.getAttribute('href')).to.equal('/assets/swg-mini-prompt.css');
+    expect(link.getAttribute('rel')).toBe('stylesheet');
+    expect(link.getAttribute('type')).toBe('text/css');
+    expect(link.getAttribute('href')).toBe('/assets/swg-mini-prompt.css');
 
     // Try to init a second time.
     miniPromptApi.init();
     links = doc.querySelectorAll('link[href="/assets/swg-mini-prompt.css"]');
-    expect(links).to.have.length(1);
+    expect(links).toHaveLength(1);
     link = links[0];
-    expect(link.getAttribute('rel')).to.equal('stylesheet');
-    expect(link.getAttribute('type')).to.equal('text/css');
-    expect(link.getAttribute('href')).to.equal('/assets/swg-mini-prompt.css');
+    expect(link.getAttribute('rel')).toBe('stylesheet');
+    expect(link.getAttribute('type')).toBe('text/css');
+    expect(link.getAttribute('href')).toBe('/assets/swg-mini-prompt.css');
   });
 
   it('should warn when document head is not available', () => {
-    sandbox.stub(gd, 'getHead').returns(undefined);
+    vi.spyOn(gd, 'getHead').mockReturnValue(undefined);
     miniPromptApi.init();
-    expect(self.console.warn).to.have.been.calledWithExactly(
+    expect(self.console.warn).toHaveBeenCalledWith(
       'Unable to retrieve the head node of the current document, which is needed by MiniPromptApi.'
     );
   });
@@ -114,20 +107,23 @@ describes.realWin('MiniPromptApi', (env) => {
     let isDarkMode;
     let autoPromptType;
     let expectedTitle;
+    let getThemeSpy;
 
     beforeEach(() => {
       isDarkMode = false;
       expectedTitle = undefined;
       autoPromptType = AutoPromptType.NONE;
+      getThemeSpy = null;
     });
 
     function setTheme() {
-      clientConfigManagerMock
-        .expects('getTheme')
-        .returns(isDarkMode ? ClientTheme.DARK : ClientTheme.LIGHT);
+      getThemeSpy = vi
+        .spyOn(clientConfigManager, 'getTheme')
+        .mockReturnValue(isDarkMode ? ClientTheme.DARK : ClientTheme.LIGHT);
     }
 
     async function expectMiniPromptCreated() {
+      expect(getThemeSpy).toHaveBeenCalledTimes(1);
       const theme = isDarkMode ? 'dark' : 'light';
       if (!expectedTitle) {
         if (autoPromptType === AutoPromptType.CONTRIBUTION) {
@@ -139,35 +135,45 @@ describes.realWin('MiniPromptApi', (env) => {
 
       // Check the mini prompt's structure and that it was inserted in the
       // document body.
-      expect(gd.getBody().children.length).to.equal(1);
+      expect(gd.getBody().children.length).toBe(1);
       const miniPrompt = gd.getBody().children[0];
-      expect(miniPrompt).to.have.class(`swg-mini-prompt-${theme}`);
-      expect(miniPrompt.getAttribute('role')).to.equal('dialog');
-      expect(miniPrompt.children.length).to.equal(2);
+      expect(miniPrompt.classList.contains(`swg-mini-prompt-${theme}`)).toBe(
+        true
+      );
+      expect(miniPrompt.getAttribute('role')).toBe('dialog');
+      expect(miniPrompt.children.length).toBe(2);
       const titleContainer = miniPrompt.children[0];
-      expect(titleContainer).to.have.class('swg-mini-prompt-title-container');
-      expect(titleContainer.getAttribute('role')).to.equal('button');
-      expect(titleContainer.children.length).to.equal(2);
+      expect(
+        titleContainer.classList.contains('swg-mini-prompt-title-container')
+      ).toBe(true);
+      expect(titleContainer.getAttribute('role')).toBe('button');
+      expect(titleContainer.children.length).toBe(2);
       const icon = titleContainer.children[0];
       const text = titleContainer.children[1];
-      expect(icon).to.have.class(`swg-mini-prompt-icon-${theme}`);
-      expect(text).to.have.class(`swg-mini-prompt-title-text-${theme}`);
-      expect(text.textContent).to.equal(expectedTitle);
-      const closeButton = miniPrompt.children[1];
-      expect(closeButton).to.have.class(
-        'swg-mini-prompt-close-button-container'
+      expect(icon.classList.contains(`swg-mini-prompt-icon-${theme}`)).toBe(
+        true
       );
-      expect(closeButton.children.length).to.equal(1);
+      expect(
+        text.classList.contains(`swg-mini-prompt-title-text-${theme}`)
+      ).toBe(true);
+      expect(text.textContent).toBe(expectedTitle);
+      const closeButton = miniPrompt.children[1];
+      expect(
+        closeButton.classList.contains('swg-mini-prompt-close-button-container')
+      ).toBe(true);
+      expect(closeButton.children.length).toBe(1);
       const closeIcon = closeButton.children[0];
-      expect(closeIcon).to.have.class(`swg-mini-prompt-close-icon-${theme}`);
+      expect(
+        closeIcon.classList.contains(`swg-mini-prompt-close-icon-${theme}`)
+      ).toBe(true);
 
       // Check that the impression was logged.
-      expect(events.length).to.equal(1);
+      expect(events.length).toBe(1);
       const expectedImpressionEvent =
         autoPromptType === AutoPromptType.CONTRIBUTION
           ? AnalyticsEvent.IMPRESSION_SWG_CONTRIBUTION_MINI_PROMPT
           : AnalyticsEvent.IMPRESSION_SWG_SUBSCRIPTION_MINI_PROMPT;
-      expect(events[0]).to.deep.equal({
+      expect(events[0]).toEqual({
         eventType: expectedImpressionEvent,
         isFromUserAction: false,
       });
@@ -176,21 +182,21 @@ describes.realWin('MiniPromptApi', (env) => {
       // that the callback was executed, and that the prompt is hidden
       // afterwards.
       await titleContainer.click();
-      expect(events.length).to.equal(2);
+      expect(events.length).toBe(2);
       const expectedClickEvent =
         autoPromptType === AutoPromptType.CONTRIBUTION
           ? AnalyticsEvent.ACTION_SWG_CONTRIBUTION_MINI_PROMPT_CLICK
           : AnalyticsEvent.ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLICK;
-      expect(events[1]).to.deep.equal({
+      expect(events[1]).toEqual({
         eventType: expectedClickEvent,
         isFromUserAction: true,
       });
-      expect(miniPrompt.style.visibility).to.equal('hidden');
-      expect(clickCallbackSpy).to.be.calledOnce;
+      expect(miniPrompt.style.visibility).toBe('hidden');
+      expect(clickCallbackSpy).toHaveBeenCalledTimes(1);
     }
 
     function expectMiniPromptNotCreated() {
-      expect(gd.getBody().children).to.have.length(0);
+      expect(gd.getBody().children).toHaveLength(0);
     }
 
     it('should not create a prompt if autoPromptType is not specified', () => {
@@ -235,45 +241,48 @@ describes.realWin('MiniPromptApi', (env) => {
 
     it('should create a prompt in a non-default language if specified', async () => {
       setTheme();
-      clientConfigManagerMock.expects('getLanguage').returns('fr');
+      const getLanguageSpy = vi
+        .spyOn(clientConfigManager, 'getLanguage')
+        .mockReturnValue('fr');
       autoPromptType = AutoPromptType.SUBSCRIPTION;
       miniPromptApi.create({autoPromptType, clickCallback: clickCallbackSpy});
       expectedTitle = "S'abonner avec Google";
       await expectMiniPromptCreated();
+      expect(getLanguageSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should close a contribution prompt when the close button is clicked', async () => {
       autoPromptType = AutoPromptType.CONTRIBUTION;
       miniPromptApi.create({autoPromptType, clickCallback: clickCallbackSpy});
 
-      expect(gd.getBody().children).to.have.length(1);
+      expect(gd.getBody().children).toHaveLength(1);
       const miniPrompt = gd.getBody().children[0];
       const closeButton = miniPrompt.children[1];
       await closeButton.click();
-      expect(clickCallbackSpy).to.not.be.called;
-      expect(events.length).to.equal(2); // First event is the impression.
-      expect(events[1]).to.deep.equal({
+      expect(clickCallbackSpy).not.toHaveBeenCalled();
+      expect(events.length).toBe(2); // First event is the impression.
+      expect(events[1]).toEqual({
         eventType: AnalyticsEvent.ACTION_SWG_CONTRIBUTION_MINI_PROMPT_CLOSE,
         isFromUserAction: true,
       });
-      expect(miniPrompt.style.visibility).to.equal('hidden');
+      expect(miniPrompt.style.visibility).toBe('hidden');
     });
 
     it('should close a subscription prompt when the close button is clicked', async () => {
       autoPromptType = AutoPromptType.SUBSCRIPTION;
       miniPromptApi.create({autoPromptType, clickCallback: clickCallbackSpy});
 
-      expect(gd.getBody().children).to.have.length(1);
+      expect(gd.getBody().children).toHaveLength(1);
       const miniPrompt = gd.getBody().children[0];
       const closeButton = miniPrompt.children[1];
       await closeButton.click();
-      expect(clickCallbackSpy).to.not.be.called;
-      expect(events.length).to.equal(2); // First event is the impression.
-      expect(events[1]).to.deep.equal({
+      expect(clickCallbackSpy).not.toHaveBeenCalled();
+      expect(events.length).toBe(2); // First event is the impression.
+      expect(events[1]).toEqual({
         eventType: AnalyticsEvent.ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLOSE,
         isFromUserAction: true,
       });
-      expect(miniPrompt.style.visibility).to.equal('hidden');
+      expect(miniPrompt.style.visibility).toBe('hidden');
     });
   });
 });

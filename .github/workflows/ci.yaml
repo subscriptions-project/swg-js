@@ -82,12 +82,15 @@ jobs:
           node-version-file: 'package.json'
 
       - name: Install dependencies
-        run: npm ci --omit optional
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Unit Tests
-        run: npx gulp unit --headless --coverage
+        run: npm run coverage
 
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: 3bd95ad1-098e-45cc-b6c9-4ead17849c96
-          files: ./test/coverage/lcov-unit.info
+          files: ./test/coverage/lcov.info

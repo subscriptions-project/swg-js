@@ -15,7 +15,6 @@
  */
 
 import {FreeAccess} from './free-access';
-import {LocationProvider} from './location-provider';
 
 describes.realWin('FreeAccess', () => {
   describe('shouldAllowFreeAccess', () => {
@@ -50,8 +49,8 @@ describes.realWin('FreeAccess', () => {
       });
 
       const freeAccess = new FreeAccess();
-      expect(freeAccess.shouldAllowFreeAccess()).to.be.false;
-      expect(self.document.referrer).to.be.equal(fakeReferrer);
+      expect(freeAccess.shouldAllowFreeAccess()).toBe(false);
+      expect(self.document.referrer).toBe(fakeReferrer);
     });
     it('allow for Google referer', () => {
       const fakeReferrer = 'https://www.google.com/';
@@ -63,8 +62,8 @@ describes.realWin('FreeAccess', () => {
       });
 
       const freeAccess = new FreeAccess();
-      expect(freeAccess.shouldAllowFreeAccess()).to.be.true;
-      expect(self.document.referrer).to.be.equal(fakeReferrer);
+      expect(freeAccess.shouldAllowFreeAccess()).toBe(true);
+      expect(self.document.referrer).toBe(fakeReferrer);
     });
     it('dont allow for Google referer with explicit holdback', () => {
       const fakeReferrer = 'https://www.google.com/';
@@ -74,13 +73,14 @@ describes.realWin('FreeAccess', () => {
         writable: false,
         configurable: true,
       });
-      const mockLocation = sandbox.createStubInstance(LocationProvider);
-      mockLocation.getSearch.returns('?foo=bar&eafs_enabled=false');
+      const mockLocation = {
+        getSearch: vi.fn().mockReturnValue('?foo=bar&eafs_enabled=false'),
+      };
 
       const freeAccess = new FreeAccess(mockLocation);
 
-      expect(freeAccess.shouldAllowFreeAccess()).to.be.false;
-      expect(self.document.referrer).to.be.equal(fakeReferrer);
+      expect(freeAccess.shouldAllowFreeAccess()).toBe(false);
+      expect(self.document.referrer).toBe(fakeReferrer);
     });
     it('allow for Google referer with explicit no holdback', () => {
       const fakeReferrer = 'https://www.google.com/';
@@ -90,13 +90,14 @@ describes.realWin('FreeAccess', () => {
         writable: false,
         configurable: true,
       });
-      const mockLocation = sandbox.createStubInstance(LocationProvider);
-      mockLocation.getSearch.returns('?foo=bar&eafs_enabled=true');
+      const mockLocation = {
+        getSearch: vi.fn().mockReturnValue('?foo=bar&eafs_enabled=true'),
+      };
 
       const freeAccess = new FreeAccess(mockLocation);
 
-      expect(freeAccess.shouldAllowFreeAccess()).to.be.true;
-      expect(self.document.referrer).to.be.equal(fakeReferrer);
+      expect(freeAccess.shouldAllowFreeAccess()).toBe(true);
+      expect(self.document.referrer).toBe(fakeReferrer);
     });
   });
 });

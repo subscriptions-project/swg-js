@@ -30,7 +30,7 @@ describes.realWin('preconnect', (env) => {
     const elements = doc.head.querySelectorAll(
       'link[rel="preconnect prefetch"][href=one]'
     );
-    expect(elements.length).to.equal(1);
+    expect(elements.length).toBe(1);
   });
 
   it('should preconnect a resource', () => {
@@ -38,6 +38,6 @@ describes.realWin('preconnect', (env) => {
     const elements = doc.head.querySelectorAll(
       'link[rel=preconnect][href=one]'
     );
-    expect(elements.length).to.equal(1);
+    expect(elements.length).toBe(1);
   });
 });

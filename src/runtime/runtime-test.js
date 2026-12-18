@@ -69,18 +69,16 @@ import {isExperimentOn, setExperimentsStringForTesting} from './experiments';
 import {parseUrl} from '../utils/url';
 import {tick} from '../../test/tick';
 
+vi.mock('./entitlements-manager', {spy: true});
+
 describes.realWin('installRuntime', (env) => {
   let win;
 
   beforeEach(() => {
     // Mock console.warn method.
-    sandbox.stub(self.console, 'warn');
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
 
     win = env.win;
-  });
-
-  afterEach(() => {
-    self.console.warn.restore();
   });
 
   function dep(callback) {
@@ -96,7 +94,7 @@ describes.realWin('installRuntime', (env) => {
     dep(() => {
       progress += '2';
     });
-    expect(progress).to.equal('');
+    expect(progress).toBe('');
 
     // Install runtime and schedule few more dependencies.
     installRuntime(win);
@@ -107,7 +105,7 @@ describes.realWin('installRuntime', (env) => {
       progress += '4';
     });
     await tick();
-    expect(progress).to.equal('1234');
+    expect(progress).toBe('1234');
 
     // Few more.
     dep(() => {
@@ -117,14 +115,14 @@ describes.realWin('installRuntime', (env) => {
       progress += '6';
     });
     await tick();
-    expect(progress).to.equal('123456');
+    expect(progress).toBe('123456');
   });
 
   it('reuses the same runtime on multiple runs', () => {
     installRuntime(win);
     const runtime1 = getRuntime();
     installRuntime(win);
-    expect(getRuntime()).to.equal(runtime1);
+    expect(getRuntime()).toBe(runtime1);
   });
 
   it('handles recursive calls after installation', async () => {
@@ -142,7 +140,7 @@ describes.realWin('installRuntime', (env) => {
     });
 
     await tick(2);
-    expect(progress).to.equal('123');
+    expect(progress).toBe('123');
   });
 
   it('handles recursive calls before installation', async () => {
@@ -160,16 +158,16 @@ describes.realWin('installRuntime', (env) => {
     installRuntime(win);
 
     await tick(2);
-    expect(progress).to.equal('123');
+    expect(progress).toBe('123');
   });
 
   it('RuntimeReadyEvent logged from callWhenRuntimeIsReady', async () => {
     // Sending RuntimeReadyEvent is blocked until runtime has been configured.
     const config = new PageConfig('pub1', true);
     const configPromise = Promise.resolve(config);
-    const resolveStub = sandbox
-      .stub(PageConfigResolver.prototype, 'resolveConfig')
-      .callsFake(() => configPromise);
+    const resolveStub = vi
+      .spyOn(PageConfigResolver.prototype, 'resolveConfig')
+      .mockImplementation(() => configPromise);
     let progress = '';
     dep(() => {
       progress += '1';
@@ -178,8 +176,8 @@ describes.realWin('installRuntime', (env) => {
     installRuntime(win);
 
     await tick();
-    expect(resolveStub).to.be.calledOnce;
-    expect(progress).to.equal('1');
+    expect(resolveStub).toHaveBeenCalledTimes(1);
+    expect(progress).toBe('1');
   });
 });
 
@@ -192,21 +190,21 @@ describes.realWin('Runtime', (env) => {
     win = env.win;
     runtime = new Runtime(win);
     loggedEvents = [];
-    sandbox
-      .stub(ClientEventManager.prototype, 'logEvent')
-      .callsFake((event) => loggedEvents.push(event));
+    vi.spyOn(ClientEventManager.prototype, 'logEvent').mockImplementation(
+      (event) => loggedEvents.push(event)
+    );
   });
 
   describe('startSubscriptionsFlowIfNeeded', () => {
     let startStub;
 
     beforeEach(() => {
-      startStub = sandbox.stub(runtime, 'start');
+      startStub = vi.spyOn(runtime, 'start').mockImplementation(() => {});
     });
 
     it('should default to auto and start', () => {
       runtime.startSubscriptionsFlowIfNeeded();
-      expect(startStub).to.be.calledOnce;
+      expect(startStub).toHaveBeenCalledTimes(1);
     });
 
     it('should not start when manual', () => {
@@ -218,7 +216,7 @@ describes.realWin('Runtime', (env) => {
         })
       );
       runtime.startSubscriptionsFlowIfNeeded();
-      expect(startStub).to.not.be.called;
+      expect(startStub).not.toHaveBeenCalled();
     });
 
     it('should start when auto', () => {
@@ -230,7 +228,7 @@ describes.realWin('Runtime', (env) => {
         })
       );
       runtime.startSubscriptionsFlowIfNeeded();
-      expect(startStub).to.be.calledOnce;
+      expect(startStub).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -242,28 +240,28 @@ describes.realWin('Runtime', (env) => {
     beforeEach(() => {
       config = new PageConfig('pub1', true);
       configPromise = Promise.resolve(config);
-      resolveStub = sandbox
-        .stub(PageConfigResolver.prototype, 'resolveConfig')
-        .callsFake(() => configPromise);
+      resolveStub = vi
+        .spyOn(PageConfigResolver.prototype, 'resolveConfig')
+        .mockImplementation(() => configPromise);
     });
 
     it('should initialize correctly with config lookup', async () => {
       const p = runtime.configured_(true);
-      expect(resolveStub).to.be.calledOnce;
+      expect(resolveStub).toHaveBeenCalledTimes(1);
 
       const cr = await p;
-      expect(resolveStub).to.be.calledOnce;
-      expect(cr.pageConfig()).to.equal(config);
+      expect(resolveStub).toHaveBeenCalledTimes(1);
+      expect(cr.pageConfig()).toBe(config);
     });
 
     it('should initialize correctly with direct config, unlocked', async () => {
       runtime.init('pub2');
 
       const cr = await runtime.configured_(true);
-      expect(resolveStub).to.not.be.called;
-      expect(cr.pageConfig()).to.not.equal(config);
-      expect(cr.pageConfig().getPublicationId()).to.equal('pub2');
-      expect(cr.pageConfig().isLocked()).to.be.false;
+      expect(resolveStub).not.toHaveBeenCalled();
+      expect(cr.pageConfig()).not.toBe(config);
+      expect(cr.pageConfig().getPublicationId()).toBe('pub2');
+      expect(cr.pageConfig().isLocked()).toBe(false);
     });
 
     it('should allow `configured_(false)` calls to resolve', async () => {
@@ -275,52 +273,51 @@ describes.realWin('Runtime', (env) => {
 
     it('should not force initialization without commit', () => {
       runtime.configured_(false);
-      expect(resolveStub).to.not.be.called;
+      expect(resolveStub).not.toHaveBeenCalled();
     });
 
     it('should initialize only once', () => {
       runtime.configured_(true);
       runtime.configured_(true);
-      expect(resolveStub).to.be.calledOnce;
+      expect(resolveStub).toHaveBeenCalledTimes(1);
       expect(() => {
         runtime.init('pub2');
-      }).to.throw(/already configured/);
+      }).toThrow(/already configured/);
     });
 
     it('should log init error to server', async () => {
       const configuredRuntime = await runtime.configured_(true);
-      const jserror = sandbox.mock(configuredRuntime.jserror());
-      jserror.expects('error').once();
+      const errorSpy = vi
+        .spyOn(configuredRuntime.jserror(), 'error')
+        .mockImplementation(() => {});
       expect(() => {
         runtime.init('pub2');
-      }).to.throw(/already configured/);
+      }).toThrow(/already configured/);
       await runtime.configured_(false);
-      jserror.verify();
+      expect(errorSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should fail when config lookup fails', async () => {
       configPromise = Promise.reject('config broken');
 
-      await expect(runtime.configured_(true)).to.be.rejectedWith(
-        /config broken/
-      );
+      await expect(runtime.configured_(true)).rejects.toMatch(/config broken/);
     });
 
     it('should propagate construction config', async () => {
-      sandbox
-        .stub(ConfiguredRuntime.prototype, 'configure')
-        .callsFake(() => {});
+      vi.spyOn(ConfiguredRuntime.prototype, 'configure').mockImplementation(
+        () => {}
+      );
       runtime.configure({windowOpenMode: 'redirect'});
       runtime.init('pub2');
 
       const cr = await runtime.configured_(true);
-      expect(cr.config().windowOpenMode).to.equal('redirect');
+      expect(cr.config().windowOpenMode).toBe('redirect');
     });
 
     it('should not return Propensity module when config not available', async () => {
       configPromise = Promise.reject('config not available');
 
-      await expect(runtime.getPropensityModule()).to.be.rejectedWith(
+      await expect(runtime.getPropensityModule()).rejects.toBe(
         'config not available'
       );
     });
@@ -332,7 +329,7 @@ describes.realWin('Runtime', (env) => {
         active: null,
         data: null,
       });
-      expect(loggedEvents.length).to.equal(2);
+      expect(loggedEvents.length).toBe(2);
       const payEvent =
         loggedEvents[0].eventType === AnalyticsEvent.IMPRESSION_PAYWALL
           ? loggedEvents[0]
@@ -341,33 +338,33 @@ describes.realWin('Runtime', (env) => {
         loggedEvents[0].eventType === AnalyticsEvent.IMPRESSION_PAGE_LOAD
           ? loggedEvents[0]
           : loggedEvents[1];
-      expect(payEvent).to.deep.equal({
+      expect(payEvent).toEqual({
         eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
         eventOriginator: EventOriginator.PUBLISHER_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
       });
-      expect(startEvent).to.deep.equal({
+      expect(startEvent).toEqual({
         eventType: AnalyticsEvent.IMPRESSION_PAGE_LOAD,
         eventOriginator: EventOriginator.SWG_CLIENT,
         isFromUserAction: false,
         additionalParameters: null,
         configurationId: null,
       });
-      expect(logger).to.be.instanceOf(Logger);
+      expect(logger).toBeInstanceOf(Logger);
     });
 
     it('sets up analytics', async () => {
       runtime.init('pub2');
       const configuredRuntime = await runtime.configured_(true);
       const analytics = configuredRuntime.analytics();
-      expect(analytics.readyForLogging_).to.be.true;
+      expect(analytics.readyForLogging_).toBe(true);
     });
 
     it('should return GisInteropManager by default', async () => {
       runtime.init('pub2');
       const configuredRuntime = await runtime.configured_(true);
-      expect(configuredRuntime.gisInteropManager()).to.be.instanceOf(
+      expect(configuredRuntime.gisInteropManager()).toBeInstanceOf(
         GisInteropManager
       );
     });
@@ -379,7 +376,7 @@ describes.realWin('Runtime', (env) => {
       const clientConfig = await configuredRuntime
         .clientConfigManager()
         .getClientConfig();
-      expect(clientConfig.paySwgVersion).to.eq('123');
+      expect(clientConfig.paySwgVersion).toBe('123');
     });
 
     it('should set ClientOptions based on root element language', async () => {
@@ -389,7 +386,7 @@ describes.realWin('Runtime', (env) => {
       const configuredRuntime = await runtime.configured_(true);
       const lang = await configuredRuntime.clientConfigManager().getLanguage();
 
-      expect(lang).to.eq('pt-br');
+      expect(lang).toBe('pt-br');
     });
   });
 
@@ -397,45 +394,46 @@ describes.realWin('Runtime', (env) => {
     let config;
     let configureStub;
     let configuredRuntime;
-    let configuredRuntimeMock;
-    let analyticsMock;
 
     beforeEach(() => {
       config = new PageConfig('pub1');
       configuredRuntime = new ConfiguredRuntime(new GlobalDoc(win), config);
-      configuredRuntimeMock = sandbox.mock(configuredRuntime);
-      analyticsMock = sandbox.mock(configuredRuntime.analytics());
-      configureStub = sandbox
-        .stub(runtime, 'configured_')
-        .callsFake(() => Promise.resolve(configuredRuntime));
-    });
-
-    afterEach(() => {
-      configuredRuntimeMock.verify();
-      analyticsMock.verify();
+      configureStub = vi
+        .spyOn(runtime, 'configured_')
+        .mockImplementation(() => Promise.resolve(configuredRuntime));
     });
 
     it('should delegate "configure"', async () => {
-      configuredRuntimeMock.expects('configure').resolves(11).once();
+      const configureSpy = vi
+        .spyOn(configuredRuntime, 'configure')
+        .mockResolvedValue(11);
 
       const v = await runtime.configure();
-      expect(v).to.equal(11); // Ensure that the result is propagated back.
+      expect(v).toBe(11); // Ensure that the result is propagated back.
+      expect(configureSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should delegate "start"', async () => {
-      configuredRuntimeMock.expects('start').once();
+      const startSpy = vi
+        .spyOn(configuredRuntime, 'start')
+        .mockImplementation(() => {});
 
       await runtime.start();
-      expect(configureStub).to.be.calledWith(true);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(startSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should delegate "getEntitlements"', async () => {
       const ents = {};
-      configuredRuntimeMock.expects('getEntitlements').resolves(ents);
+      const getEntitlementsSpy = vi
+        .spyOn(configuredRuntime, 'getEntitlements')
+        .mockResolvedValue(ents);
 
       const value = await runtime.getEntitlements();
-      expect(value).to.equal(ents);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(value).toBe(ents);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should delegate "getEntitlements" with encryptedDocumentKey', async () => {
@@ -443,345 +441,434 @@ describes.realWin('Runtime', (env) => {
       const encryptedDocumentKey =
         '{"accessRequirements": ' +
         '["norcal.com:premium"], "key":"aBcDef781-2-4/sjfdi"}';
-      configuredRuntimeMock.expects('getEntitlements').resolves(ents);
+      const getEntitlementsSpy = vi
+        .spyOn(configuredRuntime, 'getEntitlements')
+        .mockResolvedValue(ents);
 
       const value = await runtime.getEntitlements({
         encryption: {encryptedDocumentKey},
       });
-      expect(value).to.equal(ents);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(value).toBe(ents);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should delegate "reset"', async () => {
-      configuredRuntimeMock.expects('reset').once();
+      const resetSpy = vi
+        .spyOn(configuredRuntime, 'reset')
+        .mockImplementation(() => {});
 
       await runtime.reset();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(resetSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should delegate "clear"', async () => {
-      configuredRuntimeMock.expects('clear').once();
+      const clearSpy = vi
+        .spyOn(configuredRuntime, 'clear')
+        .mockImplementation(() => {});
 
       await runtime.clear();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(clearSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should delegate "getOffers"', async () => {
-      configuredRuntimeMock
-        .expects('getOffers')
-        .withExactArgs(undefined)
-        .once();
+      const getOffersSpy = vi
+        .spyOn(configuredRuntime, 'getOffers')
+        .mockImplementation(() => {});
 
       await runtime.getOffers();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(getOffersSpy).toHaveBeenCalledTimes(1);
+      expect(getOffersSpy).toHaveBeenCalledWith(undefined);
     });
 
     it('should delegate "getOffers" with options', async () => {
       const opts = {productId: 'abc'};
-      configuredRuntimeMock.expects('getOffers').withExactArgs(opts).once();
+      const getOffersSpy = vi
+        .spyOn(configuredRuntime, 'getOffers')
+        .mockImplementation(() => {});
 
       await runtime.getOffers(opts);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(getOffersSpy).toHaveBeenCalledTimes(1);
+      expect(getOffersSpy).toHaveBeenCalledWith(opts);
     });
 
     it('should delegate "showOffers"', async () => {
-      configuredRuntimeMock
-        .expects('showOffers')
-        .withExactArgs(undefined)
-        .once();
+      const showOffersSpy = vi
+        .spyOn(configuredRuntime, 'showOffers')
+        .mockImplementation(() => {});
 
       await runtime.showOffers();
-      expect(configureStub).to.be.calledWith(true);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showOffersSpy).toHaveBeenCalledTimes(1);
+      expect(showOffersSpy).toHaveBeenCalledWith(undefined);
     });
 
     it('should delegate "showOffers" with options', async () => {
       const options = {list: 'other'};
-      configuredRuntimeMock.expects('showOffers').withExactArgs(options).once();
+      const showOffersSpy = vi
+        .spyOn(configuredRuntime, 'showOffers')
+        .mockImplementation(() => {});
 
       await runtime.showOffers(options);
-      expect(configureStub).to.be.calledWith(true);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showOffersSpy).toHaveBeenCalledTimes(1);
+      expect(showOffersSpy).toHaveBeenCalledWith(options);
     });
 
     it('should delegate "showUpdateOffers"', async () => {
-      configuredRuntimeMock
-        .expects('showUpdateOffers')
-        .withExactArgs(undefined)
-        .once();
+      const showUpdateOffersSpy = vi
+        .spyOn(configuredRuntime, 'showUpdateOffers')
+        .mockImplementation(() => {});
 
       await runtime.showUpdateOffers();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showUpdateOffersSpy).toHaveBeenCalledTimes(1);
+      expect(showUpdateOffersSpy).toHaveBeenCalledWith(undefined);
     });
 
     it('should delegate "showUpdateOffers" with options', async () => {
       const options = {list: 'other'};
-      configuredRuntimeMock
-        .expects('showUpdateOffers')
-        .withExactArgs(options)
-        .once();
+      const showUpdateOffersSpy = vi
+        .spyOn(configuredRuntime, 'showUpdateOffers')
+        .mockImplementation(() => {});
 
       await runtime.showUpdateOffers(options);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showUpdateOffersSpy).toHaveBeenCalledTimes(1);
+      expect(showUpdateOffersSpy).toHaveBeenCalledWith(options);
     });
 
     it('should delegate "showSubscribeOption"', async () => {
-      configuredRuntimeMock
-        .expects('showSubscribeOption')
-        .withExactArgs(undefined)
-        .once();
+      const showSubscribeOptionSpy = vi
+        .spyOn(configuredRuntime, 'showSubscribeOption')
+        .mockImplementation(() => {});
 
       await runtime.showSubscribeOption();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showSubscribeOptionSpy).toHaveBeenCalledTimes(1);
+      expect(showSubscribeOptionSpy).toHaveBeenCalledWith(undefined);
     });
 
     it('should delegate "showSubscribeOption" with options', async () => {
       const options = {list: 'other'};
-      configuredRuntimeMock
-        .expects('showSubscribeOption')
-        .withExactArgs(options)
-        .once();
+      const showSubscribeOptionSpy = vi
+        .spyOn(configuredRuntime, 'showSubscribeOption')
+        .mockImplementation(() => {});
 
       await runtime.showSubscribeOption(options);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showSubscribeOptionSpy).toHaveBeenCalledTimes(1);
+      expect(showSubscribeOptionSpy).toHaveBeenCalledWith(options);
     });
 
     it('should delegate "showAbbrvOffer"', async () => {
-      configuredRuntimeMock
-        .expects('showAbbrvOffer')
-        .withExactArgs(undefined)
-        .once();
+      const showAbbrvOfferSpy = vi
+        .spyOn(configuredRuntime, 'showAbbrvOffer')
+        .mockImplementation(() => {});
 
       await runtime.showAbbrvOffer();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showAbbrvOfferSpy).toHaveBeenCalledTimes(1);
+      expect(showAbbrvOfferSpy).toHaveBeenCalledWith(undefined);
     });
 
     it('should delegate "showAbbrvOffer" with options', async () => {
       const options = {list: 'other'};
-      configuredRuntimeMock
-        .expects('showAbbrvOffer')
-        .withExactArgs(options)
-        .once();
+      const showAbbrvOfferSpy = vi
+        .spyOn(configuredRuntime, 'showAbbrvOffer')
+        .mockImplementation(() => {});
 
       await runtime.showAbbrvOffer(options);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showAbbrvOfferSpy).toHaveBeenCalledTimes(1);
+      expect(showAbbrvOfferSpy).toHaveBeenCalledWith(options);
     });
 
     it('should delegate "showContributionOptions"', async () => {
-      configuredRuntimeMock
-        .expects('showContributionOptions')
-        .withExactArgs(undefined)
-        .once();
+      const showContributionOptionsSpy = vi
+        .spyOn(configuredRuntime, 'showContributionOptions')
+        .mockImplementation(() => {});
 
       await runtime.showContributionOptions();
-      expect(configureStub).to.be.calledWith(true);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showContributionOptionsSpy).toHaveBeenCalledTimes(1);
+      expect(showContributionOptionsSpy).toHaveBeenCalledWith(undefined);
     });
 
     it('should delegate "subscribe"', async () => {
-      configuredRuntimeMock.expects('subscribe').withExactArgs('sku1').once();
+      const subscribeSpy = vi
+        .spyOn(configuredRuntime, 'subscribe')
+        .mockImplementation(() => {});
 
       await runtime.subscribe('sku1');
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(subscribeSpy).toHaveBeenCalledTimes(1);
+      expect(subscribeSpy).toHaveBeenCalledWith('sku1');
     });
 
     it('should delegate "conferTimeBoundPass"', async () => {
-      configuredRuntimeMock
-        .expects('conferTimeBoundPass')
-        .withExactArgs('sku1')
-        .once();
+      const conferTimeBoundPassSpy = vi
+        .spyOn(configuredRuntime, 'conferTimeBoundPass')
+        .mockImplementation(() => {});
 
       await runtime.conferTimeBoundPass('sku1');
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(conferTimeBoundPassSpy).toHaveBeenCalledTimes(1);
+      expect(conferTimeBoundPassSpy).toHaveBeenCalledWith('sku1');
     });
 
     it('should delegate "updateSubscription"', async () => {
-      configuredRuntimeMock
-        .expects('updateSubscription')
-        .withExactArgs({skuId: 'sku1', oldSku: 'sku2'})
-        .once();
+      const updateSubscriptionSpy = vi
+        .spyOn(configuredRuntime, 'updateSubscription')
+        .mockImplementation(() => {});
 
       await runtime.updateSubscription({skuId: 'sku1', oldSku: 'sku2'});
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(updateSubscriptionSpy).toHaveBeenCalledTimes(1);
+      expect(updateSubscriptionSpy).toHaveBeenCalledWith({
+        skuId: 'sku1',
+        oldSku: 'sku2',
+      });
     });
 
     it('should delegate "setOnContributionResponse"', async () => {
-      const callback = sandbox.fake();
-      configuredRuntimeMock
-        .expects('setOnContributionResponse')
-        .withExactArgs(callback)
-        .once();
+      const callback = vi.fn();
+      const setOnContributionResponseSpy = vi
+        .spyOn(configuredRuntime, 'setOnContributionResponse')
+        .mockImplementation(() => {});
 
       await runtime.setOnContributionResponse(callback);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnContributionResponseSpy).toHaveBeenCalledTimes(1);
+      expect(setOnContributionResponseSpy).toHaveBeenCalledWith(callback);
     });
 
     it('should delegate "setOnPaymentResponse"', async () => {
       const request = {};
-      configuredRuntimeMock
-        .expects('setOnPaymentResponse')
-        .withExactArgs(request)
-        .once();
+      const setOnPaymentResponseSpy = vi
+        .spyOn(configuredRuntime, 'setOnPaymentResponse')
+        .mockImplementation(() => {});
 
       await runtime.setOnPaymentResponse(request);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnPaymentResponseSpy).toHaveBeenCalledTimes(1);
+      expect(setOnPaymentResponseSpy).toHaveBeenCalledWith(request);
     });
 
     it('should delegate "contribute"', async () => {
       const request = {};
-      configuredRuntimeMock.expects('contribute').withExactArgs(request).once();
+      const contributeSpy = vi
+        .spyOn(configuredRuntime, 'contribute')
+        .mockImplementation(() => {});
 
       await runtime.contribute(request);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(contributeSpy).toHaveBeenCalledTimes(1);
+      expect(contributeSpy).toHaveBeenCalledWith(request);
     });
 
     it('should delegate "linkAccount"', async () => {
       const params = {};
-      configuredRuntimeMock.expects('linkAccount').withExactArgs(params).once();
+      const linkAccountSpy = vi
+        .spyOn(configuredRuntime, 'linkAccount')
+        .mockImplementation(() => {});
 
       await runtime.linkAccount(params);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(linkAccountSpy).toHaveBeenCalledTimes(1);
+      expect(linkAccountSpy).toHaveBeenCalledWith(params);
     });
 
     it('should delegate "showLoginNotification"', async () => {
-      configuredRuntimeMock
-        .expects('showLoginNotification')
-        .withExactArgs()
-        .once();
+      const showLoginNotificationSpy = vi
+        .spyOn(configuredRuntime, 'showLoginNotification')
+        .mockImplementation(() => {});
 
       await runtime.showLoginNotification();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(showLoginNotificationSpy).toHaveBeenCalledTimes(1);
+      expect(showLoginNotificationSpy).toHaveBeenCalledWith();
     });
 
     it('should delegate "attachSmartButton"', async () => {
       const args = [{}, {}, () => {}];
-      configuredRuntimeMock
-        .expects('attachSmartButton')
-        .withExactArgs(...args)
-        .once();
+      const attachSmartButtonSpy = vi
+        .spyOn(configuredRuntime, 'attachSmartButton')
+        .mockImplementation(() => {});
 
       await runtime.attachSmartButton(...args);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(attachSmartButtonSpy).toHaveBeenCalledTimes(1);
+      expect(attachSmartButtonSpy).toHaveBeenCalledWith(...args);
     });
 
     it('should delegate "getEventManager"', async () => {
-      configuredRuntimeMock.expects('getEventManager').withExactArgs().once();
+      const getEventManagerSpy = vi
+        .spyOn(configuredRuntime, 'getEventManager')
+        .mockImplementation(() => {});
 
       await runtime.getEventManager();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(getEventManagerSpy).toHaveBeenCalledTimes(1);
+      expect(getEventManagerSpy).toHaveBeenCalledWith();
     });
 
     it('should delegate "completeDeferredAccountCreation"', async () => {
       const request = {entitlements: 'ents'};
       const response = {};
-      configuredRuntimeMock
-        .expects('completeDeferredAccountCreation')
-        .once()
-        .withExactArgs(request)
-        .resolves(response)
-        .once();
+      const completeDeferredAccountCreationSpy = vi
+        .spyOn(configuredRuntime, 'completeDeferredAccountCreation')
+        .mockResolvedValue(response);
 
       const result = await runtime.completeDeferredAccountCreation(request);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
-      expect(result).to.equal(response);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(completeDeferredAccountCreationSpy).toHaveBeenCalledTimes(1);
+      expect(completeDeferredAccountCreationSpy).toHaveBeenCalledWith(request);
+      expect(result).toBe(response);
     });
 
     it('should delegate "setOnEntitlementsResponse"', async () => {
       const callback = () => {};
-      configuredRuntimeMock
-        .expects('setOnEntitlementsResponse')
-        .withExactArgs(callback)
-        .once();
+      const setOnEntitlementsResponseSpy = vi
+        .spyOn(configuredRuntime, 'setOnEntitlementsResponse')
+        .mockImplementation(() => {});
 
       await runtime.setOnEntitlementsResponse(callback);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnEntitlementsResponseSpy).toHaveBeenCalledTimes(1);
+      expect(setOnEntitlementsResponseSpy).toHaveBeenCalledWith(callback);
     });
 
     it('should delegate "setOnNativeSubscribeRequest"', async () => {
       const callback = () => {};
-      configuredRuntimeMock
-        .expects('setOnNativeSubscribeRequest')
-        .withExactArgs(callback)
-        .once();
+      const setOnNativeSubscribeRequestSpy = vi
+        .spyOn(configuredRuntime, 'setOnNativeSubscribeRequest')
+        .mockImplementation(() => {});
 
       await runtime.setOnNativeSubscribeRequest(callback);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnNativeSubscribeRequestSpy).toHaveBeenCalledTimes(1);
+      expect(setOnNativeSubscribeRequestSpy).toHaveBeenCalledWith(callback);
     });
 
     it('should delegate "setOnSubscribeResponse"', async () => {
       const callback = () => {};
-      configuredRuntimeMock
-        .expects('setOnSubscribeResponse')
-        .withExactArgs(callback)
-        .once();
+      const setOnSubscribeResponseSpy = vi
+        .spyOn(configuredRuntime, 'setOnSubscribeResponse')
+        .mockImplementation(() => {});
 
       await runtime.setOnSubscribeResponse(callback);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnSubscribeResponseSpy).toHaveBeenCalledTimes(1);
+      expect(setOnSubscribeResponseSpy).toHaveBeenCalledWith(callback);
     });
 
     it('should delegate "setOnLoginRequest"', async () => {
       const callback = () => {};
-      configuredRuntimeMock
-        .expects('setOnLoginRequest')
-        .withExactArgs(callback)
-        .once();
+      const setOnLoginRequestSpy = vi
+        .spyOn(configuredRuntime, 'setOnLoginRequest')
+        .mockImplementation(() => {});
 
       await runtime.setOnLoginRequest(callback);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnLoginRequestSpy).toHaveBeenCalledTimes(1);
+      expect(setOnLoginRequestSpy).toHaveBeenCalledWith(callback);
     });
 
     it('should trigger "triggerLoginRequest"', async () => {
       const request = {linkRequested: false};
-      configuredRuntimeMock
-        .expects('triggerLoginRequest')
-        .withExactArgs(request)
-        .once();
+      const triggerLoginRequestSpy = vi
+        .spyOn(configuredRuntime, 'triggerLoginRequest')
+        .mockImplementation(() => {});
 
       await runtime.triggerLoginRequest(request);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(triggerLoginRequestSpy).toHaveBeenCalledTimes(1);
+      expect(triggerLoginRequestSpy).toHaveBeenCalledWith(request);
     });
 
     it('should delegate "setOnLinkComplete"', async () => {
       const callback = () => {};
-      configuredRuntimeMock
-        .expects('setOnLinkComplete')
-        .withExactArgs(callback)
-        .once();
+      const setOnLinkCompleteSpy = vi
+        .spyOn(configuredRuntime, 'setOnLinkComplete')
+        .mockImplementation(() => {});
 
       await runtime.setOnLinkComplete(callback);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnLinkCompleteSpy).toHaveBeenCalledTimes(1);
+      expect(setOnLinkCompleteSpy).toHaveBeenCalledWith(callback);
     });
 
     it('should delegate "setOnFlowStarted"', async () => {
       const callback = () => {};
-      configuredRuntimeMock
-        .expects('setOnFlowStarted')
-        .withExactArgs(callback)
-        .once();
+      const setOnFlowStartedSpy = vi
+        .spyOn(configuredRuntime, 'setOnFlowStarted')
+        .mockImplementation(() => {});
 
       await runtime.setOnFlowStarted(callback);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnFlowStartedSpy).toHaveBeenCalledTimes(1);
+      expect(setOnFlowStartedSpy).toHaveBeenCalledWith(callback);
     });
 
     it('should delegate "setOnFlowCanceled"', async () => {
       const callback = () => {};
-      configuredRuntimeMock
-        .expects('setOnFlowCanceled')
-        .withExactArgs(callback)
-        .once();
+      const setOnFlowCanceledSpy = vi
+        .spyOn(configuredRuntime, 'setOnFlowCanceled')
+        .mockImplementation(() => {});
 
       await runtime.setOnFlowCanceled(callback);
-      expect(configureStub).to.be.calledOnce.calledWith(false);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(false);
+      expect(setOnFlowCanceledSpy).toHaveBeenCalledTimes(1);
+      expect(setOnFlowCanceledSpy).toHaveBeenCalledWith(callback);
     });
 
     it('should delegate "saveSubscription" with token', async () => {
       const requestCallback = () => ({token: 'test'});
-      configuredRuntimeMock
-        .expects('saveSubscription')
-        .once()
-        .withExactArgs(requestCallback)
-        .resolves(true);
+      const saveSubscriptionSpy = vi
+        .spyOn(configuredRuntime, 'saveSubscription')
+        .mockResolvedValue(true);
 
       const value = await runtime.saveSubscription(requestCallback);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
-      expect(value).to.be.true;
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(saveSubscriptionSpy).toHaveBeenCalledTimes(1);
+      expect(saveSubscriptionSpy).toHaveBeenCalledWith(requestCallback);
+      expect(value).toBe(true);
     });
 
     it('should delegate "saveSubscription" with authCode', async () => {
@@ -789,111 +876,118 @@ describes.realWin('Runtime', (env) => {
         resolve({authCode: 'testCode'});
       });
       const requestCallback = () => requestPromise;
-      configuredRuntimeMock
-        .expects('saveSubscription')
-        .once()
-        .withExactArgs(requestCallback)
-        .resolves(true);
+      const saveSubscriptionSpy = vi
+        .spyOn(configuredRuntime, 'saveSubscription')
+        .mockResolvedValue(true);
 
       const value = await runtime.saveSubscription(requestCallback);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
-      expect(value).to.be.true;
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(saveSubscriptionSpy).toHaveBeenCalledTimes(1);
+      expect(saveSubscriptionSpy).toHaveBeenCalledWith(requestCallback);
+      expect(value).toBe(true);
     });
 
     it('should delegate "showLoginPrompt" and call the "start" method', async () => {
-      configuredRuntimeMock.expects('showLoginPrompt').once().resolves();
+      const showLoginPromptSpy = vi
+        .spyOn(configuredRuntime, 'showLoginPrompt')
+        .mockResolvedValue(undefined);
 
       await runtime.showLoginPrompt();
-      expect(configureStub).to.be.calledOnce;
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(showLoginPromptSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should directly call "createButton"', async () => {
       const options = {};
       const callback = () => {};
       const button = win.document.createElement('button');
-      const stub = sandbox
-        .stub(runtime.buttonApi_, 'create')
-        .callsFake(() => button);
+      const stub = vi
+        .spyOn(runtime.buttonApi_, 'create')
+        .mockImplementation(() => button);
       const result = runtime.createButton(options, callback);
-      expect(result).to.equal(button);
-      expect(stub).to.be.calledOnce.calledWithExactly(options, callback);
+      expect(result).toBe(button);
+      expect(stub).toHaveBeenCalledTimes(1);
+      expect(stub).toHaveBeenCalledWith(options, callback);
     });
 
     it('should delegate "waitForSubscriptionLookup"', async () => {
-      configuredRuntimeMock
-        .expects('waitForSubscriptionLookup')
-        .once()
-        .resolves();
+      const waitForSubscriptionLookupSpy = vi
+        .spyOn(configuredRuntime, 'waitForSubscriptionLookup')
+        .mockResolvedValue(undefined);
 
       await runtime.waitForSubscriptionLookup();
-      expect(configureStub).to.be.calledOnce;
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(waitForSubscriptionLookupSpy).toHaveBeenCalledTimes(1);
     });
 
     it('delegates linkSubscription', async () => {
       const mockResult = {success: true};
-      configuredRuntimeMock
-        .expects('linkSubscription')
-        .once()
-        .resolves(mockResult);
+      const linkSubscriptionSpy = vi
+        .spyOn(configuredRuntime, 'linkSubscription')
+        .mockResolvedValue(mockResult);
 
       const result = await runtime.linkSubscription({});
 
-      expect(result).to.deep.equal(mockResult);
+      expect(result).toEqual(mockResult);
+      expect(linkSubscriptionSpy).toHaveBeenCalledTimes(1);
     });
 
     it('delegates linkSubscriptions', async () => {
       const mockResult = {success: true};
-      configuredRuntimeMock
-        .expects('linkSubscriptions')
-        .once()
-        .resolves(mockResult);
+      const linkSubscriptionsSpy = vi
+        .spyOn(configuredRuntime, 'linkSubscriptions')
+        .mockResolvedValue(mockResult);
 
       const result = await runtime.linkSubscriptions({});
 
-      expect(result).to.deep.equal(mockResult);
+      expect(result).toEqual(mockResult);
+      expect(linkSubscriptionsSpy).toHaveBeenCalledTimes(1);
     });
 
     it('delegates processGisCredential', async () => {
       const mockResponse = {credential: 'token'};
       const mockParams = {gisClientId: 'client-id'};
       const mockResult = {fromRrm: true};
-      configuredRuntimeMock
-        .expects('processGisCredential')
-        .once()
-        .withExactArgs(mockResponse, mockParams)
-        .resolves(mockResult);
+      const processGisCredentialSpy = vi
+        .spyOn(configuredRuntime, 'processGisCredential')
+        .mockResolvedValue(mockResult);
 
       const result = await runtime.processGisCredential(
         mockResponse,
         mockParams
       );
 
-      expect(result).to.deep.equal(mockResult);
+      expect(result).toEqual(mockResult);
+      expect(processGisCredentialSpy).toHaveBeenCalledTimes(1);
+      expect(processGisCredentialSpy).toHaveBeenCalledWith(
+        mockResponse,
+        mockParams
+      );
     });
 
     it('delegates getAvailableInterventions', async () => {
       const mockResult = [];
-      configuredRuntimeMock
-        .expects('getAvailableInterventions')
-        .once()
-        .resolves(mockResult);
+      const getAvailableInterventionsSpy = vi
+        .spyOn(configuredRuntime, 'getAvailableInterventions')
+        .mockResolvedValue(mockResult);
 
       const result = await runtime.getAvailableInterventions();
 
-      expect(result).to.deep.equal(mockResult);
+      expect(result).toEqual(mockResult);
+      expect(getAvailableInterventionsSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should directly call "attachButton"', () => {
       const options = {};
       const callback = () => {};
       const button = win.document.createElement('button');
-      const stub = sandbox.stub(runtime.buttonApi_, 'attach');
+      const stub = vi
+        .spyOn(runtime.buttonApi_, 'attach')
+        .mockImplementation(() => {});
       runtime.attachButton(button, options, callback);
-      expect(stub).to.be.calledOnce.calledWithExactly(
-        button,
-        options,
-        callback
-      );
+      expect(stub).toHaveBeenCalledTimes(1);
+      expect(stub).toHaveBeenCalledWith(button, options, callback);
     });
 
     it('should set dialog experiment', async () => {
@@ -901,45 +995,45 @@ describes.realWin('Runtime', (env) => {
         ArticleExperimentFlags.BACKGROUND_CLICK_BEHAVIOR_EXPERIMENT,
       ];
       const article = {entitlements: {}, experimentConfig: {experimentFlags}};
-      sandbox
-        .stub(XhrFetcher.prototype, 'fetchCredentialedJson')
-        .callsFake(() => Promise.resolve(article));
+      vi.spyOn(
+        XhrFetcher.prototype,
+        'fetchCredentialedJson'
+      ).mockImplementation(() => Promise.resolve(article));
       runtime = new ConfiguredRuntime(new GlobalDoc(win), config);
 
       await runtime.getEntitlements();
 
-      expect(runtime.dialogManager_.enableBackgroundClickExperiment_).to.equal(
+      expect(runtime.dialogManager_.enableBackgroundClickExperiment_).toBe(
         true
       );
     });
 
     it('should use default fetcher', async () => {
       const article = {entitlements: {}};
-      const xhrFetchStub = sandbox
-        .stub(XhrFetcher.prototype, 'fetchCredentialedJson')
-        .callsFake(() => Promise.resolve(article));
+      const xhrFetchStub = vi
+        .spyOn(XhrFetcher.prototype, 'fetchCredentialedJson')
+        .mockImplementation(() => Promise.resolve(article));
       runtime = new ConfiguredRuntime(new GlobalDoc(win), config);
       await runtime.getEntitlements();
-      expect(xhrFetchStub).to.be.calledOnce;
+      expect(xhrFetchStub).toHaveBeenCalledTimes(1);
     });
 
     it('should override fetcher', async () => {
       const article = {entitlements: {}};
       const otherFetcher = new XhrFetcher(env.win);
-      const fetchStub = sandbox
-        .stub(otherFetcher, 'fetchCredentialedJson')
-        .callsFake(() => Promise.resolve(article));
-      const xhrFetchStub = sandbox.stub(
-        XhrFetcher.prototype,
-        'fetchCredentialedJson'
-      );
+      const fetchStub = vi
+        .spyOn(otherFetcher, 'fetchCredentialedJson')
+        .mockImplementation(() => Promise.resolve(article));
+      const xhrFetchStub = vi
+        .spyOn(XhrFetcher.prototype, 'fetchCredentialedJson')
+        .mockImplementation(() => {});
       runtime = new ConfiguredRuntime(new GlobalDoc(win), config, {
         fetcher: otherFetcher,
       });
 
       await runtime.getEntitlements();
-      expect(fetchStub).to.be.calledOnce;
-      expect(xhrFetchStub).to.not.be.called;
+      expect(fetchStub).toHaveBeenCalledTimes(1);
+      expect(xhrFetchStub).not.toHaveBeenCalled();
     });
 
     it('should return propensity module', async () => {
@@ -948,20 +1042,22 @@ describes.realWin('Runtime', (env) => {
         configuredRuntime,
         new XhrFetcher(env.win)
       );
-      configuredRuntimeMock
-        .expects('getPropensityModule')
-        .once()
-        .returns(propensity);
+      const getPropensityModuleSpy = vi
+        .spyOn(configuredRuntime, 'getPropensityModule')
+        .mockReturnValue(propensity);
 
       const propensityModule = await runtime.getPropensityModule();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
-      expect(propensityModule).to.equal(propensity);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(getPropensityModuleSpy).toHaveBeenCalledTimes(1);
+      expect(propensityModule).toBe(propensity);
     });
 
     it('should return free access module', async () => {
       const freeAccessApi = await runtime.getFreeAccess();
-      expect(configureStub).to.be.calledOnce.calledWith(true);
-      expect(freeAccessApi).to.not.equal(null);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(freeAccessApi).not.toBe(null);
     });
 
     it('should delegate "setShowcaseEntitlement"', async () => {
@@ -970,42 +1066,53 @@ describes.realWin('Runtime', (env) => {
         isUserRegistered: true,
         subscriptionTimestamp: 1602763094,
       };
-      configuredRuntimeMock
-        .expects('setShowcaseEntitlement')
-        .withExactArgs(entitlement)
-        .once();
+      const setShowcaseEntitlementSpy = vi
+        .spyOn(configuredRuntime, 'setShowcaseEntitlement')
+        .mockImplementation(() => {});
 
       await runtime.setShowcaseEntitlement(entitlement);
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(setShowcaseEntitlementSpy).toHaveBeenCalledTimes(1);
+      expect(setShowcaseEntitlementSpy).toHaveBeenCalledWith(entitlement);
     });
 
     it('should delegate "consumeShowcaseEntitlementJwt"', async () => {
       const showcaseEntitlementJwt = 'jw7';
-      const callbackSpy = sandbox.spy();
-      configuredRuntimeMock
-        .expects('consumeShowcaseEntitlementJwt')
-        .withExactArgs(showcaseEntitlementJwt, callbackSpy)
-        .once();
+      const callbackSpy = vi.fn();
+      const consumeShowcaseEntitlementJwtSpy = vi
+        .spyOn(configuredRuntime, 'consumeShowcaseEntitlementJwt')
+        .mockImplementation(() => {});
 
       await runtime.consumeShowcaseEntitlementJwt(
         showcaseEntitlementJwt,
         callbackSpy
       );
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(consumeShowcaseEntitlementJwtSpy).toHaveBeenCalledTimes(1);
+      expect(consumeShowcaseEntitlementJwtSpy).toHaveBeenCalledWith(
+        showcaseEntitlementJwt,
+        callbackSpy
+      );
     });
 
     it('should not call showBestAudienceAction', () => {
-      expect(() => runtime.showBestAudienceAction()).to.not.throw();
+      expect(() => runtime.showBestAudienceAction()).not.toThrow();
     });
 
     it('should delegate "setPublisherProvidedId"', async () => {
-      configuredRuntimeMock
-        .expects('setPublisherProvidedId')
-        .withExactArgs('publisherProvidedId')
-        .once();
+      const setPublisherProvidedIdSpy = vi
+        .spyOn(configuredRuntime, 'setPublisherProvidedId')
+        .mockImplementation(() => {});
 
       await runtime.setPublisherProvidedId('publisherProvidedId');
-      expect(configureStub).to.be.calledOnce.calledWith(true);
+      expect(configureStub).toHaveBeenCalledTimes(1);
+      expect(configureStub).toHaveBeenCalledWith(true);
+      expect(setPublisherProvidedIdSpy).toHaveBeenCalledTimes(1);
+      expect(setPublisherProvidedIdSpy).toHaveBeenCalledWith(
+        'publisherProvidedId'
+      );
     });
   });
 });
@@ -1030,7 +1137,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           experiments: ['a'],
         })
-    ).to.not.throw();
+    ).not.toThrow();
   });
 
   it('should allow skipAccountCreationScreen to be set in config', () => {
@@ -1039,7 +1146,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           skipAccountCreationScreen: true,
         })
-    ).to.not.throw();
+    ).not.toThrow();
   });
 
   it('should throw if skipAccountCreationScreen set but not boolean', () => {
@@ -1048,7 +1155,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           skipAccountCreationScreen: 1,
         })
-    ).to.throw();
+    ).toThrow();
   });
 
   it('should allow enablePropensity to be set in config', () => {
@@ -1057,7 +1164,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           enablePropensity: true,
         })
-    ).to.not.throw();
+    ).not.toThrow();
   });
 
   it('should throw if enablePropensity set but not boolean', () => {
@@ -1066,7 +1173,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           enablePropensity: 1,
         })
-    ).to.throw();
+    ).toThrow();
   });
 
   it('should allow enableSwgAnalytics to be set in config', () => {
@@ -1075,7 +1182,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           enableSwgAnalytics: true,
         })
-    ).to.not.throw();
+    ).not.toThrow();
   });
 
   it('should throw if enableSwgAnalytics set but not boolean', () => {
@@ -1084,7 +1191,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           enableSwgAnalytics: 1,
         })
-    ).to.throw();
+    ).toThrow();
   });
 
   it('should allow gisInterop to be set in config', () => {
@@ -1093,7 +1200,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           gisInterop: true,
         })
-    ).to.not.throw();
+    ).not.toThrow();
   });
 
   it('should throw if gisInterop set but not boolean', () => {
@@ -1102,45 +1209,45 @@ describes.realWin('ConfiguredRuntime', (env) => {
         new ConfiguredRuntime(win, config, null, {
           gisInterop: 'true',
         })
-    ).to.throw();
+    ).toThrow();
   });
 
   it('should instantiate GisInteropManager when enabled', () => {
-    sandbox.spy(win, 'addEventListener');
+    vi.spyOn(win, 'addEventListener');
     new ConfiguredRuntime(win, config, null, {
       gisInterop: true,
     });
 
-    expect(win.addEventListener).to.have.been.calledWith(
+    expect(win.addEventListener).toHaveBeenCalledWith(
       'message',
-      sandbox.match.func
+      expect.any(Function)
     );
   });
 
   it('should instantiate GisInteropManager by default', () => {
-    sandbox.spy(win, 'addEventListener');
+    vi.spyOn(win, 'addEventListener');
     new ConfiguredRuntime(win, config);
 
-    expect(win.addEventListener).to.have.been.calledWith(
+    expect(win.addEventListener).toHaveBeenCalledWith(
       'message',
-      sandbox.match.func
+      expect.any(Function)
     );
   });
 
   it('should NOT instantiate GisInteropManager when disabled', () => {
-    sandbox.spy(win, 'addEventListener');
+    vi.spyOn(win, 'addEventListener');
     new ConfiguredRuntime(win, config, null, {
       gisInterop: false,
     });
 
-    expect(win.addEventListener).to.not.have.been.calledWith(
+    expect(win.addEventListener).not.toHaveBeenCalledWith(
       'message',
-      sandbox.match.func
+      expect.any(Function)
     );
   });
 
   it('should NOT call yield on GisInteropManager when isBasic is true', () => {
-    const yieldSpy = sandbox.spy(GisInteropManager.prototype, 'yield');
+    const yieldSpy = vi.spyOn(GisInteropManager.prototype, 'yield');
     new ConfiguredRuntime(
       win,
       config,
@@ -1150,33 +1257,33 @@ describes.realWin('ConfiguredRuntime', (env) => {
       }
     );
 
-    expect(yieldSpy).to.not.have.been.called;
+    expect(yieldSpy).not.toHaveBeenCalled();
   });
 
   it('should pass enableDefaultMeteringHandler into EntitlementsManager during constuction and default to false', () => {
-    const entitlementsManagerSpy = sandbox.spy(
-      entitlementsManager,
-      'EntitlementsManager'
+    const entitlementsManagerSpy = vi.mocked(
+      entitlementsManager.EntitlementsManager
     );
+    entitlementsManagerSpy.mockClear();
     runtime = new ConfiguredRuntime(win, config);
 
-    expect(entitlementsManagerSpy.getCall(0).args[4]).to.be.false;
+    expect(entitlementsManagerSpy.mock.calls[0][4]).toBe(false);
 
     runtime = new ConfiguredRuntime(win, config, {
       enableDefaultMeteringHandler: true,
     });
 
-    expect(entitlementsManagerSpy.getCall(1).args[4]).to.be.true;
+    expect(entitlementsManagerSpy.mock.calls[1][4]).toBe(true);
   });
 
   it('should default isPublisher to false and set to true when passed in integr', () => {
     runtime = new ConfiguredRuntime(win, config);
-    expect(runtime.isPublisher()).to.be.false;
+    expect(runtime.isPublisher()).toBe(false);
 
     runtime = new ConfiguredRuntime(win, config, {
       isPublisher: true,
     });
-    expect(runtime.isPublisher()).to.be.true;
+    expect(runtime.isPublisher()).toBe(true);
   });
 
   describe('while configuring', () => {
@@ -1184,7 +1291,6 @@ describes.realWin('ConfiguredRuntime', (env) => {
     let rejectConfig;
     let eventManager;
     let configPromise;
-    let winMock;
 
     const event = {
       eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
@@ -1198,17 +1304,12 @@ describes.realWin('ConfiguredRuntime', (env) => {
         ga: () => {},
         addEventListener: () => {},
       });
-      winMock = sandbox.mock(win);
       configPromise = new Promise((resolve, reject) => {
         resolveConfig = resolve;
         rejectConfig = reject;
       });
       runtime = new ConfiguredRuntime(win, config, {configPromise});
       eventManager = runtime.eventManager();
-    });
-
-    afterEach(() => {
-      winMock.verify();
     });
 
     it('holds events until config resolved', async () => {
@@ -1223,7 +1324,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
       await configPromise;
       await tick(1);
 
-      expect(eventCount).to.equal(2);
+      expect(eventCount).toBe(2);
     });
 
     it('should not log when config rejected', async () => {
@@ -1231,17 +1332,17 @@ describes.realWin('ConfiguredRuntime', (env) => {
 
       eventManager.registerEventListener(() => eventCount++);
       eventManager.logEvent(event);
-      expect(eventCount).to.equal(0);
+      expect(eventCount).toBe(0);
       rejectConfig();
 
-      await expect(configPromise).to.be.rejected;
+      await expect(configPromise).rejects.toBeUndefined();
 
-      expect(eventCount).to.equal(0);
+      expect(eventCount).toBe(0);
     });
 
     it('should not set up Google Analytics event listener when not enabled', async () => {
-      expect(runtime.googleAnalyticsEventListener_).to.be.undefined;
-      winMock.expects('ga').never();
+      expect(runtime.googleAnalyticsEventListener_).toBeUndefined();
+      const gaSpy = vi.spyOn(win, 'ga').mockImplementation(() => {});
       runtime.eventManager().logEvent({
         eventType: AnalyticsEvent.IMPRESSION_OFFERS,
         eventOriginator: EventOriginator.SWG_CLIENT,
@@ -1249,6 +1350,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
       resolveConfig();
       await configPromise;
       await runtime.eventManager().lastAction_;
+      expect(gaSpy).not.toHaveBeenCalled();
     });
 
     it('should set up Google Analytics event listener and listen to events on startup when told to', async () => {
@@ -1256,17 +1358,10 @@ describes.realWin('ConfiguredRuntime', (env) => {
         configPromise,
         enableGoogleAnalytics: true,
       });
-      expect(runtime.googleAnalyticsEventListener_.constructor.name).equals(
+      expect(runtime.googleAnalyticsEventListener_.constructor.name).toBe(
         'GoogleAnalyticsEventListener'
       );
-      winMock
-        .expects('ga')
-        .withExactArgs(
-          'send',
-          'event',
-          analyticsEventToGoogleAnalyticsEvent(AnalyticsEvent.IMPRESSION_OFFERS)
-        )
-        .once();
+      const gaSpy = vi.spyOn(win, 'ga').mockImplementation(() => {});
       resolveConfig();
       await configPromise;
       runtime.eventManager().logEvent({
@@ -1274,54 +1369,39 @@ describes.realWin('ConfiguredRuntime', (env) => {
         eventOriginator: EventOriginator.SWG_CLIENT,
       });
       await runtime.eventManager().lastAction_;
+      expect(gaSpy).toHaveBeenCalledTimes(1);
+      expect(gaSpy).toHaveBeenCalledWith(
+        'send',
+        'event',
+        analyticsEventToGoogleAnalyticsEvent(AnalyticsEvent.IMPRESSION_OFFERS)
+      );
     });
   });
 
   describe('configured', () => {
     let runtime;
-    let entitlementsManagerMock;
-    let dialogManagerMock;
-    let analyticsMock;
-    let jserrorMock;
     let activityResultCallbacks;
-    let offersApiMock;
     let redirectErrorHandler;
-    let eventManagerMock;
-    let clientConfigManagerMock;
 
     beforeEach(() => {
       activityResultCallbacks = {};
       redirectErrorHandler = null;
-      sandbox
-        .stub(ActivityPorts.prototype, 'onResult')
-        .callsFake((requestId, callback) => {
+      vi.spyOn(ActivityPorts.prototype, 'onResult').mockImplementation(
+        (requestId, callback) => {
           if (!activityResultCallbacks[requestId]) {
             activityResultCallbacks[requestId] = callback;
           }
-        });
-      sandbox
-        .stub(ActivityPorts.prototype, 'onRedirectError')
-        .callsFake((handler) => {
+        }
+      );
+      vi.spyOn(ActivityPorts.prototype, 'onRedirectError').mockImplementation(
+        (handler) => {
           redirectErrorHandler = handler;
-        });
+        }
+      );
       runtime = new ConfiguredRuntime(win, config);
-      entitlementsManagerMock = sandbox.mock(runtime.entitlementsManager_);
-      dialogManagerMock = sandbox.mock(runtime.dialogManager_);
-      analyticsMock = sandbox.mock(runtime.analytics());
-      jserrorMock = sandbox.mock(runtime.jserror());
-      offersApiMock = sandbox.mock(runtime.offersApi_);
-      eventManagerMock = sandbox.mock(runtime.eventManager());
-      clientConfigManagerMock = sandbox.mock(runtime.clientConfigManager());
     });
 
     afterEach(() => {
-      dialogManagerMock.verify();
-      analyticsMock.verify();
-      jserrorMock.verify();
-      entitlementsManagerMock.verify();
-      offersApiMock.verify();
-      eventManagerMock.verify();
-      clientConfigManagerMock.verify();
       setExperimentsStringForTesting('');
     });
 
@@ -1357,7 +1437,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
           );
 
         const result = await promise;
-        expect(result.raw).to.equal('RaW');
+        expect(result.raw).toBe('RaW');
       });
 
       it('should trigger native subscribe request', async () => {
@@ -1379,7 +1459,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
           );
 
         const result = await promise;
-        expect(result.raw).to.equal('RaW');
+        expect(result.raw).toBe('RaW');
       });
 
       it('should trigger login request', async () => {
@@ -1389,7 +1469,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         runtime.callbacks().triggerLoginRequest({linkRequested: true});
 
         const result = await promise;
-        expect(result.linkRequested).to.be.true;
+        expect(result.linkRequested).toBe(true);
       });
 
       it('should trigger link complete', async () => {
@@ -1407,7 +1487,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         runtime.callbacks().triggerFlowStarted('flow1', {a: 1});
 
         const result = await promise;
-        expect(result).to.deep.equal({flow: 'flow1', data: {a: 1}});
+        expect(result).toEqual({flow: 'flow1', data: {a: 1}});
       });
 
       it('should trigger flow canceled callback', async () => {
@@ -1417,7 +1497,7 @@ describes.realWin('ConfiguredRuntime', (env) => {
         runtime.callbacks().triggerFlowCanceled('flow1', {b: 2});
 
         const result = await promise;
-        expect(result).to.deep.equal({flow: 'flow1', data: {b: 2}});
+        expect(result).toEqual({flow: 'flow1', data: {b: 2}});
       });
     });
 
@@ -1425,81 +1505,87 @@ describes.realWin('ConfiguredRuntime', (env) => {
       it('should disallow unknown properties', () => {
         expect(() => {
           runtime.configure({unknown: 1});
-        }).to.throw(/Unknown config property/);
+        }).toThrow(/Unknown config property/);
       });
 
       it('should configure windowOpenMode', () => {
-        expect(runtime.config().windowOpenMode).to.equal('auto');
+        expect(runtime.config().windowOpenMode).toBe('auto');
         runtime.configure({windowOpenMode: 'redirect'});
-        expect(runtime.config().windowOpenMode).to.equal('redirect');
+        expect(runtime.config().windowOpenMode).toBe('redirect');
         runtime.configure({windowOpenMode: 'auto'});
-        expect(runtime.config().windowOpenMode).to.equal('auto');
+        expect(runtime.config().windowOpenMode).toBe('auto');
       });
 
       it('should configure analytics mode to track impressions', () => {
-        expect(runtime.config().analyticsMode).to.equal(AnalyticsMode.DEFAULT);
+        expect(runtime.config().analyticsMode).toBe(AnalyticsMode.DEFAULT);
         runtime.configure({analyticsMode: AnalyticsMode.IMPRESSIONS});
-        expect(runtime.config().analyticsMode).to.equal(
-          AnalyticsMode.IMPRESSIONS
-        );
+        expect(runtime.config().analyticsMode).toBe(AnalyticsMode.IMPRESSIONS);
         runtime.configure({analyticsMode: AnalyticsMode.DEFAULT});
-        expect(runtime.config().analyticsMode).to.equal(AnalyticsMode.DEFAULT);
+        expect(runtime.config().analyticsMode).toBe(AnalyticsMode.DEFAULT);
       });
 
       it('throws on unknown analytics modes', () => {
         const mistake = () => runtime.configure({analyticsMode: -1});
-        expect(mistake).to.throw('Unknown analytics mode');
+        expect(mistake).toThrow('Unknown analytics mode');
       });
 
       it('should disallow unknown windowOpenMode values', () => {
         expect(() => {
           runtime.configure({windowOpenMode: 'unknown'});
-        }).to.throw(/Unknown windowOpenMode/);
+        }).toThrow(/Unknown windowOpenMode/);
         // Value is unchanged.
-        expect(runtime.config().windowOpenMode).to.equal('auto');
+        expect(runtime.config().windowOpenMode).toBe('auto');
       });
 
       it('should set experiments', () => {
         const arr = ['exp1', 'exp2'];
-        analyticsMock.expects('addLabels').withExactArgs(arr).once();
+        const addLabelsSpy = vi
+          .spyOn(runtime.analytics(), 'addLabels')
+          .mockImplementation(() => {});
         runtime.configure({experiments: arr});
-        expect(isExperimentOn(win, 'exp1')).to.be.true;
-        expect(isExperimentOn(win, 'exp2')).to.be.true;
-        expect(isExperimentOn(win, 'exp3')).to.be.false;
+        expect(isExperimentOn(win, 'exp1')).toBe(true);
+        expect(isExperimentOn(win, 'exp2')).toBe(true);
+        expect(isExperimentOn(win, 'exp3')).toBe(false);
+        expect(addLabelsSpy).toHaveBeenCalledTimes(1);
+        expect(addLabelsSpy).toHaveBeenCalledWith(arr);
       });
 
       it('should set experiments after initialization', () => {
         const arr = ['exp1', 'exp2'];
-        expect(isExperimentOn(win, 'exp1')).to.be.false;
-        expect(isExperimentOn(win, 'exp2')).to.be.false;
-        expect(isExperimentOn(win, 'exp3')).to.be.false;
+        expect(isExperimentOn(win, 'exp1')).toBe(false);
+        expect(isExperimentOn(win, 'exp2')).toBe(false);
+        expect(isExperimentOn(win, 'exp3')).toBe(false);
 
-        analyticsMock.expects('addLabels').withExactArgs(arr).once();
+        const addLabelsSpy = vi
+          .spyOn(runtime.analytics(), 'addLabels')
+          .mockImplementation(() => {});
         runtime.configure({experiments: arr});
-        expect(isExperimentOn(win, 'exp1')).to.be.true;
-        expect(isExperimentOn(win, 'exp2')).to.be.true;
-        expect(isExperimentOn(win, 'exp3')).to.be.false;
+        expect(isExperimentOn(win, 'exp1')).toBe(true);
+        expect(isExperimentOn(win, 'exp2')).toBe(true);
+        expect(isExperimentOn(win, 'exp3')).toBe(false);
+        expect(addLabelsSpy).toHaveBeenCalledTimes(1);
+        expect(addLabelsSpy).toHaveBeenCalledWith(arr);
       });
 
       it('throws when the publisherProvidedId value is not a string', () => {
         expect(() => {
           runtime.configure({publisherProvidedId: 1});
-        }).to.throw(/publisherProvidedId must be a string, value: 1/);
+        }).toThrow(/publisherProvidedId must be a string, value: 1/);
         expect(() => {
           runtime.configure({publisherProvidedId: ''});
-        }).to.throw(/publisherProvidedId must be a string, value: /);
+        }).toThrow(/publisherProvidedId must be a string, value: /);
       });
 
       it('throws on unknown enableSwgAnalytics value', () => {
         const mistake = () => runtime.configure({enableSwgAnalytics: 'true'});
-        expect(mistake).to.throw(
+        expect(mistake).toThrow(
           'enableSwgAnalytics must be a boolean, type: string'
         );
       });
 
       it('throws on unknown enablePropensity value', () => {
         const mistake = () => runtime.configure({enablePropensity: 'true'});
-        expect(mistake).to.throw(
+        expect(mistake).toThrow(
           'enablePropensity must be a boolean, type: string'
         );
       });
@@ -1507,16 +1593,14 @@ describes.realWin('ConfiguredRuntime', (env) => {
       it('throws on unknown skipAccountCreationScreen value', () => {
         const mistake = () =>
           runtime.configure({skipAccountCreationScreen: 'true'});
-        expect(mistake).to.throw(
+        expect(mistake).toThrow(
           'skipAccountCreationScreen must be a boolean, type: string'
         );
       });
 
       it('throws on unknown paySwgVersion value', () => {
         const mistake = () => runtime.configure({paySwgVersion: 123});
-        expect(mistake).to.throw(
-          'paySwgVersion must be a string, type: number'
-        );
+        expect(mistake).toThrow('paySwgVersion must be a string, type: number');
       });
     });
 
@@ -1524,8 +1608,8 @@ describes.realWin('ConfiguredRuntime', (env) => {
       const el = win.document.head.querySelector(
         'link[rel="preconnect prefetch"][href*="/loader.svg"]'
       );
-      expect(el).to.exist;
-      expect(el.getAttribute('href')).to.equal('/assets/loader.svg');
+      expect(el).toBeTruthy();
+      expect(el.getAttribute('href')).toBe('/assets/loader.svg');
     });
 
     it('should preconnect to google domains', () => {
@@ -1535,101 +1619,129 @@ describes.realWin('ConfiguredRuntime', (env) => {
       const goog = win.document.head.querySelector(
         'link[rel="preconnect"][href*="google.com"]'
       );
-      expect(gstatic).to.exist;
-      expect(goog).to.exist;
-      expect(gstatic.getAttribute('href')).to.equal('https://www.gstatic.com/');
-      expect(goog.getAttribute('href')).to.equal('https://www.google.com/');
+      expect(gstatic).toBeTruthy();
+      expect(goog).toBeTruthy();
+      expect(gstatic.getAttribute('href')).toBe('https://www.gstatic.com/');
+      expect(goog.getAttribute('href')).toBe('https://www.google.com/');
     });
 
     it('should NOT inject button stylesheet', () => {
       const el = win.document.head.querySelector(
         'link[href*="swg-button.css"]'
       );
-      expect(el).to.not.exist;
+      expect(el).toBeFalsy();
     });
 
     it('should initialize deps', () => {
-      expect(runtime.win()).to.equal(win);
-      expect(runtime.doc().getWin()).to.equal(win);
-      expect(runtime.doc().getRootNode()).to.equal(win.document);
-      expect(runtime.pageConfig()).to.equal(config);
-      expect(runtime.activities()).to.be.instanceof(ActivityPorts);
-      expect(runtime.dialogManager()).to.be.instanceof(DialogManager);
-      expect(runtime.dialogManager().doc).to.equal(runtime.doc());
-      expect(runtime.entitlementsManager().blockNextNotification_).to.be.false;
-      expect(runtime.analytics()).to.be.instanceOf(AnalyticsService);
-      expect(runtime.jserror()).to.be.instanceOf(JsError);
-      expect(runtime.payClient()).to.be.instanceOf(PayClient);
-      expect(runtime.clientConfigManager()).to.be.instanceOf(
-        ClientConfigManager
-      );
+      expect(runtime.win()).toBe(win);
+      expect(runtime.doc().getWin()).toBe(win);
+      expect(runtime.doc().getRootNode()).toBe(win.document);
+      expect(runtime.pageConfig()).toBe(config);
+      expect(runtime.activities()).toBeInstanceOf(ActivityPorts);
+      expect(runtime.dialogManager()).toBeInstanceOf(DialogManager);
+      expect(runtime.dialogManager().doc).toBe(runtime.doc());
+      expect(runtime.entitlementsManager().blockNextNotification_).toBe(false);
+      expect(runtime.analytics()).toBeInstanceOf(AnalyticsService);
+      expect(runtime.jserror()).toBeInstanceOf(JsError);
+      expect(runtime.payClient()).toBeInstanceOf(PayClient);
+      expect(runtime.clientConfigManager()).toBeInstanceOf(ClientConfigManager);
     });
 
     it('should report the redirect failure', () => {
       const error = new Error('intentional');
-      analyticsMock.expects('addLabels').withExactArgs(['redirect']).once();
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(AnalyticsEvent.EVENT_PAYMENT_FAILED, false)
-        .once();
-      jserrorMock
-        .expects('error')
-        .withExactArgs('Redirect error', error)
-        .once();
+      const addLabelsSpy = vi
+        .spyOn(runtime.analytics(), 'addLabels')
+        .mockImplementation(() => {});
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
+      const errorSpy = vi
+        .spyOn(runtime.jserror(), 'error')
+        .mockImplementation(() => {});
       redirectErrorHandler(error);
+      expect(addLabelsSpy).toHaveBeenCalledTimes(1);
+      expect(addLabelsSpy).toHaveBeenCalledWith(['redirect']);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_PAYMENT_FAILED,
+        false
+      );
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith('Redirect error', error);
     });
 
     it('should reset entitlements', () => {
-      dialogManagerMock.expects('completeAll').once();
-      entitlementsManagerMock.expects('reset').once();
+      const completeAllSpy = vi
+        .spyOn(runtime.dialogManager_, 'completeAll')
+        .mockImplementation(() => {});
+      const resetSpy = vi
+        .spyOn(runtime.entitlementsManager_, 'reset')
+        .mockImplementation(() => {});
       runtime.reset();
+      expect(completeAllSpy).toHaveBeenCalledTimes(1);
+      expect(resetSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should clear entitlements', () => {
-      dialogManagerMock.expects('completeAll').once();
-      entitlementsManagerMock.expects('clear').once();
+      const completeAllSpy = vi
+        .spyOn(runtime.dialogManager_, 'completeAll')
+        .mockImplementation(() => {});
+      const clearSpy = vi
+        .spyOn(runtime.entitlementsManager_, 'clear')
+        .mockImplementation(() => {});
       runtime.clear();
+      expect(completeAllSpy).toHaveBeenCalledTimes(1);
+      expect(clearSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should close all dialogs', () => {
-      dialogManagerMock.expects('completeAll').once();
+      const completeAllSpy = vi
+        .spyOn(runtime.dialogManager_, 'completeAll')
+        .mockImplementation(() => {});
       runtime.closeDialog();
+      expect(completeAllSpy).toHaveBeenCalledTimes(1);
     });
 
     describe('start', () => {
       it('does not start entitlements flow without product', async () => {
-        sandbox.stub(config, 'getProductId').callsFake(() => null);
-        entitlementsManagerMock.expects('getEntitlements').never();
-        const triggerStub = sandbox.stub(
-          runtime.callbacks(),
-          'triggerEntitlementsResponse'
-        );
+        vi.spyOn(config, 'getProductId').mockImplementation(() => null);
+        const getEntitlementsSpy = vi
+          .spyOn(runtime.entitlementsManager_, 'getEntitlements')
+          .mockImplementation(() => {});
+        const triggerStub = vi
+          .spyOn(runtime.callbacks(), 'triggerEntitlementsResponse')
+          .mockImplementation(() => {});
 
         await runtime.start();
-        expect(triggerStub).to.not.be.called;
+        expect(getEntitlementsSpy).not.toHaveBeenCalled();
+        expect(triggerStub).not.toHaveBeenCalled();
       });
 
       it('does not start entitlements flow for unlocked', async () => {
-        sandbox.stub(config, 'isLocked').callsFake(() => false);
-        entitlementsManagerMock.expects('getEntitlements').never();
-        const triggerStub = sandbox.stub(
-          runtime.callbacks(),
-          'triggerEntitlementsResponse'
-        );
+        vi.spyOn(config, 'isLocked').mockImplementation(() => false);
+        const getEntitlementsSpy = vi
+          .spyOn(runtime.entitlementsManager_, 'getEntitlements')
+          .mockImplementation(() => {});
+        const triggerStub = vi
+          .spyOn(runtime.callbacks(), 'triggerEntitlementsResponse')
+          .mockImplementation(() => {});
 
         await runtime.start();
-        expect(triggerStub).to.not.be.called;
+        expect(getEntitlementsSpy).not.toHaveBeenCalled();
+        expect(triggerStub).not.toHaveBeenCalled();
       });
 
       it('(optionally) sends publisher provided ID', async () => {
-        entitlementsManagerMock
-          .expects('getEntitlements')
-          .withExactArgs({publisherProvidedId: 'publisherProvidedId'})
-          .resolves({clone: () => null})
-          .once();
+        const getEntitlementsSpy = vi
+          .spyOn(runtime.entitlementsManager_, 'getEntitlements')
+          .mockResolvedValue({clone: () => null});
 
         await runtime.setPublisherProvidedId('publisherProvidedId');
         await runtime.getEntitlements({publisherProvidedId: true});
+        expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+        expect(getEntitlementsSpy).toHaveBeenCalledWith({
+          publisherProvidedId: 'publisherProvidedId',
+        });
       });
 
       describe('getEntitlements', () => {
@@ -1642,33 +1754,39 @@ describes.realWin('ConfiguredRuntime', (env) => {
             () => {}
           );
 
-          entitlementsManagerMock
-            .expects('getEntitlements')
-            .withExactArgs(undefined)
-            .resolves(entitlements)
-            .once();
+          const getEntitlementsSpy = vi
+            .spyOn(runtime.entitlementsManager_, 'getEntitlements')
+            .mockResolvedValue(entitlements);
 
-          clientConfigManagerMock
-            .expects('fetchClientConfig')
-            .callsFake(async (readyPromise) => {
-              const promiseValue = await readyPromise;
-              expect(promiseValue).to.equal(entitlements);
-            })
-            .once();
+          let readyPromise;
+          const fetchClientConfigSpy = vi
+            .spyOn(runtime.clientConfigManager(), 'fetchClientConfig')
+            .mockImplementation((promise) => {
+              readyPromise = promise;
+            });
 
           await runtime.getEntitlements();
+          expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+          expect(getEntitlementsSpy).toHaveBeenCalledWith(undefined);
+          expect(fetchClientConfigSpy).toHaveBeenCalledTimes(1);
+          expect(await readyPromise).toBe(entitlements);
         });
       });
     });
 
     describe('Entitlements Success', () => {
-      let entitlements;
+      let setSkuSpy;
 
-      afterEach(async () => {
-        entitlementsManagerMock
-          .expects('getEntitlements')
-          .withExactArgs(undefined)
-          .resolves(
+      beforeEach(() => {
+        setSkuSpy = vi
+          .spyOn(runtime.analytics(), 'setSku')
+          .mockImplementation(() => {});
+      });
+
+      async function startWithEntitlements(entitlements) {
+        const getEntitlementsSpy = vi
+          .spyOn(runtime.entitlementsManager_, 'getEntitlements')
+          .mockResolvedValue(
             new Entitlements(
               'service',
               'raw',
@@ -1676,77 +1794,82 @@ describes.realWin('ConfiguredRuntime', (env) => {
               'product1',
               () => {}
             )
-          )
-          .once();
+          );
         await runtime.start();
-      });
+        expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+        expect(getEntitlementsSpy).toHaveBeenCalledWith(undefined);
+      }
 
       it('works for 1 entitlement', async () => {
-        entitlements = [
+        await startWithEntitlements([
           new Entitlement('google', ['product1'], '{"productId":"token1"}'),
-        ];
-        analyticsMock.expects('setSku').withExactArgs('token1').once();
+        ]);
+        expect(setSkuSpy).toHaveBeenCalledTimes(1);
+        expect(setSkuSpy).toHaveBeenCalledWith('token1');
       });
 
       it('works for multiple entitlement', async () => {
-        entitlements = [
+        await startWithEntitlements([
           new Entitlement('google', ['product1'], '{"productId":"token1"}'),
           new Entitlement('google', ['product2'], '{"productId":"token2"}'),
           new Entitlement('google', ['product3'], '{"productId":"token3"}'),
-        ];
-        analyticsMock
-          .expects('setSku')
-          .withExactArgs('token1,token2,token3')
-          .once();
+        ]);
+        expect(setSkuSpy).toHaveBeenCalledTimes(1);
+        expect(setSkuSpy).toHaveBeenCalledWith('token1,token2,token3');
       });
 
       it('works for no entitlements', async () => {
-        entitlements = [];
-        analyticsMock.expects('setSku').never();
+        await startWithEntitlements([]);
+        expect(setSkuSpy).not.toHaveBeenCalled();
       });
 
       it('kind of works for non-JSON entitlement', async () => {
-        entitlements = [new Entitlement('', ['product1'], 'token1')];
-        analyticsMock
-          .expects('setSku')
-          .withExactArgs('unknown subscriptionToken')
-          .once();
+        await startWithEntitlements([
+          new Entitlement('', ['product1'], 'token1'),
+        ]);
+        expect(setSkuSpy).toHaveBeenCalledTimes(1);
+        expect(setSkuSpy).toHaveBeenCalledWith('unknown subscriptionToken');
       });
 
       it('missing product ID in SwG entitlement', async () => {
-        entitlements = [new Entitlement('google', ['product1'], 'token1')];
-        analyticsMock
-          .expects('setSku')
-          .withExactArgs('unknown subscriptionToken')
-          .once();
+        await startWithEntitlements([
+          new Entitlement('google', ['product1'], 'token1'),
+        ]);
+        expect(setSkuSpy).toHaveBeenCalledTimes(1);
+        expect(setSkuSpy).toHaveBeenCalledWith('unknown subscriptionToken');
       });
     });
 
     it('should start entitlements flow with failure', async () => {
       const error = new Error('broken');
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .withExactArgs(undefined)
-        .rejects(error)
-        .once();
+      const getEntitlementsSpy = vi
+        .spyOn(runtime.entitlementsManager_, 'getEntitlements')
+        .mockRejectedValue(error);
       await runtime.start();
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledWith(undefined);
     });
 
     it('should call offers API w/o productId', () => {
       const p = Promise.resolve();
-      offersApiMock
-        .expects('getOffers')
-        .withExactArgs(undefined)
-        .returns(p)
-        .twice();
-      expect(runtime.getOffers()).to.equal(p);
-      expect(runtime.getOffers({})).to.equal(p);
+      const getOffersSpy = vi
+        .spyOn(runtime.offersApi_, 'getOffers')
+        .mockReturnValue(p);
+      expect(runtime.getOffers()).toBe(p);
+      expect(runtime.getOffers({})).toBe(p);
+      expect(getOffersSpy).toHaveBeenCalledTimes(2);
+      expect(getOffersSpy).toHaveBeenNthCalledWith(1, undefined);
+      expect(getOffersSpy).toHaveBeenNthCalledWith(2, undefined);
     });
 
     it('should call offers API with productId', () => {
       const p = Promise.resolve();
-      offersApiMock.expects('getOffers').withExactArgs('p1').returns(p).once();
-      expect(runtime.getOffers({productId: 'p1'})).to.equal(p);
+      const getOffersSpy = vi
+        .spyOn(runtime.offersApi_, 'getOffers')
+        .mockReturnValue(p);
+      expect(runtime.getOffers({productId: 'p1'})).toBe(p);
+      expect(getOffersSpy).toHaveBeenCalledTimes(1);
+      expect(getOffersSpy).toHaveBeenCalledWith('p1');
     });
 
     it('should start "completeDeferredAccountCreation"', async () => {
@@ -1754,39 +1877,41 @@ describes.realWin('ConfiguredRuntime', (env) => {
       const request = {entitlements: ents};
       const resp = {};
       let flow;
-      const startStub = sandbox
-        .stub(DeferredAccountFlow.prototype, 'start')
-        .callsFake(function () {
+      const startStub = vi
+        .spyOn(DeferredAccountFlow.prototype, 'start')
+        .mockImplementation(function () {
           flow = this;
           return Promise.resolve(resp);
         });
 
       const result = await runtime.completeDeferredAccountCreation(request);
-      expect(startStub).to.be.calledOnce.calledWithExactly();
-      expect(result).to.equal(resp);
-      expect(flow.options_.entitlements).to.equal(ents);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(startStub).toHaveBeenCalledWith();
+      expect(result).toBe(resp);
+      expect(flow.options_.entitlements).toBe(ents);
     });
 
     it('should start "completeDeferredAccountCreation" with missing param', async () => {
       const ents = null;
       const resp = {};
       let flow;
-      const startStub = sandbox
-        .stub(DeferredAccountFlow.prototype, 'start')
-        .callsFake(function () {
+      const startStub = vi
+        .spyOn(DeferredAccountFlow.prototype, 'start')
+        .mockImplementation(function () {
           flow = this;
           return Promise.resolve(resp);
         });
 
       const result = await runtime.completeDeferredAccountCreation();
-      expect(startStub).to.be.calledOnce.calledWithExactly();
-      expect(result).to.equal(resp);
-      expect(flow.options_.entitlements).to.equal(ents);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(startStub).toHaveBeenCalledWith();
+      expect(result).toBe(resp);
+      expect(flow.options_.entitlements).toBe(ents);
     });
 
     it('should call "showOffers"', async () => {
       let offersFlow;
-      sandbox.stub(OffersFlow.prototype, 'start').callsFake(function () {
+      vi.spyOn(OffersFlow.prototype, 'start').mockImplementation(function () {
         offersFlow = this;
         return new Promise(() => {});
       });
@@ -1794,12 +1919,12 @@ describes.realWin('ConfiguredRuntime', (env) => {
 
       await runtime.documentParsed_;
       const activityIframeView = await offersFlow.activityIframeViewPromise_;
-      expect(activityIframeView.args_['list']).to.equal('default');
+      expect(activityIframeView.args_['list']).toBe('default');
     });
 
     it('should call "showOffers" with options', async () => {
       let offersFlow;
-      sandbox.stub(OffersFlow.prototype, 'start').callsFake(function () {
+      vi.spyOn(OffersFlow.prototype, 'start').mockImplementation(function () {
         offersFlow = this;
         return new Promise(() => {});
       });
@@ -1807,20 +1932,20 @@ describes.realWin('ConfiguredRuntime', (env) => {
 
       await runtime.documentParsed_;
       const activityIframeView = await offersFlow.activityIframeViewPromise_;
-      expect(activityIframeView.args_['list']).to.equal('other');
+      expect(activityIframeView.args_['list']).toBe('other');
     });
 
     it('should throw an error if showOffers is used with an oldSku', async () => {
       await expect(
         runtime.showOffers({skuId: 'newSku', oldSku: 'oldSku'})
-      ).to.be.rejectedWith(
+      ).rejects.toThrow(
         'The showOffers() method cannot be used to update \
 a subscription. Use the showUpdateOffers() method instead.'
       );
     });
 
     it('should call "showUpdateOffers"', async () => {
-      await expect(runtime.showUpdateOffers()).to.be.rejectedWith(
+      await expect(runtime.showUpdateOffers()).rejects.toThrow(
         'The showUpdateOffers() method cannot be used for \
 new subscribers. Use the showOffers() method instead.'
       );
@@ -1828,7 +1953,7 @@ new subscribers. Use the showOffers() method instead.'
 
     it('should call "showUpdateOffers" with options', async () => {
       let offersFlow;
-      sandbox.stub(OffersFlow.prototype, 'start').callsFake(function () {
+      vi.spyOn(OffersFlow.prototype, 'start').mockImplementation(function () {
         offersFlow = this;
         return new Promise(() => {});
       });
@@ -1836,13 +1961,11 @@ new subscribers. Use the showOffers() method instead.'
 
       await runtime.documentParsed_;
       const activityIframeView = await offersFlow.activityIframeViewPromise_;
-      expect(activityIframeView.args_['list']).to.equal('default');
+      expect(activityIframeView.args_['list']).toBe('default');
     });
 
     it('should throw an error if showUpdateOffers is used without an oldSku', async () => {
-      await expect(
-        runtime.showUpdateOffers({skuId: 'newSku'})
-      ).to.be.rejectedWith(
+      await expect(runtime.showUpdateOffers({skuId: 'newSku'})).rejects.toThrow(
         'The showUpdateOffers() method cannot be used for \
 new subscribers. Use the showOffers() method instead.'
       );
@@ -1850,140 +1973,146 @@ new subscribers. Use the showOffers() method instead.'
 
     it('should call "showAbbrvOffer"', async () => {
       let offersFlow;
-      sandbox.stub(AbbrvOfferFlow.prototype, 'start').callsFake(function () {
-        offersFlow = this;
-        return new Promise(() => {});
-      });
+      vi.spyOn(AbbrvOfferFlow.prototype, 'start').mockImplementation(
+        function () {
+          offersFlow = this;
+          return new Promise(() => {});
+        }
+      );
       runtime.showAbbrvOffer();
 
       await runtime.documentParsed_;
-      expect(offersFlow.options_).to.deep.equal({});
+      expect(offersFlow.options_).toEqual({});
     });
 
     it('should call "showAbbrvOffer" with options', async () => {
       let offersFlow;
-      sandbox.stub(AbbrvOfferFlow.prototype, 'start').callsFake(function () {
-        offersFlow = this;
-        return new Promise(() => {});
-      });
+      vi.spyOn(AbbrvOfferFlow.prototype, 'start').mockImplementation(
+        function () {
+          offersFlow = this;
+          return new Promise(() => {});
+        }
+      );
       runtime.showAbbrvOffer({list: 'other'});
 
       await runtime.documentParsed_;
-      expect(offersFlow.options_).to.deep.equal({list: 'other'});
+      expect(offersFlow.options_).toEqual({list: 'other'});
     });
 
     it('should call "showSubscribeOption"', async () => {
       let offersFlow;
-      sandbox
-        .stub(SubscribeOptionFlow.prototype, 'start')
-        .callsFake(function () {
+      vi.spyOn(SubscribeOptionFlow.prototype, 'start').mockImplementation(
+        function () {
           offersFlow = this;
           return new Promise(() => {});
-        });
+        }
+      );
       runtime.showSubscribeOption();
 
       await runtime.documentParsed_;
-      expect(offersFlow.options_).to.be.undefined;
+      expect(offersFlow.options_).toBeUndefined();
     });
 
     it('should call "showSubscribeOption" with options', async () => {
       let offersFlow;
-      sandbox
-        .stub(SubscribeOptionFlow.prototype, 'start')
-        .callsFake(function () {
+      vi.spyOn(SubscribeOptionFlow.prototype, 'start').mockImplementation(
+        function () {
           offersFlow = this;
           return new Promise(() => {});
-        });
+        }
+      );
       runtime.showSubscribeOption({list: 'other'});
 
       await runtime.documentParsed_;
-      expect(offersFlow.options_).to.deep.equal({list: 'other'});
+      expect(offersFlow.options_).toEqual({list: 'other'});
     });
 
     it('should call "showContributionOptions" with options', async () => {
       let contributionFlow;
-      sandbox.stub(ContributionsFlow.prototype, 'start').callsFake(function () {
-        contributionFlow = this;
-        return new Promise(() => {});
-      });
+      vi.spyOn(ContributionsFlow.prototype, 'start').mockImplementation(
+        function () {
+          contributionFlow = this;
+          return new Promise(() => {});
+        }
+      );
       runtime.showContributionOptions({list: 'other', skus: ['sku1', 'sku2']});
 
       await runtime.documentParsed_;
-      expect(contributionFlow.options_).to.deep.equal({
+      expect(contributionFlow.options_).toEqual({
         list: 'other',
         skus: ['sku1', 'sku2'],
       });
     });
 
     it('should start LinkbackFlow', async () => {
-      const startStub = sandbox
-        .stub(LinkbackFlow.prototype, 'start')
-        .callsFake(() => Promise.resolve());
+      const startStub = vi
+        .spyOn(LinkbackFlow.prototype, 'start')
+        .mockImplementation(() => Promise.resolve());
 
       await runtime.linkAccount();
-      expect(startStub).to.be.calledOnce;
+      expect(startStub).toHaveBeenCalledTimes(1);
     });
 
     it('should start LinkbackFlow with ampReaderId', async () => {
-      const startStub = sandbox
-        .stub(LinkbackFlow.prototype, 'start')
-        .callsFake((params) => {
-          expect(params.ampReaderId).to.equal('ari1');
+      const startStub = vi
+        .spyOn(LinkbackFlow.prototype, 'start')
+        .mockImplementation((params) => {
+          expect(params.ampReaderId).toBe('ari1');
           return Promise.resolve();
         });
 
       await runtime.linkAccount({ampReaderId: 'ari1'});
-      expect(startStub).to.be.calledOnce;
+      expect(startStub).toHaveBeenCalledTimes(1);
     });
 
     it('should configure and start LinkCompleteFlow for swg-link', async () => {
-      expect(activityResultCallbacks['swg-link']).to.exist;
-      const startStub = sandbox
-        .stub(LinkCompleteFlow.prototype, 'start')
-        .callsFake(() => Promise.resolve());
+      expect(activityResultCallbacks['swg-link']).toBeTruthy();
+      const startStub = vi
+        .spyOn(LinkCompleteFlow.prototype, 'start')
+        .mockImplementation(() => Promise.resolve());
       await returnActivity(
         'swg-link',
         ActivityResultCode.OK,
         {},
         'https://news.google.com'
       );
-      expect(startStub).to.be.calledOnce;
+      expect(startStub).toHaveBeenCalledTimes(1);
     });
 
     it('should start PayStartFlow for subscription', async () => {
       let flowInstance;
-      const startStub = sandbox
-        .stub(PayStartFlow.prototype, 'start')
-        .callsFake(function () {
+      const startStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(function () {
           flowInstance = this;
           return Promise.resolve();
         });
 
       await runtime.subscribe('sku1');
-      expect(startStub).to.be.calledOnce;
-      expect(flowInstance.subscriptionRequest_.skuId).to.equal('sku1');
-      expect(flowInstance.productType_).to.equal(ProductType.SUBSCRIPTION);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(flowInstance.subscriptionRequest_.skuId).toBe('sku1');
+      expect(flowInstance.productType_).toBe(ProductType.SUBSCRIPTION);
     });
 
     it('should start PayStartFlow for time bound pass', async () => {
       let flowInstance;
-      const startStub = sandbox
-        .stub(PayStartFlow.prototype, 'start')
-        .callsFake(function () {
+      const startStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(function () {
           flowInstance = this;
           return Promise.resolve();
         });
 
       await runtime.conferTimeBoundPass('sku1');
-      expect(startStub).to.be.calledOnce;
-      expect(flowInstance.subscriptionRequest_.skuId).to.equal('sku1');
-      expect(flowInstance.productType_).to.equal(ProductType.TIME_BOUND_PASS);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(flowInstance.subscriptionRequest_.skuId).toBe('sku1');
+      expect(flowInstance.productType_).toBe(ProductType.TIME_BOUND_PASS);
     });
 
     it('throws if subscribe() is used to replace a subscription', async () => {
       await expect(
         runtime.subscribe({skuId: 'newSku', oldSku: 'oldSku'})
-      ).to.eventually.be.rejectedWith(
+      ).rejects.toThrow(
         'The subscribe() method can only take a \
 sku as its parameter; for subscription updates please use the \
 updateSubscription() method'
@@ -1993,7 +2122,7 @@ updateSubscription() method'
     it('throws if updateSubscription is used to initiate a new subscription', async () => {
       await expect(
         runtime.updateSubscription({skuId: 'newSku'})
-      ).to.eventually.be.rejectedWith(
+      ).rejects.toThrow(
         'The updateSubscription() method should \
 be used for subscription updates; for new subscriptions please use the \
 subscribe() method'
@@ -2005,27 +2134,28 @@ subscribe() method'
         '(no proration mode)',
       async () => {
         let flowInstance;
-        const startStub = sandbox
-          .stub(PayStartFlow.prototype, 'start')
-          .callsFake(function () {
+        const startStub = vi
+          .spyOn(PayStartFlow.prototype, 'start')
+          .mockImplementation(function () {
             flowInstance = this;
             return Promise.resolve();
           });
 
         await runtime.updateSubscription({skuId: 'newSku', oldSku: 'oldSku'});
-        expect(startStub).to.be.calledOnce;
-        expect(flowInstance.subscriptionRequest_.skuId).to.equal('newSku');
-        expect(flowInstance.subscriptionRequest_.oldSku).to.equal('oldSku');
-        expect(flowInstance.subscriptionRequest_.ReplaceSkuProrationMode).to.be
-          .undefined;
+        expect(startStub).toHaveBeenCalledTimes(1);
+        expect(flowInstance.subscriptionRequest_.skuId).toBe('newSku');
+        expect(flowInstance.subscriptionRequest_.oldSku).toBe('oldSku');
+        expect(
+          flowInstance.subscriptionRequest_.ReplaceSkuProrationMode
+        ).toBeUndefined();
       }
     );
 
     it('should start PayStartFlow for replaceSubscription', async () => {
       let flowInstance;
-      const startStub = sandbox
-        .stub(PayStartFlow.prototype, 'start')
-        .callsFake(function () {
+      const startStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(function () {
           flowInstance = this;
           return Promise.resolve();
         });
@@ -2036,145 +2166,149 @@ subscribe() method'
         replaceSkuProrationMode:
           ReplaceSkuProrationMode.IMMEDIATE_WITH_TIME_PRORATION,
       });
-      expect(startStub).to.be.calledOnce;
-      expect(flowInstance.subscriptionRequest_.skuId).to.equal('newSku');
-      expect(flowInstance.subscriptionRequest_.oldSku).to.equal('oldSku');
-      expect(
-        flowInstance.subscriptionRequest_.replaceSkuProrationMode
-      ).to.equal(ReplaceSkuProrationMode.IMMEDIATE_WITH_TIME_PRORATION);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(flowInstance.subscriptionRequest_.skuId).toBe('newSku');
+      expect(flowInstance.subscriptionRequest_.oldSku).toBe('oldSku');
+      expect(flowInstance.subscriptionRequest_.replaceSkuProrationMode).toBe(
+        ReplaceSkuProrationMode.IMMEDIATE_WITH_TIME_PRORATION
+      );
     });
 
     it('should register PayClient response callback', async () => {
-      expect(runtime.payClient().responseCallback_).to.not.be.null;
+      expect(runtime.payClient().responseCallback_).not.toBeNull();
     });
 
     it('should start PayStartFlow for contribution', async () => {
       let flowInstance;
-      const startStub = sandbox
-        .stub(PayStartFlow.prototype, 'start')
-        .callsFake(function () {
+      const startStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(function () {
           flowInstance = this;
           return Promise.resolve();
         });
 
       await runtime.contribute('sku1');
-      expect(startStub).to.be.calledOnce;
-      expect(flowInstance.subscriptionRequest_.skuId).to.equal('sku1');
-      expect(flowInstance.productType_).to.equal(ProductType.UI_CONTRIBUTION);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(flowInstance.subscriptionRequest_.skuId).toBe('sku1');
+      expect(flowInstance.productType_).toBe(ProductType.UI_CONTRIBUTION);
     });
 
     it('should start PayStartFlow for contribution with object param', async () => {
       let flowInstance;
-      const startStub = sandbox
-        .stub(PayStartFlow.prototype, 'start')
-        .callsFake(function () {
+      const startStub = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(function () {
           flowInstance = this;
           return Promise.resolve();
         });
 
       await runtime.contribute({skuId: 'sku1'});
-      expect(startStub).to.be.calledOnce;
-      expect(flowInstance.subscriptionRequest_.skuId).to.equal('sku1');
-      expect(flowInstance.productType_).to.equal(ProductType.UI_CONTRIBUTION);
+      expect(startStub).toHaveBeenCalledTimes(1);
+      expect(flowInstance.subscriptionRequest_.skuId).toBe('sku1');
+      expect(flowInstance.productType_).toBe(ProductType.UI_CONTRIBUTION);
     });
 
     describe('saveSubscription', () => {
       it('starts LinkSaveFlow with callback for token', async () => {
         let linkSaveFlow;
         const newPromise = new Promise(() => {});
-        sandbox.stub(LinkSaveFlow.prototype, 'start').callsFake(function () {
-          linkSaveFlow = this;
-          return newPromise;
-        });
+        vi.spyOn(LinkSaveFlow.prototype, 'start').mockImplementation(
+          function () {
+            linkSaveFlow = this;
+            return newPromise;
+          }
+        );
         const requestPromise = new Promise((resolve) => {
           resolve({token: 'test'});
         });
         runtime.saveSubscription(() => requestPromise);
 
         await runtime.documentParsed_;
-        expect(linkSaveFlow.callback_()).to.equal(requestPromise);
+        expect(linkSaveFlow.callback_()).toBe(requestPromise);
 
         const request = await linkSaveFlow.callback_();
-        expect(request).to.deep.equal({token: 'test'});
+        expect(request).toEqual({token: 'test'});
       });
 
       it('starts LinkSaveFlow with callback for authcode', async () => {
         let linkSaveFlow;
         const newPromise = new Promise(() => {});
-        sandbox.stub(LinkSaveFlow.prototype, 'start').callsFake(function () {
-          linkSaveFlow = this;
-          return newPromise;
-        });
+        vi.spyOn(LinkSaveFlow.prototype, 'start').mockImplementation(
+          function () {
+            linkSaveFlow = this;
+            return newPromise;
+          }
+        );
         runtime.saveSubscription(() => ({authCode: 'testCode'}));
 
         await runtime.documentParsed_;
-        expect(linkSaveFlow.callback_()).to.deep.equal({authCode: 'testCode'});
+        expect(linkSaveFlow.callback_()).toEqual({authCode: 'testCode'});
       });
 
       it('returns promise with result of LinkSaveFlow start()', async () => {
-        sandbox.stub(LinkSaveFlow.prototype, 'start').resolves(true);
+        vi.spyOn(LinkSaveFlow.prototype, 'start').mockResolvedValue(true);
         const requestPromise = new Promise((resolve) => {
           resolve({token: 'test'});
         });
         const result = await runtime.saveSubscription(() => requestPromise);
-        expect(result).to.equal(true);
+        expect(result).toBe(true);
       });
     });
 
     it('should start LoginPromptApi', async () => {
-      const startStub = sandbox
-        .stub(LoginPromptApi.prototype, 'start')
-        .callsFake(() => Promise.resolve());
+      const startStub = vi
+        .spyOn(LoginPromptApi.prototype, 'start')
+        .mockImplementation(() => Promise.resolve());
 
       await runtime.showLoginPrompt();
-      expect(startStub).to.be.calledOnce;
+      expect(startStub).toHaveBeenCalledTimes(1);
     });
 
     it('should start LoginNotificationApi', async () => {
-      const startStub = sandbox
-        .stub(LoginNotificationApi.prototype, 'start')
-        .callsFake(() => Promise.resolve());
+      const startStub = vi
+        .spyOn(LoginNotificationApi.prototype, 'start')
+        .mockImplementation(() => Promise.resolve());
 
       await runtime.showLoginNotification();
-      expect(startStub).to.be.calledOnce;
+      expect(startStub).toHaveBeenCalledTimes(1);
     });
 
     it('should directly call "createButton"', async () => {
       const options = {};
       const callback = () => {};
       const button = win.document.createElement('button');
-      const stub = sandbox
-        .stub(runtime.buttonApi_, 'create')
-        .callsFake(() => button);
+      const stub = vi
+        .spyOn(runtime.buttonApi_, 'create')
+        .mockImplementation(() => button);
       const result = runtime.createButton(options, callback);
-      expect(result).to.equal(button);
-      expect(stub).to.be.calledOnce.calledWithExactly(options, callback);
+      expect(result).toBe(button);
+      expect(stub).toHaveBeenCalledTimes(1);
+      expect(stub).toHaveBeenCalledWith(options, callback);
     });
 
     it('should start WaitForSubscriptionLookupApi', async () => {
       const accountResult = 'account result';
       const accountPromise = Promise.resolve(accountResult);
-      const startSpy = sandbox.spy(
+      const startSpy = vi.spyOn(
         WaitForSubscriptionLookupApi.prototype,
         'start'
       );
 
       const result = await runtime.waitForSubscriptionLookup(accountPromise);
-      expect(startSpy).to.be.calledOnce;
-      expect(result).to.equal(accountResult);
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(result).toBe(accountResult);
     });
 
     it('should directly call "attachButton"', () => {
       const options = {};
       const callback = () => {};
       const button = win.document.createElement('button');
-      const stub = sandbox.stub(runtime.buttonApi_, 'attach');
+      const stub = vi
+        .spyOn(runtime.buttonApi_, 'attach')
+        .mockImplementation(() => {});
       runtime.attachButton(button, options, callback);
-      expect(stub).to.be.calledOnce.calledWithExactly(
-        button,
-        options,
-        callback
-      );
+      expect(stub).toHaveBeenCalledTimes(1);
+      expect(stub).toHaveBeenCalledWith(button, options, callback);
     });
 
     it('should invoke propensity APIs', async () => {
@@ -2182,17 +2316,18 @@ subscribe() method'
         header: {ok: true},
         body: {result: 42},
       };
-      const sendSubscriptionStateStub = sandbox.stub(
-        Propensity.prototype,
-        'sendSubscriptionState'
-      );
-      const eventStub = sandbox.stub(Propensity.prototype, 'sendEvent');
-      const getPropensityStub = sandbox
-        .stub(Propensity.prototype, 'getPropensity')
-        .callsFake(() => Promise.resolve(propensityResponse));
+      const sendSubscriptionStateStub = vi
+        .spyOn(Propensity.prototype, 'sendSubscriptionState')
+        .mockImplementation(() => {});
+      const eventStub = vi
+        .spyOn(Propensity.prototype, 'sendEvent')
+        .mockImplementation(() => {});
+      const getPropensityStub = vi
+        .spyOn(Propensity.prototype, 'getPropensity')
+        .mockImplementation(() => Promise.resolve(propensityResponse));
 
       const propensity = await runtime.getPropensityModule();
-      expect(propensity).to.not.be.null;
+      expect(propensity).not.toBeNull();
       propensity.sendSubscriptionState('unknown');
       const event = {
         name: 'ad_shown',
@@ -2202,25 +2337,25 @@ subscribe() method'
         },
       };
       propensity.sendEvent(event);
-      expect(sendSubscriptionStateStub).to.be.calledWithExactly('unknown');
-      expect(eventStub).to.be.calledWithExactly(event);
+      expect(sendSubscriptionStateStub).toHaveBeenCalledWith('unknown');
+      expect(eventStub).toHaveBeenCalledWith(event);
 
       const score = await propensity.getPropensity();
-      expect(score).to.not.be.null;
-      expect(score.header).to.not.be.null;
-      expect(score.header.ok).to.be.true;
-      expect(score.body).to.not.be.null;
-      expect(score.body.result).to.equal(42);
-      expect(getPropensityStub).to.be.calledOnce;
+      expect(score).not.toBeNull();
+      expect(score.header).not.toBeNull();
+      expect(score.header.ok).toBe(true);
+      expect(score.body).not.toBeNull();
+      expect(score.body.result).toBe(42);
+      expect(getPropensityStub).toHaveBeenCalledTimes(1);
     });
 
     it('should return events manager', () => {
-      expect(runtime.eventManager() instanceof ClientEventManager).to.be.true;
+      expect(runtime.eventManager() instanceof ClientEventManager).toBe(true);
     });
 
     it('should return events manager promise', async () => {
       const eventManager = await runtime.getEventManager();
-      expect(eventManager instanceof ClientEventManager).to.be.true;
+      expect(eventManager instanceof ClientEventManager).toBe(true);
     });
 
     it('should let event manager send events without a promise', () => {
@@ -2232,18 +2367,18 @@ subscribe() method'
       };
 
       let count = 0;
-      sandbox
-        .stub(ClientEventManager.prototype, 'logEvent')
-        .callsFake(() => count++);
+      vi.spyOn(ClientEventManager.prototype, 'logEvent').mockImplementation(
+        () => count++
+      );
       runtime.eventManager().logEvent(event);
-      expect(count).to.equal(1);
+      expect(count).toBe(1);
     });
 
     it('should create a working logger', async () => {
       let receivedEvent = null;
-      sandbox
-        .stub(ClientEventManager.prototype, 'logEvent')
-        .callsFake((event) => (receivedEvent = event));
+      vi.spyOn(ClientEventManager.prototype, 'logEvent').mockImplementation(
+        (event) => (receivedEvent = event)
+      );
 
       const logger = await runtime.getLogger();
       logger.sendEvent({
@@ -2252,82 +2387,95 @@ subscribe() method'
         data: null,
       });
 
-      expect(receivedEvent).to.deep.equal({
+      expect(receivedEvent).toEqual({
         eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
         eventOriginator: EventOriginator.PUBLISHER_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
       });
-      expect(logger).to.be.instanceOf(Logger);
+      expect(logger).toBeInstanceOf(Logger);
     });
 
     it('should log to EventManager on createButton click.', async () => {
-      let count = 0;
-      sandbox
-        .stub(ClientEventManager.prototype, 'logSwgEvent')
-        .withArgs(AnalyticsEvent.ACTION_SWG_BUTTON_CLICK, true)
-        .callsFake(() => count++);
+      const logSwgEventSpy = vi
+        .spyOn(ClientEventManager.prototype, 'logSwgEvent')
+        .mockImplementation(() => {});
 
       const button = runtime.createButton();
       await button.click();
-      expect(count).to.equal(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_SWG_BUTTON_CLICK,
+        true
+      );
+      expect(
+        logSwgEventSpy.mock.calls.filter(
+          ([eventType, isFromUserAction]) =>
+            eventType === AnalyticsEvent.ACTION_SWG_BUTTON_CLICK &&
+            isFromUserAction === true
+        )
+      ).toHaveLength(1);
     });
 
     it('should return the last OffersFlow', async () => {
       // Show subscription offers first in order to get an OffersFlow
       runtime.showOffers();
 
-      expect(runtime.getLastOffersFlow()).to.equal(runtime.lastOffersFlow_);
+      expect(runtime.getLastOffersFlow()).toBe(runtime.lastOffersFlow_);
     });
 
     it('should return the last OffersFlow', async () => {
       // Show contribution offers first in order to get a ContributionsFlow
       runtime.showContributionOptions();
 
-      expect(runtime.getLastContributionsFlow()).to.equal(
+      expect(runtime.getLastContributionsFlow()).toBe(
         runtime.lastContributionsFlow_
       );
     });
 
     it('attaches smart button', async () => {
-      const stub = sandbox.stub(runtime.buttonApi_, 'attachSmartButton');
+      const stub = vi
+        .spyOn(runtime.buttonApi_, 'attachSmartButton')
+        .mockImplementation(() => {});
 
       const args = [1, 2, 3];
       runtime.attachSmartButton(...args);
-      expect(stub).to.be.calledWithExactly(runtime, ...args);
+      expect(stub).toHaveBeenCalledWith(runtime, ...args);
     });
 
     it('sets response for contribution', async () => {
-      const stub = sandbox.stub(
-        runtime.callbacks_,
-        'setOnContributionResponse'
-      );
+      const stub = vi
+        .spyOn(runtime.callbacks_, 'setOnContributionResponse')
+        .mockImplementation(() => {});
 
-      const callback = sandbox.fake();
+      const callback = vi.fn();
       runtime.setOnContributionResponse(callback);
-      expect(stub).to.be.calledWithExactly(callback);
+      expect(stub).toHaveBeenCalledWith(callback);
     });
 
     it('sets response for payment', async () => {
-      const stub = sandbox.stub(runtime.callbacks_, 'setOnPaymentResponse');
+      const stub = vi
+        .spyOn(runtime.callbacks_, 'setOnPaymentResponse')
+        .mockImplementation(() => {});
 
-      const callback = sandbox.fake();
+      const callback = vi.fn();
       runtime.setOnPaymentResponse(callback);
-      expect(stub).to.be.calledWithExactly(callback);
+      expect(stub).toHaveBeenCalledWith(callback);
     });
 
     it('triggers login request', async () => {
-      const stub = sandbox.stub(runtime.callbacks_, 'triggerLoginRequest');
+      const stub = vi
+        .spyOn(runtime.callbacks_, 'triggerLoginRequest')
+        .mockImplementation(() => {});
 
       const request = {};
       runtime.triggerLoginRequest(request);
-      expect(stub).to.be.calledWithExactly(request);
+      expect(stub).toHaveBeenCalledWith(request);
     });
 
     it('should set the publisherProvidedId', async () => {
       runtime.setPublisherProvidedId('publisherProvidedId');
 
-      expect(runtime.publisherProvidedId_).to.equal('publisherProvidedId');
+      expect(runtime.publisherProvidedId_).toBe('publisherProvidedId');
     });
 
     describe('setShowcaseEntitlement', () => {
@@ -2340,16 +2488,19 @@ subscribe() method'
 
       beforeEach(() => {
         // Detects when events are logged.
-        logEventStub = sandbox.stub(ClientEventManager.prototype, 'logEvent');
+        logEventStub = vi
+          .spyOn(ClientEventManager.prototype, 'logEvent')
+          .mockImplementation(() => {});
 
         // Returns custom window objects.
         win = {
           location: parseUrl(SECURE_PUB_URL + GAA_QUERY_STRING),
         };
-        sandbox.stub(runtime, 'win').callsFake(() => win);
+        vi.spyOn(runtime, 'win').mockImplementation(() => win);
 
         // Allows GAA query param checks to pass.
-        sandbox.useFakeTimers();
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
       });
 
       it('should log unlock by meter events', () => {
@@ -2359,7 +2510,7 @@ subscribe() method'
           subscriptionTimestamp: null,
         });
 
-        expect(logEventStub).callCount(2);
+        expect(logEventStub).toHaveBeenCalledTimes(2);
       });
 
       it('should log unlock by subscription events', () => {
@@ -2369,7 +2520,7 @@ subscribe() method'
           subscriptionTimestamp: 1602763094,
         });
 
-        expect(logEventStub).callCount(1);
+        expect(logEventStub).toHaveBeenCalledTimes(1);
       });
 
       it('should require entitlement', () => {
@@ -2379,7 +2530,7 @@ subscribe() method'
           subscriptionTimestamp: null,
         });
 
-        expect(logEventStub).callCount(0);
+        expect(logEventStub).not.toHaveBeenCalled();
       });
 
       it('should require GAA params', () => {
@@ -2392,7 +2543,7 @@ subscribe() method'
           subscriptionTimestamp: null,
         });
 
-        expect(logEventStub).callCount(0);
+        expect(logEventStub).not.toHaveBeenCalled();
       });
 
       it('allows URLs with `gaa_at=na`', () => {
@@ -2409,7 +2560,7 @@ subscribe() method'
           subscriptionTimestamp: null,
         });
 
-        expect(logEventStub).callCount(1);
+        expect(logEventStub).toHaveBeenCalledTimes(1);
       });
 
       it('should require https page', () => {
@@ -2422,7 +2573,7 @@ subscribe() method'
           subscriptionTimestamp: null,
         });
 
-        expect(logEventStub).callCount(0);
+        expect(logEventStub).not.toHaveBeenCalled();
       });
     });
 
@@ -2430,23 +2581,23 @@ subscribe() method'
       it('consumes entitlement and calls callback', () => {
         const SHOWCASE_ENTITLEMENT_JWT = 'jw7';
 
-        const consumeStub = sandbox
-          .stub(Entitlements.prototype, 'consume')
-          .callsFake((callback) => callback() && Promise.resolve());
-        const callbackSpy = sandbox.spy();
+        const consumeStub = vi
+          .spyOn(Entitlements.prototype, 'consume')
+          .mockImplementation((callback) => callback() && Promise.resolve());
+        const callbackSpy = vi.fn();
 
         runtime.consumeShowcaseEntitlementJwt(
           SHOWCASE_ENTITLEMENT_JWT,
           callbackSpy
         );
-        expect(consumeStub).to.be.calledOnce;
-        expect(callbackSpy).to.be.calledOnce;
+        expect(consumeStub).toHaveBeenCalledTimes(1);
+        expect(callbackSpy).toHaveBeenCalledTimes(1);
       });
     });
 
     describe('showBestAudienceAction', () => {
       it('not implemented', () => {
-        expect(() => runtime.showBestAudienceAction()).to.not.throw();
+        expect(() => runtime.showBestAudienceAction()).not.toThrow();
       });
     });
 
@@ -2454,14 +2605,15 @@ subscribe() method'
       it('starts SubscriptionLinkingFlow', async () => {
         const request = {publisherPovidedId: 'foo'};
         const mockResult = {success: true};
-        const start = sandbox
-          .stub(SubscriptionLinkingFlow.prototype, 'start')
-          .returns(mockResult);
+        const start = vi
+          .spyOn(SubscriptionLinkingFlow.prototype, 'start')
+          .mockReturnValue(mockResult);
 
         const result = await runtime.linkSubscription(request);
 
-        expect(start).to.be.calledOnceWith(request);
-        expect(result).to.deep.equal(mockResult);
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(start).toHaveBeenCalledWith(request);
+        expect(result).toEqual(mockResult);
       });
     });
 
@@ -2477,33 +2629,34 @@ subscribe() method'
             {success: true, publicationId: 'pub1', publisherPovidedId: 'foo'},
           ],
         };
-        const start = sandbox
-          .stub(SubscriptionLinkingFlow.prototype, 'startMultipleLinks')
-          .returns(mockResult);
+        const start = vi
+          .spyOn(SubscriptionLinkingFlow.prototype, 'startMultipleLinks')
+          .mockReturnValue(mockResult);
 
         const result = await runtime.linkSubscriptions(request);
 
-        expect(start).to.be.calledOnceWith(request);
-        expect(result).to.deep.equal(mockResult);
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(start).toHaveBeenCalledWith(request);
+        expect(result).toEqual(mockResult);
       });
     });
 
     describe('getAvailableInterventions', () => {
       it('starts getAvailableInterventions', async () => {
-        entitlementsManagerMock
-          .expects('getEntitlements')
-          .resolves({clone: () => null})
-          .once();
+        const getEntitlementsSpy = vi
+          .spyOn(runtime.entitlementsManager_, 'getEntitlements')
+          .mockResolvedValue({clone: () => null});
         const mockResult = [];
-        entitlementsManagerMock
-          .expects('getAvailableInterventions')
-          .withExactArgs()
-          .resolves(mockResult)
-          .once();
+        const getAvailableInterventionsSpy = vi
+          .spyOn(runtime.entitlementsManager_, 'getAvailableInterventions')
+          .mockResolvedValue(mockResult);
 
         const result = await runtime.getAvailableInterventions();
 
-        expect(result).to.deep.equal(mockResult);
+        expect(result).toEqual(mockResult);
+        expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+        expect(getAvailableInterventionsSpy).toHaveBeenCalledTimes(1);
+        expect(getAvailableInterventionsSpy).toHaveBeenCalledWith();
       });
     });
 
@@ -2513,16 +2666,16 @@ subscribe() method'
           {},
           {gisClientId: 'client-id'}
         );
-        expect(result).to.deep.equal({fromRrm: false});
+        expect(result).toEqual({fromRrm: false});
       });
 
       it('calls processGisCredentialInternal if credential is provided', async () => {
-        sandbox.stub(XhrFetcher.prototype, 'sendPost').resolves({});
+        vi.spyOn(XhrFetcher.prototype, 'sendPost').mockResolvedValue({});
         const response = {credential: 'token'};
         const params = {gisClientId: 'client-id'};
 
         const result = await runtime.processGisCredential(response, params);
-        expect(result).to.deep.equal({fromRrm: false});
+        expect(result).toEqual({fromRrm: false});
       });
     });
   });

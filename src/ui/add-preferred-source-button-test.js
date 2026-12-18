@@ -26,14 +26,13 @@ describes.realWin('AddPreferredSourceButton', (env) => {
   let doc;
   let deps;
   let container;
-  let eventManagerMock;
+  let eventManager;
 
   beforeEach(() => {
     win = env.win;
     doc = env.win.document;
 
-    const eventManager = new ClientEventManager(Promise.resolve());
-    eventManagerMock = sandbox.mock(eventManager);
+    eventManager = new ClientEventManager(Promise.resolve());
 
     deps = {
       win: () => win,
@@ -53,63 +52,64 @@ describes.realWin('AddPreferredSourceButton', (env) => {
 
   it('should attach shadow DOM, configure aria-live, and render light theme button with auto dark mode by default', () => {
     const button = new AddPreferredSourceButton(deps, container);
-    const clickHandler = sandbox.spy();
+    const clickHandler = vi.fn();
 
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON,
-        false,
-        sandbox.match.any
-      );
+    const logSwgEventSpy = vi
+      .spyOn(eventManager, 'logSwgEvent')
+      .mockImplementation(() => {});
 
     button.attach(clickHandler);
 
-    expect(container.getAttribute('aria-live')).to.equal('polite');
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON,
+      false,
+      expect.anything()
+    );
+
+    expect(container.getAttribute('aria-live')).toBe('polite');
 
     const shadow = button.getShadowRoot();
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
-    expect(buttonEl).to.not.be.null;
-    expect(buttonEl.textContent).to.include('Add to favorites');
-    expect(buttonEl.getAttribute('title')).to.equal('Add to favorites');
-    expect(buttonEl.getAttribute('aria-label')).to.equal('Add to favorites');
+    expect(buttonEl).not.toBeNull();
+    expect(buttonEl.textContent).toContain('Add to favorites');
+    expect(buttonEl.getAttribute('title')).toBe('Add to favorites');
+    expect(buttonEl.getAttribute('aria-label')).toBe('Add to favorites');
 
     const logoEl = shadow.querySelector('.publisher-logo');
-    expect(logoEl).to.not.be.null;
-    expect(logoEl.getAttribute('src')).to.equal(GOOGLE_G_LOGO_IMAGE_DATA);
-    expect(logoEl.getAttribute('src')).to.match(
-      /^data:image\/svg\+xml;base64,/
-    );
-    expect(logoEl.getAttribute('alt')).to.equal('');
-    expect(logoEl.getAttribute('aria-hidden')).to.equal('true');
+    expect(logoEl).not.toBeNull();
+    expect(logoEl.getAttribute('src')).toBe(GOOGLE_G_LOGO_IMAGE_DATA);
+    expect(logoEl.getAttribute('src')).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(logoEl.getAttribute('alt')).toBe('');
+    expect(logoEl.getAttribute('aria-hidden')).toBe('true');
 
     const styleEl = shadow.querySelector('style');
-    expect(styleEl.textContent).to.include(
+    expect(styleEl.textContent).toContain(
       '@media (prefers-color-scheme: dark)'
     );
   });
 
   it('should return null for getShadowRoot before attach, and open ShadowRoot on container after attach', () => {
     const button = new AddPreferredSourceButton(deps, container);
-    expect(button.getShadowRoot()).to.be.null;
-    expect(container.shadowRoot).to.be.null;
+    expect(button.getShadowRoot()).toBeNull();
+    expect(container.shadowRoot).toBeNull();
 
-    button.attach(sandbox.spy());
-    expect(button.getShadowRoot()).to.not.be.null;
-    expect(container.shadowRoot).to.equal(button.getShadowRoot());
-    expect(container.shadowRoot.mode).to.equal('open');
+    button.attach(vi.fn());
+    expect(button.getShadowRoot()).not.toBeNull();
+    expect(container.shadowRoot).toBe(button.getShadowRoot());
+    expect(container.shadowRoot.mode).toBe('open');
   });
 
   it('should fallback to global document if container has no ownerDocument', () => {
     const fakeContainer = {
-      attachShadow: sandbox.stub().returns(doc.createElement('div')),
-      setAttribute: sandbox.spy(),
+      attachShadow: vi.fn().mockReturnValue(doc.createElement('div')),
+      setAttribute: vi.fn(),
       ownerDocument: null,
     };
     const button = new AddPreferredSourceButton(deps, fakeContainer);
-    button.attach(sandbox.spy());
-    expect(fakeContainer.attachShadow).to.have.been.calledWith({mode: 'open'});
-    expect(fakeContainer.setAttribute).to.have.been.calledWith(
+    button.attach(vi.fn());
+    expect(fakeContainer.attachShadow).toHaveBeenCalledWith({mode: 'open'});
+    expect(fakeContainer.setAttribute).toHaveBeenCalledWith(
       'aria-live',
       'polite'
     );
@@ -119,13 +119,13 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const button = new AddPreferredSourceButton(deps, container, {
       theme: 'dark',
     });
-    button.attach(sandbox.spy());
+    button.attach(vi.fn());
 
     const shadow = button.getShadowRoot();
     const styleEl = shadow.querySelector('style');
-    expect(styleEl.textContent).to.include('#202124');
-    expect(styleEl.textContent).to.include('#5f6368');
-    expect(styleEl.textContent).to.not.include(
+    expect(styleEl.textContent).toContain('#202124');
+    expect(styleEl.textContent).toContain('#5f6368');
+    expect(styleEl.textContent).not.toContain(
       '@media (prefers-color-scheme: dark)'
     );
   });
@@ -134,13 +134,13 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const button = new AddPreferredSourceButton(deps, container, {
       theme: 'light',
     });
-    button.attach(sandbox.spy());
+    button.attach(vi.fn());
 
     const shadow = button.getShadowRoot();
     const styleEl = shadow.querySelector('style');
-    expect(styleEl.textContent).to.include('#ffffff');
-    expect(styleEl.textContent).to.include('#c4c7c5');
-    expect(styleEl.textContent).to.not.include(
+    expect(styleEl.textContent).toContain('#ffffff');
+    expect(styleEl.textContent).toContain('#c4c7c5');
+    expect(styleEl.textContent).not.toContain(
       '@media (prefers-color-scheme: dark)'
     );
   });
@@ -149,11 +149,11 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const button = new AddPreferredSourceButton(deps, container, {
       theme: 'auto',
     });
-    button.attach(sandbox.spy());
+    button.attach(vi.fn());
 
     const shadow = button.getShadowRoot();
     const styleEl = shadow.querySelector('style');
-    expect(styleEl.textContent).to.include(
+    expect(styleEl.textContent).toContain(
       '@media (prefers-color-scheme: dark)'
     );
   });
@@ -162,34 +162,20 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const button = new AddPreferredSourceButton(deps, container, {
       lang: 'es',
     });
-    button.attach(sandbox.spy());
+    button.attach(vi.fn());
 
     const shadow = button.getShadowRoot();
     const textEl = shadow.querySelector('.publisher-btn-text');
-    expect(textEl.textContent).to.equal('Añadir a favoritos');
+    expect(textEl.textContent).toBe('Añadir a favoritos');
   });
 
   it('should ignore untrusted synthetic click events', async () => {
     const button = new AddPreferredSourceButton(deps, container);
-    const clickHandler = sandbox.spy();
+    const clickHandler = vi.fn();
 
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON,
-        false,
-        sandbox.match.any
-      )
-      .once();
-
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCES_BUTTON_CLICK,
-        true,
-        sandbox.match.any
-      )
-      .never();
+    const logSwgEventSpy = vi
+      .spyOn(eventManager, 'logSwgEvent')
+      .mockImplementation(() => {});
 
     button.attach(clickHandler);
 
@@ -198,43 +184,51 @@ describes.realWin('AddPreferredSourceButton', (env) => {
 
     // 1. Synthetic DOM event (has isTrusted === false by default in JS)
     buttonEl.dispatchEvent(new win.CustomEvent('click'));
-    expect(clickHandler).to.not.have.been.called;
+    expect(clickHandler).not.toHaveBeenCalled();
 
     // 2. Direct untrusted invocation
     await button.handleClick({isTrusted: false});
-    expect(clickHandler).to.not.have.been.called;
+    expect(clickHandler).not.toHaveBeenCalled();
 
-    eventManagerMock.verify();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON,
+      false,
+      expect.anything()
+    );
+    expect(logSwgEventSpy).not.toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCES_BUTTON_CLICK,
+      true,
+      expect.anything()
+    );
   });
 
   it('should handle click event, log analytics, and execute callback', async () => {
     const button = new AddPreferredSourceButton(deps, container);
-    const clickHandler = sandbox.spy();
+    const clickHandler = vi.fn();
 
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON,
-        false,
-        sandbox.match.any
-      )
-      .once();
-
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(
-        AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCES_BUTTON_CLICK,
-        true,
-        sandbox.match.any
-      )
-      .once();
+    const logSwgEventSpy = vi
+      .spyOn(eventManager, 'logSwgEvent')
+      .mockImplementation(() => {});
 
     button.attach(clickHandler);
 
     await button.handleClick({isTrusted: true});
 
-    expect(clickHandler).to.have.been.calledOnce;
-    eventManagerMock.verify();
+    expect(clickHandler).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON,
+      false,
+      expect.anything()
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCES_BUTTON_CLICK,
+      true,
+      expect.anything()
+    );
   });
 
   it('should embed canonical origin from link rel=canonical tag in analytics events', () => {
@@ -245,16 +239,20 @@ describes.realWin('AddPreferredSourceButton', (env) => {
 
     const button = new AddPreferredSourceButton(deps, container);
 
-    eventManagerMock.expects('logSwgEvent').withExactArgs(
+    const logSwgEventSpy = vi
+      .spyOn(eventManager, 'logSwgEvent')
+      .mockImplementation(() => {});
+
+    button.attach(vi.fn());
+
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
       AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON,
       false,
-      sandbox.match((params) => {
+      expect.toSatisfy((params) => {
         return params.getCanonicalUrl() === 'https://publisher.com';
       })
     );
-
-    button.attach(sandbox.spy());
-    eventManagerMock.verify();
 
     doc.head.removeChild(canonicalLink);
   });
@@ -263,7 +261,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const button = new AddPreferredSourceButton(deps, container, {
       lang: 'en',
     });
-    const clickHandler = sandbox.spy();
+    const clickHandler = vi.fn();
     button.attach(clickHandler);
 
     button.updateStatus(
@@ -274,22 +272,22 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const textEl = shadow.querySelector('.publisher-btn-text');
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
 
-    expect(textEl.textContent).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('title')).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('aria-label')).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('aria-disabled')).to.equal('true');
-    expect(buttonEl.hasAttribute('soft-disabled')).to.be.true;
+    expect(textEl.textContent).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('title')).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('aria-label')).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('aria-disabled')).toBe('true');
+    expect(buttonEl.hasAttribute('soft-disabled')).toBe(true);
 
     // Verify clicks are suppressed when soft-disabled
     await button.handleClick({isTrusted: true});
-    expect(clickHandler).to.not.have.been.called;
+    expect(clickHandler).not.toHaveBeenCalled();
   });
 
   it('should update to soft-disabled state with aria-disabled on ALREADY_ADDED and suppress clicks', async () => {
     const button = new AddPreferredSourceButton(deps, container, {
       lang: 'en',
     });
-    const clickHandler = sandbox.spy();
+    const clickHandler = vi.fn();
     button.attach(clickHandler);
 
     button.updateStatus(
@@ -300,22 +298,22 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const textEl = shadow.querySelector('.publisher-btn-text');
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
 
-    expect(textEl.textContent).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('title')).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('aria-label')).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('aria-disabled')).to.equal('true');
-    expect(buttonEl.hasAttribute('soft-disabled')).to.be.true;
+    expect(textEl.textContent).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('title')).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('aria-label')).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('aria-disabled')).toBe('true');
+    expect(buttonEl.hasAttribute('soft-disabled')).toBe(true);
 
     // Verify clicks are suppressed
     await button.handleClick({isTrusted: true});
-    expect(clickHandler).to.not.have.been.called;
+    expect(clickHandler).not.toHaveBeenCalled();
   });
 
   it('should update to soft-disabled state with aria-disabled on INELIGIBLE and suppress clicks', async () => {
     const button = new AddPreferredSourceButton(deps, container, {
       lang: 'en',
     });
-    const clickHandler = sandbox.spy();
+    const clickHandler = vi.fn();
     button.attach(clickHandler);
 
     button.updateStatus(
@@ -324,12 +322,12 @@ describes.realWin('AddPreferredSourceButton', (env) => {
 
     const shadow = button.getShadowRoot();
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
-    expect(buttonEl.getAttribute('aria-disabled')).to.equal('true');
-    expect(buttonEl.hasAttribute('soft-disabled')).to.be.true;
+    expect(buttonEl.getAttribute('aria-disabled')).toBe('true');
+    expect(buttonEl.hasAttribute('soft-disabled')).toBe(true);
 
     // Verify clicks are suppressed
     await button.handleClick({isTrusted: true});
-    expect(clickHandler).to.not.have.been.called;
+    expect(clickHandler).not.toHaveBeenCalled();
   });
 
   it('should apply initial status and fallback to default English if updateStatus is called before attach without options', () => {
@@ -337,24 +335,24 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     button.updateStatus(
       AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
     );
-    button.attach(sandbox.spy());
+    button.attach(vi.fn());
 
     const shadow = button.getShadowRoot();
     const textEl = shadow.querySelector('.publisher-btn-text');
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
 
-    expect(textEl.textContent).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('title')).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('aria-label')).to.equal('Added to favorites');
-    expect(buttonEl.getAttribute('aria-disabled')).to.equal('true');
-    expect(buttonEl.hasAttribute('soft-disabled')).to.be.true;
+    expect(textEl.textContent).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('title')).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('aria-label')).toBe('Added to favorites');
+    expect(buttonEl.getAttribute('aria-disabled')).toBe('true');
+    expect(buttonEl.hasAttribute('soft-disabled')).toBe(true);
   });
 
   it('should return early when updateStatus is called with undefined', () => {
     const button = new AddPreferredSourceButton(deps, container, {
       lang: 'en',
     });
-    button.attach(sandbox.spy());
+    button.attach(vi.fn());
 
     button.updateStatus(undefined);
 
@@ -362,21 +360,21 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     const textEl = shadow.querySelector('.publisher-btn-text');
     const buttonEl = shadow.querySelector('publisher-md-outlined-button');
 
-    expect(textEl.textContent).to.equal('Add to favorites');
-    expect(buttonEl.getAttribute('title')).to.equal('Add to favorites');
-    expect(buttonEl.getAttribute('aria-label')).to.equal('Add to favorites');
-    expect(buttonEl.hasAttribute('aria-disabled')).to.be.false;
-    expect(buttonEl.hasAttribute('soft-disabled')).to.be.false;
+    expect(textEl.textContent).toBe('Add to favorites');
+    expect(buttonEl.getAttribute('title')).toBe('Add to favorites');
+    expect(buttonEl.getAttribute('aria-label')).toBe('Add to favorites');
+    expect(buttonEl.hasAttribute('aria-disabled')).toBe(false);
+    expect(buttonEl.hasAttribute('soft-disabled')).toBe(false);
   });
 
   it('should suppress errors when eventManager throws during analytics logging', () => {
-    sandbox
-      .stub(deps.eventManager(), 'logSwgEvent')
-      .throws(new Error('Analytics failure'));
+    vi.spyOn(deps.eventManager(), 'logSwgEvent').mockImplementation(() => {
+      throw new Error('Analytics failure');
+    });
     const button = new AddPreferredSourceButton(deps, container);
     expect(() => {
-      button.attach(sandbox.spy());
-    }).to.not.throw();
+      button.attach(vi.fn());
+    }).not.toThrow();
   });
 
   describe('Favorites rebrand', () => {
@@ -391,7 +389,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
     }
 
     function expectTexts(button, expected) {
-      expect(getTexts(button)).to.deep.equal({
+      expect(getTexts(button)).toEqual({
         text: expected,
         title: expected,
         ariaLabel: expected,
@@ -402,23 +400,21 @@ describes.realWin('AddPreferredSourceButton', (env) => {
       const buttonEl = button
         .getShadowRoot()
         .querySelector('publisher-md-outlined-button');
-      expect(buttonEl.getAttribute('aria-disabled')).to.equal(
+      expect(buttonEl.getAttribute('aria-disabled')).toBe(
         disabled ? 'true' : null
       );
-      expect(buttonEl.hasAttribute('soft-disabled')).to.equal(disabled);
+      expect(buttonEl.hasAttribute('soft-disabled')).toBe(disabled);
     }
 
     it('defines canonical US English Favorites strings', () => {
-      expect(I18N_STRINGS.ADD_TO_FAVORITES_BUTTON.en).to.equal(
-        'Add to favorites'
-      );
-      expect(I18N_STRINGS.ADD_SOURCE_TO_FAVORITES_BUTTON.en).to.equal(
+      expect(I18N_STRINGS.ADD_TO_FAVORITES_BUTTON.en).toBe('Add to favorites');
+      expect(I18N_STRINGS.ADD_SOURCE_TO_FAVORITES_BUTTON.en).toBe(
         'Add source to favorites'
       );
-      expect(I18N_STRINGS.ADD_CREATOR_TO_FAVORITES_BUTTON.en).to.equal(
+      expect(I18N_STRINGS.ADD_CREATOR_TO_FAVORITES_BUTTON.en).toBe(
         'Add creator to favorites'
       );
-      expect(I18N_STRINGS.ADDED_TO_FAVORITES_BUTTON.en).to.equal(
+      expect(I18N_STRINGS.ADDED_TO_FAVORITES_BUTTON.en).toBe(
         'Added to favorites'
       );
     });
@@ -436,7 +432,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
           lang: 'en',
           label,
         });
-        button.attach(sandbox.spy());
+        button.attach(vi.fn());
         expectTexts(button, expected);
         expectSoftDisabled(button, false);
       });
@@ -446,7 +442,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
           lang: 'en',
           label,
         });
-        button.attach(sandbox.spy());
+        button.attach(vi.fn());
         button.updateStatus(
           AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_INELIGIBLE
         );
@@ -463,7 +459,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
             lang: 'en',
             label,
           });
-          button.attach(sandbox.spy());
+          button.attach(vi.fn());
           button.updateStatus(status);
           expectTexts(button, 'Added to favorites');
           expectSoftDisabled(button, true);
@@ -476,7 +472,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
         lang: 'en',
         label: 'source',
       });
-      button.attach(sandbox.spy());
+      button.attach(vi.fn());
       button.updateStatus(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_UNSPECIFIED
       );
@@ -489,7 +485,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
       button.updateStatus(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_ALREADY_ADDED
       );
-      button.attach(sandbox.spy());
+      button.attach(vi.fn());
       expectTexts(button, 'Added to favorites');
       expectSoftDisabled(button, true);
     });
@@ -499,7 +495,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
         lang: 'de',
         label: 'default',
       });
-      deButton.attach(sandbox.spy());
+      deButton.attach(vi.fn());
       expectTexts(deButton, I18N_STRINGS.ADD_TO_FAVORITES_BUTTON.de);
 
       const esContainer = doc.createElement('div');
@@ -508,7 +504,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
         lang: 'es',
         label: 'source',
       });
-      esButton.attach(sandbox.spy());
+      esButton.attach(vi.fn());
       expectTexts(esButton, I18N_STRINGS.ADD_SOURCE_TO_FAVORITES_BUTTON.es);
       esContainer.remove();
 
@@ -518,7 +514,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
         lang: 'fr',
         label: 'creator',
       });
-      frButton.attach(sandbox.spy());
+      frButton.attach(vi.fn());
       expectTexts(frButton, I18N_STRINGS.ADD_CREATOR_TO_FAVORITES_BUTTON.fr);
       frContainer.remove();
 
@@ -527,7 +523,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
       const gbButton = new AddPreferredSourceButton(deps, gbContainer, {
         lang: 'en-GB',
       });
-      gbButton.attach(sandbox.spy());
+      gbButton.attach(vi.fn());
       expectTexts(gbButton, 'Add to favourites');
       gbButton.updateStatus(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
@@ -544,7 +540,7 @@ describes.realWin('AddPreferredSourceButton', (env) => {
           lang,
           label: 'creator',
         });
-        button.attach(sandbox.spy());
+        button.attach(vi.fn());
         expectTexts(button, 'Add creator to favorites');
         langContainer.remove();
       }
