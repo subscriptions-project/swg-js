@@ -30,7 +30,7 @@
     "web-activities": "1.24.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.17",
+    "@babel/core": "7.29.19",
     "@babel/preset-env": "7.29.17",
     "@playwright/test": "1.66.0",
     "@rollup/plugin-commonjs": "25.0.8",
