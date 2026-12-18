@@ -2560,7 +2560,7 @@ describes.realWin('GaaMetering', () => {
       const onReadyPromise = GaaMetering.getOnReadyPromise();
       setTimeout(() => {
         self.window.dispatchEvent(new Event('load'));
-      }, 500);
+      }, 0);
       await expect(onReadyPromise).resolves.toBeUndefined();
     });
   });

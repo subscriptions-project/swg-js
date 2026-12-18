@@ -21,15 +21,16 @@ const NUM_ROUNDS = 1000;
 const NUM_PER_ROUND = 20;
 
 function testRand(maxVal) {
-  let maxFound = 0;
-  let minFound = maxVal;
+  let maxFound = -Infinity;
+  let minFound = Infinity;
+  let allExpectedLength = true;
 
   for (let i = NUM_ROUNDS; i > 0; i--) {
     const vals = getRandomInts(NUM_PER_ROUND, maxVal);
-    expect(vals.length).toBe(NUM_PER_ROUND);
+    if (vals.length !== NUM_PER_ROUND) {
+      allExpectedLength = false;
+    }
     for (let j = 0; j < NUM_PER_ROUND; j++) {
-      expect(vals[j] >= 0).toBe(true);
-      expect(vals[j]).toBeLessThan(maxVal);
       if (vals[j] > maxFound) {
         maxFound = vals[j];
       }
@@ -38,6 +39,10 @@ function testRand(maxVal) {
       }
     }
   }
+
+  expect(allExpectedLength).toBe(true);
+  expect(minFound).toBeGreaterThanOrEqual(0);
+  expect(maxFound).toBeLessThan(maxVal);
 
   // Flakiness warning: Could randomly fail a small percentage of the time.
   // If it fails consistently then there is something wrong with the random

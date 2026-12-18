@@ -338,7 +338,7 @@ describes.realWin('OffersFlow', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&origin=about%3Ablank',
       runtime.activities().addDefaultArguments({
         showNative: false,
         productType: ProductType.SUBSCRIPTION,

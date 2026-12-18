@@ -729,6 +729,7 @@ describes.realWin('Dialog', (env) => {
 
       describe('close', () => {
         it('removes swg-disable-scroll class', async () => {
+          immediate();
           dialog = new Dialog(
             globalDoc,
             /* titleLang */ 'en',

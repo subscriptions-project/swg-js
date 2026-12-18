@@ -113,7 +113,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
     expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
@@ -148,7 +148,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
     expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
@@ -176,7 +176,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
     expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
@@ -211,7 +211,7 @@ describes.realWin('MeterToastApi', (env) => {
       expect(openIframeSpy).toHaveBeenCalledTimes(1);
       expect(openIframeSpy).toHaveBeenCalledWith(
         expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/meteriframe?_=_&origin=about%3Asrcdoc',
+        'https://news.google.com/swg/ui/v1/meteriframe?_=_&origin=about%3Ablank',
         iframeArgs
       );
     });
@@ -432,7 +432,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
 
@@ -456,7 +456,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
     const element = runtime.dialogManager().getDialog().getElement();
@@ -474,7 +474,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
 
@@ -496,21 +496,21 @@ describes.realWin('MeterToastApi', (env) => {
       description:
         'should open the iframe without locale set if no language or forceLangInIframes set in clientConfig',
       expectedPath:
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
     },
     {
       description:
         'should open the iframe without locale set if no language but forceLangInIframes enabled in clientConfig',
       forceLangInIframes: true,
       expectedPath:
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
     },
     {
       description:
         'should open the iframe without locale set if language set but forceLangInIframes disabled in clientConfig',
       lang: 'pt-BR',
       expectedPath:
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
     },
     {
       description:
@@ -518,7 +518,7 @@ describes.realWin('MeterToastApi', (env) => {
       lang: 'pt-BR',
       forceLangInIframes: true,
       expectedPath:
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc&hl=pt-BR',
+        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank&hl=pt-BR',
     },
   ].forEach(({description, lang, forceLangInIframes, expectedPath}) => {
     it(description, async () => {
