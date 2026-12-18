@@ -21,63 +21,59 @@ import {XhrFetcher} from './fetcher';
 describes.realWin('OffersApi', (env) => {
   let offersApi;
   let pageConfig;
-  let fetcherMock;
+  let fetcher;
 
   beforeEach(() => {
     pageConfig = new PageConfig('pub1:label1');
-    const fetcher = new XhrFetcher(env.win);
-    fetcherMock = sandbox.mock(fetcher);
+    fetcher = new XhrFetcher(env.win);
     offersApi = new OffersApi(pageConfig, fetcher);
-  });
-
-  afterEach(() => {
-    fetcherMock.verify();
   });
 
   it('should fetch with default product', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pub1/offers?label=pub1%3Alabel1';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({offers: [{skuId: '1'}, {skuId: '2'}]})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({offers: [{skuId: '1'}, {skuId: '2'}]});
 
     const offers = await offersApi.getOffers();
-    expect(offers).to.deep.equal([{skuId: '1'}, {skuId: '2'}]);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
+    expect(offers).toEqual([{skuId: '1'}, {skuId: '2'}]);
   });
 
   it('should fetch with a different product', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pub1/offers?label=pub1%3Alabel2';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({offers: [{skuId: '1'}, {skuId: '2'}]})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({offers: [{skuId: '1'}, {skuId: '2'}]});
 
     const offers = await offersApi.getOffers('pub1:label2');
-    expect(offers).to.deep.equal([{skuId: '1'}, {skuId: '2'}]);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
+    expect(offers).toEqual([{skuId: '1'}, {skuId: '2'}]);
   });
 
   it('should fetch empty response', async () => {
     const expectedUrl =
       'https://news.google.com/swg/_/api/v1/publication/pub1/offers?label=pub1%3Alabel1';
-    fetcherMock
-      .expects('fetchCredentialedJson')
-      .withExactArgs(expectedUrl)
-      .resolves({})
-      .once();
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchCredentialedJson')
+      .mockResolvedValue({});
 
     const offers = await offersApi.getOffers();
-    expect(offers).to.deep.equal([]);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(expectedUrl);
+    expect(offers).toEqual([]);
   });
 
   it('rejects falsy offers', () => {
-    fetcherMock.expects('fetchCredentialedJson').never();
+    const fetchSpy = vi.spyOn(fetcher, 'fetchCredentialedJson');
 
-    expect(() => offersApi.getOffers(false)).to.throw(
+    expect(() => offersApi.getOffers(false)).toThrow(
       'getOffers requires productId in config or arguments'
     );
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

@@ -41,8 +41,8 @@ describes.realWin('LinkbackFlow', (env) => {
   let win;
   let pageConfig;
   let runtime;
-  let activitiesMock;
-  let dialogManagerMock;
+  let activitiesOpenSpy;
+  let popupOpenedSpy;
   let triggerFlowStartSpy;
   let linkbackFlow;
   let receivedType;
@@ -51,91 +51,87 @@ describes.realWin('LinkbackFlow', (env) => {
     win = env.win;
     pageConfig = new PageConfig('pub1:prod1');
     runtime = new ConfiguredRuntime(win, pageConfig);
-    activitiesMock = sandbox.mock(runtime.activities());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
+    activitiesOpenSpy = vi
+      .spyOn(runtime.activities(), 'open')
+      .mockReturnValue(undefined);
+    popupOpenedSpy = vi
+      .spyOn(runtime.dialogManager(), 'popupOpened')
+      .mockImplementation(() => {});
     receivedType = null;
-    sandbox.stub(runtime.eventManager(), 'logSwgEvent').callsFake((type) => {
-      receivedType = type;
-    });
-    linkbackFlow = new LinkbackFlow(runtime);
-    triggerFlowStartSpy = sandbox.stub(
-      runtime.callbacks(),
-      'triggerFlowStarted'
+    vi.spyOn(runtime.eventManager(), 'logSwgEvent').mockImplementation(
+      (type) => {
+        receivedType = type;
+      }
     );
-  });
-
-  afterEach(() => {
-    activitiesMock.verify();
+    linkbackFlow = new LinkbackFlow(runtime);
+    triggerFlowStartSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
   });
 
   it('should start correctly', () => {
     const popupWin = {};
-    dialogManagerMock.expects('popupOpened').withExactArgs(popupWin).once();
-    activitiesMock
-      .expects('open')
-      .withExactArgs(
-        'swg-link',
-        'https://news.google.com/swg/ui/v1/linkbackstart?_=_',
-        '_blank',
-        {
-          '_client': 'SwG 0.0.0',
-          'publicationId': 'pub1',
-        },
-        {}
-      )
-      .returns({targetWin: popupWin})
-      .once();
+    activitiesOpenSpy.mockReturnValue({targetWin: popupWin});
     linkbackFlow.start();
-    expect(receivedType).to.equal(AnalyticsEvent.IMPRESSION_LINK);
-    expect(triggerFlowStartSpy).to.be.calledOnce.calledWithExactly(
-      'linkAccount'
+    expect(activitiesOpenSpy).toHaveBeenCalledTimes(1);
+    expect(activitiesOpenSpy).toHaveBeenCalledWith(
+      'swg-link',
+      'https://news.google.com/swg/ui/v1/linkbackstart?_=_',
+      '_blank',
+      {
+        '_client': 'SwG 0.0.0',
+        'publicationId': 'pub1',
+      },
+      {}
     );
+    expect(popupOpenedSpy).toHaveBeenCalledTimes(1);
+    expect(popupOpenedSpy).toHaveBeenCalledWith(popupWin);
+    expect(receivedType).toBe(AnalyticsEvent.IMPRESSION_LINK);
+    expect(triggerFlowStartSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartSpy).toHaveBeenCalledWith('linkAccount');
   });
 
   it('should pass along ampReaderId param', () => {
     const popupWin = {};
-    dialogManagerMock.expects('popupOpened').withExactArgs(popupWin).once();
-    activitiesMock
-      .expects('open')
-      .withExactArgs(
-        'swg-link',
-        'https://news.google.com/swg/ui/v1/linkbackstart?_=_',
-        '_blank',
-        {
-          '_client': 'SwG 0.0.0',
-          'publicationId': 'pub1',
-          'ampReaderId': 'ari1',
-        },
-        {}
-      )
-      .returns({targetWin: popupWin})
-      .once();
+    activitiesOpenSpy.mockReturnValue({targetWin: popupWin});
     linkbackFlow.start({ampReaderId: 'ari1'});
-    expect(receivedType).to.equal(AnalyticsEvent.IMPRESSION_LINK);
-    expect(triggerFlowStartSpy).to.be.calledOnce.calledWithExactly(
-      'linkAccount'
+    expect(activitiesOpenSpy).toHaveBeenCalledTimes(1);
+    expect(activitiesOpenSpy).toHaveBeenCalledWith(
+      'swg-link',
+      'https://news.google.com/swg/ui/v1/linkbackstart?_=_',
+      '_blank',
+      {
+        '_client': 'SwG 0.0.0',
+        'publicationId': 'pub1',
+        'ampReaderId': 'ari1',
+      },
+      {}
     );
+    expect(popupOpenedSpy).toHaveBeenCalledTimes(1);
+    expect(popupOpenedSpy).toHaveBeenCalledWith(popupWin);
+    expect(receivedType).toBe(AnalyticsEvent.IMPRESSION_LINK);
+    expect(triggerFlowStartSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowStartSpy).toHaveBeenCalledWith('linkAccount');
   });
 
   it('should force redirect mode', () => {
     runtime.configure({windowOpenMode: 'redirect'});
-    dialogManagerMock.expects('popupOpened').withExactArgs(undefined).once();
-    activitiesMock
-      .expects('open')
-      .withExactArgs(
-        'swg-link',
-        'https://news.google.com/swg/ui/v1/linkbackstart?_=_',
-        '_top',
-        {
-          '_client': 'SwG 0.0.0',
-          'publicationId': 'pub1',
-        },
-        {}
-      )
-      .returns(undefined)
-      .once();
+    activitiesOpenSpy.mockReturnValue(undefined);
     linkbackFlow.start();
-    expect(receivedType).to.equal(AnalyticsEvent.IMPRESSION_LINK);
+    expect(activitiesOpenSpy).toHaveBeenCalledTimes(1);
+    expect(activitiesOpenSpy).toHaveBeenCalledWith(
+      'swg-link',
+      'https://news.google.com/swg/ui/v1/linkbackstart?_=_',
+      '_top',
+      {
+        '_client': 'SwG 0.0.0',
+        'publicationId': 'pub1',
+      },
+      {}
+    );
+    expect(popupOpenedSpy).toHaveBeenCalledTimes(1);
+    expect(popupOpenedSpy).toHaveBeenCalledWith(undefined);
+    expect(receivedType).toBe(AnalyticsEvent.IMPRESSION_LINK);
   });
 });
 
@@ -143,68 +139,67 @@ describes.realWin('LinkCompleteFlow', (env) => {
   let win;
   let pageConfig;
   let runtime;
-  let activitiesMock;
-  let entitlementsManagerMock;
-  let dialogManagerMock;
+  let openIframeSpy;
+  let onResultSpy;
+  let blockNextNotificationSpy;
+  let unblockNextNotificationSpy;
+  let setToastShownSpy;
+  let resetSpy;
+  let popupClosedSpy;
   let linkCompleteFlow;
   let triggerLinkProgressSpy, triggerLinkCompleteSpy, triggerFlowCancelSpy;
   let port;
-  let eventManagerMock;
+  let logSwgEventSpy;
 
   beforeEach(() => {
     win = env.win;
     pageConfig = new PageConfig('pub1:prod1');
     runtime = new ConfiguredRuntime(win, pageConfig);
-    activitiesMock = sandbox.mock(runtime.activities());
-    entitlementsManagerMock = sandbox.mock(runtime.entitlementsManager());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
-    eventManagerMock = sandbox.mock(runtime.eventManager());
+    openIframeSpy = vi.spyOn(runtime.activities(), 'openIframe');
+    onResultSpy = vi
+      .spyOn(runtime.activities(), 'onResult')
+      .mockImplementation(() => {});
+    blockNextNotificationSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'blockNextNotification')
+      .mockImplementation(() => {});
+    unblockNextNotificationSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'unblockNextNotification')
+      .mockImplementation(() => {});
+    setToastShownSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'setToastShown')
+      .mockImplementation(() => {});
+    resetSpy = vi
+      .spyOn(runtime.entitlementsManager(), 'reset')
+      .mockImplementation(() => {});
+    popupClosedSpy = vi
+      .spyOn(runtime.dialogManager(), 'popupClosed')
+      .mockImplementation(() => {});
+    vi.spyOn(runtime.dialogManager(), 'completeView').mockImplementation(
+      () => {}
+    );
+    logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
     linkCompleteFlow = new LinkCompleteFlow(runtime, {'index': '1'});
-    triggerLinkProgressSpy = sandbox.stub(
-      runtime.callbacks(),
-      'triggerLinkProgress'
-    );
-    triggerLinkCompleteSpy = sandbox.stub(
-      runtime.callbacks(),
-      'triggerLinkComplete'
-    );
-    triggerFlowCancelSpy = sandbox.stub(
-      runtime.callbacks(),
-      'triggerFlowCanceled'
-    );
-  });
-
-  afterEach(() => {
-    activitiesMock.verify();
-    entitlementsManagerMock.verify();
-    eventManagerMock.verify();
+    triggerLinkProgressSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerLinkProgress')
+      .mockImplementation(() => {});
+    triggerLinkCompleteSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerLinkComplete')
+      .mockImplementation(() => {});
+    triggerFlowCancelSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
   });
 
   it('should trigger on link response', async () => {
-    dialogManagerMock.expects('popupClosed').once();
-    let handler;
-    activitiesMock
-      .expects('onResult')
-      .withExactArgs(
-        'swg-link',
-        sandbox.match((arg) => {
-          handler = arg;
-          return typeof arg == 'function';
-        })
-      )
-      .once();
-    entitlementsManagerMock.expects('blockNextNotification').once();
     LinkCompleteFlow.configurePending(runtime);
-    expect(handler).to.exist;
-    expect(triggerLinkProgressSpy).to.not.be.called;
-    expect(triggerLinkCompleteSpy).to.not.be.called;
-
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_LINK_CONTINUE, true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_LINK_ACCOUNT_SUCCESS);
+    expect(onResultSpy).toHaveBeenCalledTimes(1);
+    expect(onResultSpy).toHaveBeenCalledWith('swg-link', expect.any(Function));
+    const handler = onResultSpy.mock.calls[0][1];
+    expect(handler).toBeTruthy();
+    expect(triggerLinkProgressSpy).not.toHaveBeenCalled();
+    expect(triggerLinkCompleteSpy).not.toHaveBeenCalled();
 
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
@@ -225,44 +220,46 @@ describes.realWin('LinkCompleteFlow', (env) => {
       startResolver = resolve;
     });
     let instance;
-    const startStub = sandbox
-      .stub(LinkCompleteFlow.prototype, 'start')
-      .callsFake(function () {
+    const startStub = vi
+      .spyOn(LinkCompleteFlow.prototype, 'start')
+      .mockImplementation(function () {
         instance = this;
         startResolver();
       });
 
     handler(port);
-    expect(triggerLinkProgressSpy).to.be.calledOnce.calledWithExactly();
-    expect(triggerLinkCompleteSpy).to.not.be.called;
+    expect(blockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(popupClosedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkProgressSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkProgressSpy).toHaveBeenCalledWith();
+    expect(triggerLinkCompleteSpy).not.toHaveBeenCalled();
 
     await startPromise;
-    expect(startStub).to.be.calledWithExactly();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.ACTION_LINK_CONTINUE,
+      true
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.EVENT_LINK_ACCOUNT_SUCCESS
+    );
+    expect(startStub).toHaveBeenCalledWith();
     const caughtResponse = instance.response_;
-    expect(caughtResponse).to.equal(activityResultData);
-    expect(triggerFlowCancelSpy).to.not.be.called;
+    expect(caughtResponse).toBe(activityResultData);
+    expect(triggerFlowCancelSpy).not.toHaveBeenCalled();
   });
 
   it('should trigger on cancelled link response', async () => {
-    dialogManagerMock.expects('popupClosed').once();
-    let handler;
-    activitiesMock
-      .expects('onResult')
-      .withExactArgs(
-        'swg-link',
-        sandbox.match((arg) => {
-          handler = arg;
-          return typeof arg == 'function';
-        })
-      )
-      .once();
-    entitlementsManagerMock.expects('blockNextNotification').once();
-    entitlementsManagerMock.expects('unblockNextNotification').once();
     LinkCompleteFlow.configurePending(runtime);
-    expect(handler).to.exist;
-    expect(triggerLinkProgressSpy).to.not.be.called;
-    expect(triggerLinkCompleteSpy).to.not.be.called;
-    expect(triggerFlowCancelSpy).to.not.be.called;
+    expect(onResultSpy).toHaveBeenCalledTimes(1);
+    expect(onResultSpy).toHaveBeenCalledWith('swg-link', expect.any(Function));
+    const handler = onResultSpy.mock.calls[0][1];
+    expect(handler).toBeTruthy();
+    expect(triggerLinkProgressSpy).not.toHaveBeenCalled();
+    expect(triggerLinkCompleteSpy).not.toHaveBeenCalled();
+    expect(triggerFlowCancelSpy).not.toHaveBeenCalled();
 
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
@@ -270,58 +267,60 @@ describes.realWin('LinkCompleteFlow', (env) => {
     port.acceptResult = () =>
       Promise.reject(new DOMException('cancel', 'AbortError'));
 
-    const startStub = sandbox.stub(LinkCompleteFlow.prototype, 'start');
+    const startStub = vi
+      .spyOn(LinkCompleteFlow.prototype, 'start')
+      .mockImplementation(() => {});
 
     handler(port);
-    expect(triggerLinkProgressSpy).to.be.calledOnce.calledWithExactly();
-    expect(triggerLinkCompleteSpy).to.not.be.called;
+    expect(blockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(popupClosedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkProgressSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkProgressSpy).toHaveBeenCalledWith();
+    expect(triggerLinkCompleteSpy).not.toHaveBeenCalled();
 
     await tick(2);
 
-    expect(triggerFlowCancelSpy).to.be.calledOnce;
-    expect(startStub).to.not.be.called;
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowCancelSpy).toHaveBeenCalledTimes(1);
+    expect(startStub).not.toHaveBeenCalled();
   });
 
   it('should trigger on (non-cancelled) failed link response', async () => {
-    dialogManagerMock.expects('popupClosed').once();
-    let handler;
-    activitiesMock
-      .expects('onResult')
-      .withExactArgs(
-        'swg-link',
-        sandbox.match((arg) => {
-          handler = arg;
-          return typeof arg == 'function';
-        })
-      )
-      .once();
-    entitlementsManagerMock.expects('blockNextNotification').once();
-    entitlementsManagerMock.expects('unblockNextNotification').once();
     LinkCompleteFlow.configurePending(runtime);
-    expect(handler).to.exist;
-    expect(triggerLinkProgressSpy).to.not.be.called;
-    expect(triggerLinkCompleteSpy).to.not.be.called;
-    expect(triggerFlowCancelSpy).to.not.be.called;
+    expect(onResultSpy).toHaveBeenCalledTimes(1);
+    expect(onResultSpy).toHaveBeenCalledWith('swg-link', expect.any(Function));
+    const handler = onResultSpy.mock.calls[0][1];
+    expect(handler).toBeTruthy();
+    expect(triggerLinkProgressSpy).not.toHaveBeenCalled();
+    expect(triggerLinkCompleteSpy).not.toHaveBeenCalled();
+    expect(triggerFlowCancelSpy).not.toHaveBeenCalled();
 
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
     port.acceptResult = () => Promise.reject(new Error());
 
-    const startStub = sandbox.stub(LinkCompleteFlow.prototype, 'start');
+    const startStub = vi
+      .spyOn(LinkCompleteFlow.prototype, 'start')
+      .mockImplementation(() => {});
 
     handler(port);
-    expect(triggerLinkProgressSpy).to.be.calledOnce.calledWithExactly();
-    expect(triggerLinkCompleteSpy).to.not.be.called;
-
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_LINK_CONTINUE, true);
+    expect(blockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(popupClosedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkProgressSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkProgressSpy).toHaveBeenCalledWith();
+    expect(triggerLinkCompleteSpy).not.toHaveBeenCalled();
 
     await tick(2);
 
-    expect(triggerFlowCancelSpy).to.not.be.called;
-    expect(startStub).to.not.be.called;
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_LINK_CONTINUE,
+      true
+    );
+    expect(triggerFlowCancelSpy).not.toHaveBeenCalled();
+    expect(startStub).not.toHaveBeenCalled();
   });
 
   [
@@ -339,7 +338,6 @@ describes.realWin('LinkCompleteFlow', (env) => {
     },
   ].forEach(({description, activityResultData, expectedPath}) => {
     it(description, async () => {
-      dialogManagerMock.expects('popupClosed').once();
       linkCompleteFlow = new LinkCompleteFlow(runtime, activityResultData);
       port = new MockActivityPort();
       port.onResizeRequest = () => {};
@@ -354,58 +352,68 @@ describes.realWin('LinkCompleteFlow', (env) => {
         true
       );
       port.acceptResult = () => Promise.resolve(activityResult);
+      openIframeSpy.mockResolvedValue(port);
 
-      activitiesMock
-        .expects('openIframe')
-        .withExactArgs(
-          sandbox.match((arg) => arg.tagName === 'IFRAME'),
-          expectedPath,
-          {
-            '_client': 'SwG 0.0.0',
-            'productId': 'pub1:prod1',
-            'publicationId': 'pub1',
-          }
-        )
-        .resolves(port)
-        .once();
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(AnalyticsEvent.IMPRESSION_GOOGLE_UPDATED, true);
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(AnalyticsEvent.EVENT_GOOGLE_UPDATED, true);
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE, true);
       await linkCompleteFlow.start();
+      await linkCompleteFlow.whenComplete();
+
+      expect(openIframeSpy).toHaveBeenCalledTimes(1);
+      expect(openIframeSpy).toHaveBeenCalledWith(
+        expect.toSatisfy((arg) => arg.tagName === 'IFRAME'),
+        expectedPath,
+        {
+          '_client': 'SwG 0.0.0',
+          'productId': 'pub1:prod1',
+          'publicationId': 'pub1',
+        }
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.IMPRESSION_GOOGLE_UPDATED,
+        true
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_GOOGLE_UPDATED,
+        true
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE,
+        true
+      );
     });
   });
 
   it('should not open linkconfirmiframe if the response came from a saveAndRefresh flow', async () => {
-    const storageMock = sandbox.mock(runtime.storage());
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockResolvedValue();
     linkCompleteFlow = new LinkCompleteFlow(runtime, {
       linked: true,
       saveAndRefresh: true,
       swgUserToken: 'test-token',
     });
 
-    dialogManagerMock.expects('popupClosed').once();
-    activitiesMock.expects('openIframe').never();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE, true);
-    entitlementsManagerMock.expects('setToastShown').withExactArgs(true).once();
-    entitlementsManagerMock.expects('reset').withExactArgs(true).once();
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'test-token', true)
-      .exactly(1);
-
     await linkCompleteFlow.start();
+
+    expect(openIframeSpy).not.toHaveBeenCalled();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE,
+      true
+    );
+    expect(setToastShownSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledWith(true);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledWith(true);
+    expect(storageSetSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledWith(
+      StorageKeys.USER_TOKEN,
+      'test-token',
+      true
+    );
   });
 
   it('should trigger events and reset entitlements', async () => {
-    dialogManagerMock.expects('popupClosed').once();
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
@@ -414,37 +422,10 @@ describes.realWin('LinkCompleteFlow', (env) => {
       resultResolver = resolve;
     });
     port.acceptResult = () => resultPromise;
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/u/1/ui/v1/linkconfirmiframe?_=_',
-        {
-          '_client': 'SwG 0.0.0',
-          'productId': 'pub1:prod1',
-          'publicationId': 'pub1',
-        }
-      )
-      .resolves(port)
-      .once();
-    entitlementsManagerMock.expects('setToastShown').withExactArgs(true).once();
-    entitlementsManagerMock.expects('reset').withExactArgs(true).once();
-    entitlementsManagerMock
-      .expects('unblockNextNotification')
-      .withExactArgs()
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_GOOGLE_UPDATED, true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_GOOGLE_UPDATED, true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE, true);
+    openIframeSpy.mockResolvedValue(port);
 
     await linkCompleteFlow.start();
-    expect(triggerLinkCompleteSpy).to.not.be.called;
+    expect(triggerLinkCompleteSpy).not.toHaveBeenCalled();
     const result = new ActivityResult(
       ActivityResultCode.OK,
       {success: true},
@@ -456,12 +437,41 @@ describes.realWin('LinkCompleteFlow', (env) => {
     resultResolver(result);
 
     await linkCompleteFlow.whenComplete();
-    expect(triggerLinkCompleteSpy).to.be.calledOnce.calledWithExactly();
-    expect(triggerLinkProgressSpy).to.not.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/u/1/ui/v1/linkconfirmiframe?_=_',
+      {
+        '_client': 'SwG 0.0.0',
+        'productId': 'pub1:prod1',
+        'publicationId': 'pub1',
+      }
+    );
+    expect(setToastShownSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledWith(true);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledWith(true);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledWith();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_GOOGLE_UPDATED,
+      true
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.EVENT_GOOGLE_UPDATED,
+      true
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE,
+      true
+    );
+    expect(triggerLinkCompleteSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkCompleteSpy).toHaveBeenCalledWith();
+    expect(triggerLinkProgressSpy).not.toHaveBeenCalled();
   });
 
   it('should reset entitlements for unsuccessful response', async () => {
-    dialogManagerMock.expects('popupClosed').once();
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
@@ -470,22 +480,7 @@ describes.realWin('LinkCompleteFlow', (env) => {
       resultResolver = resolve;
     });
     port.acceptResult = () => resultPromise;
-    activitiesMock.expects('openIframe').resolves(port).once();
-    entitlementsManagerMock.expects('reset').withExactArgs(false).once();
-    entitlementsManagerMock.expects('setToastShown').withExactArgs(true).once();
-    entitlementsManagerMock
-      .expects('unblockNextNotification')
-      .withExactArgs()
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_GOOGLE_UPDATED, true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_GOOGLE_UPDATED, true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE, true);
+    openIframeSpy.mockResolvedValue(port);
 
     await linkCompleteFlow.start();
     const result = new ActivityResult(
@@ -499,16 +494,34 @@ describes.realWin('LinkCompleteFlow', (env) => {
     resultResolver(result);
 
     await linkCompleteFlow.whenComplete();
-    expect(triggerLinkCompleteSpy).to.be.calledOnce;
-    expect(triggerLinkProgressSpy).to.not.be.called;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledWith(false);
+    expect(setToastShownSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledWith(true);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledWith();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_GOOGLE_UPDATED,
+      true
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.EVENT_GOOGLE_UPDATED,
+      true
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE,
+      true
+    );
+    expect(triggerLinkCompleteSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkProgressSpy).not.toHaveBeenCalled();
   });
 
   it('should set swgUserToken for successful response', async () => {
-    const storageMock = sandbox.mock(runtime.storage());
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .exactly(1);
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockResolvedValue();
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
@@ -517,22 +530,7 @@ describes.realWin('LinkCompleteFlow', (env) => {
       resultResolver = resolve;
     });
     port.acceptResult = () => resultPromise;
-    activitiesMock.expects('openIframe').resolves(port).once();
-    entitlementsManagerMock.expects('setToastShown').withExactArgs(true).once();
-    entitlementsManagerMock.expects('reset').withExactArgs(true).once();
-    entitlementsManagerMock
-      .expects('unblockNextNotification')
-      .withExactArgs()
-      .once();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_GOOGLE_UPDATED, true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_GOOGLE_UPDATED, true);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE, true);
+    openIframeSpy.mockResolvedValue(port);
 
     await linkCompleteFlow.start();
 
@@ -548,15 +546,40 @@ describes.realWin('LinkCompleteFlow', (env) => {
 
     await linkCompleteFlow.whenComplete();
 
-    storageMock.verify();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledTimes(1);
+    expect(setToastShownSpy).toHaveBeenCalledWith(true);
+    expect(resetSpy).toHaveBeenCalledTimes(1);
+    expect(resetSpy).toHaveBeenCalledWith(true);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledTimes(1);
+    expect(unblockNextNotificationSpy).toHaveBeenCalledWith();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_GOOGLE_UPDATED,
+      true
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.EVENT_GOOGLE_UPDATED,
+      true
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.ACTION_GOOGLE_UPDATED_CLOSE,
+      true
+    );
+    expect(storageSetSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledWith(
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
   });
 
   it('handles completion errors', async () => {
-    const storageMock = sandbox.mock(runtime.storage());
-    storageMock
-      .expects('set')
-      .withExactArgs(StorageKeys.USER_TOKEN, 'fake user token', true)
-      .throws(new Error('example error'));
+    const storageSetSpy = vi
+      .spyOn(runtime.storage(), 'set')
+      .mockImplementation(() => {
+        throw new Error('example error');
+      });
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
@@ -565,7 +588,7 @@ describes.realWin('LinkCompleteFlow', (env) => {
       resultResolver = resolve;
     });
     port.acceptResult = () => resultPromise;
-    activitiesMock.expects('openIframe').resolves(port).once();
+    openIframeSpy.mockResolvedValue(port);
     await linkCompleteFlow.start();
     const result = new ActivityResult(
       ActivityResultCode.OK,
@@ -585,20 +608,26 @@ describes.realWin('LinkCompleteFlow', (env) => {
     linkCompleteFlow.whenComplete();
     await tick(2);
 
-    expect(rethrowCompletionErrorFn).to.throw('example error');
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledTimes(1);
+    expect(storageSetSpy).toHaveBeenCalledWith(
+      StorageKeys.USER_TOKEN,
+      'fake user token',
+      true
+    );
+    expect(rethrowCompletionErrorFn).toThrow('example error');
   });
 });
 
 describes.realWin('LinkSaveFlow', (env) => {
   let win;
   let runtime;
-  let activitiesMock;
-  let callbacksMock;
+  let openIframeSpy;
+  let completeViewSpy;
+  let logSwgEventSpy;
   let pageConfig;
   let linkSaveFlow;
   let port;
-  let dialogManagerMock;
-  let eventManagerMock;
   let resultResolver;
   let triggerFlowStartSpy;
   let triggerFlowCanceledSpy;
@@ -613,26 +642,25 @@ describes.realWin('LinkSaveFlow', (env) => {
     defaultArguments = runtime
       .activities()
       .addDefaultArguments({isClosable: true});
-    activitiesMock = sandbox.mock(runtime.activities());
-    callbacksMock = sandbox.mock(runtime.callbacks());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
-    eventManagerMock = sandbox.mock(runtime.eventManager());
-    triggerFlowStartSpy = sandbox.stub(
-      runtime.callbacks(),
-      'triggerFlowStarted'
-    );
-    triggerFlowCanceledSpy = sandbox.stub(
-      runtime.callbacks(),
-      'triggerFlowCanceled'
-    );
-    triggerLinkProgressSpy = sandbox.stub(
-      runtime.callbacks(),
-      'triggerLinkProgress'
-    );
+    completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
+    logSwgEventSpy = vi
+      .spyOn(runtime.eventManager(), 'logSwgEvent')
+      .mockImplementation(() => {});
+    triggerFlowStartSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowStarted')
+      .mockImplementation(() => {});
+    triggerFlowCanceledSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerFlowCanceled')
+      .mockImplementation(() => {});
+    triggerLinkProgressSpy = vi
+      .spyOn(runtime.callbacks(), 'triggerLinkProgress')
+      .mockImplementation(() => {});
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     messageMap = {};
-    sandbox.stub(port, 'on').callsFake((ctor, cb) => {
+    vi.spyOn(port, 'on').mockImplementation((ctor, cb) => {
       const messageType = new ctor();
       const label = messageType.label();
       messageMap[label] = cb;
@@ -642,42 +670,44 @@ describes.realWin('LinkSaveFlow', (env) => {
     });
     port.acceptResult = () => resultPromise;
     port.whenReady = () => Promise.resolve();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE);
-  });
-
-  afterEach(() => {
-    activitiesMock.verify();
-    callbacksMock.verify();
-    dialogManagerMock.verify();
-    eventManagerMock.verify();
+    openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
   });
 
   it('should have constructed valid LinkSaveFlow', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/linksaveiframe?_=_',
-        defaultArguments
-      )
-      .resolves(port);
     linkSaveFlow.start();
     await linkSaveFlow.openPromise;
+
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/linksaveiframe?_=_',
+      defaultArguments
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
   });
 
   it('should open dialog in hidden mode', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
     const dialog = new Dialog(new GlobalDoc(win));
-    activitiesMock.expects('openIframe').resolves(port);
-    dialogManagerMock
-      .expects('openDialog')
-      .withExactArgs(/* hidden */ true, {})
-      .returns(dialog.open());
+    const openDialogSpy = vi
+      .spyOn(runtime.dialogManager(), 'openDialog')
+      .mockReturnValue(dialog.open());
     linkSaveFlow.start();
     await linkSaveFlow.openPromise;
+
+    expect(openDialogSpy).toHaveBeenCalledTimes(1);
+    expect(openDialogSpy).toHaveBeenCalledWith(/* hidden */ true, {});
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
   });
 
   it('should return false when linking not accepted', async () => {
@@ -691,49 +721,61 @@ describes.realWin('LinkSaveFlow', (env) => {
       true
     );
     resultResolver(result);
-    activitiesMock.expects('openIframe').resolves(port);
-    dialogManagerMock.expects('completeView').twice();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_SAVE_SUBSCR_TO_GOOGLE_CANCEL, true);
 
     const flowResult = await linkSaveFlow.start();
-    expect(flowResult).to.be.false;
-    expect(triggerFlowStartSpy.notCalled).to.be.true;
-    expect(triggerFlowCanceledSpy.called).to.be.true;
+    expect(flowResult).toBe(false);
+    expect(triggerFlowStartSpy).not.toHaveBeenCalled();
+    expect(triggerFlowCanceledSpy).toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.ACTION_SAVE_SUBSCR_TO_GOOGLE_CANCEL,
+      true
+    );
   });
 
   it('should return false if cancel error occurs', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
     resultResolver(Promise.reject(createCancelError('linking failed')));
-    activitiesMock.expects('openIframe').resolves(port);
-    dialogManagerMock.expects('completeView').twice();
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_SAVE_SUBSCR_TO_GOOGLE_CANCEL, true);
 
     const result = await linkSaveFlow.start();
-    expect(result).to.be.false;
-    expect(triggerFlowStartSpy.notCalled).to.be.true;
-    expect(triggerFlowCanceledSpy.called).to.be.true;
+    expect(result).toBe(false);
+    expect(triggerFlowStartSpy).not.toHaveBeenCalled();
+    expect(triggerFlowCanceledSpy).toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.ACTION_SAVE_SUBSCR_TO_GOOGLE_CANCEL,
+      true
+    );
   });
 
   it('rethrows non-cancel errors', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
     resultResolver(Promise.reject(new Error('linking failed')));
-    activitiesMock.expects('openIframe').resolves(port);
-    dialogManagerMock.expects('completeView').once();
 
-    await expect(linkSaveFlow.start()).to.eventually.be.rejectedWith(
-      'linking failed'
+    await expect(linkSaveFlow.start()).rejects.toThrow('linking failed');
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
     );
   });
 
   it('should test linking success', async () => {
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_SAVE_SUBSCRIPTION_SUCCESS);
-
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
     const result = new ActivityResult(
       ActivityResultCode.OK,
@@ -744,25 +786,32 @@ describes.realWin('LinkSaveFlow', (env) => {
       true
     );
     resultResolver(result);
-    activitiesMock.expects('openIframe').resolves(port);
-    LinkCompleteFlow.prototype.start = () => Promise.resolve();
-    dialogManagerMock.expects('completeView').once();
-    LinkCompleteFlow.prototype.whenComplete = () => Promise.resolve();
+    vi.spyOn(LinkCompleteFlow.prototype, 'start').mockResolvedValue();
+    vi.spyOn(LinkCompleteFlow.prototype, 'whenComplete').mockResolvedValue();
 
     const flowResult = await linkSaveFlow.start();
-    expect(flowResult).to.be.true;
-    expect(triggerLinkProgressSpy.called).to.be.true;
+    expect(flowResult).toBe(true);
+    expect(triggerLinkProgressSpy).toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.EVENT_SAVE_SUBSCRIPTION_SUCCESS
+    );
   });
 
   it('should fail if both token and authCode are present', async () => {
     const reqPromise = Promise.resolve({token: 'test', authCode: 'test'});
     const dialog = new Dialog(new GlobalDoc(win));
-    dialogManagerMock
-      .expects('openDialog')
-      .withExactArgs(/* hidden */ true, {})
-      .returns(dialog.open());
+    const openDialogSpy = vi
+      .spyOn(runtime.dialogManager(), 'openDialog')
+      .mockReturnValue(dialog.open());
     linkSaveFlow = new LinkSaveFlow(runtime, () => reqPromise);
-    activitiesMock.expects('openIframe').resolves(port);
     linkSaveFlow.start();
 
     await linkSaveFlow.openPromise;
@@ -770,16 +819,22 @@ describes.realWin('LinkSaveFlow', (env) => {
     response.setRequested(true);
     const cb = messageMap[response.label()];
     cb(response);
-    dialogManagerMock.expects('completeView').once();
 
-    await expect(linkSaveFlow.getRequestPromise()).to.be.rejectedWith(
+    await expect(linkSaveFlow.getRequestPromise()).rejects.toThrow(
       /Both authCode and token are available/
+    );
+    expect(openDialogSpy).toHaveBeenCalledTimes(1);
+    expect(openDialogSpy).toHaveBeenCalledWith(/* hidden */ true, {});
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
     );
   });
 
   it('should fail if neither token nor authCode is present', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
-    activitiesMock.expects('openIframe').resolves(port);
     linkSaveFlow.start();
 
     await linkSaveFlow.openPromise;
@@ -787,10 +842,15 @@ describes.realWin('LinkSaveFlow', (env) => {
     response.setRequested(true);
     const cb = messageMap[response.label()];
     cb(response);
-    dialogManagerMock.expects('completeView').once();
 
-    await expect(linkSaveFlow.getRequestPromise()).to.be.rejectedWith(
+    await expect(linkSaveFlow.getRequestPromise()).rejects.toThrow(
       /Neither token or authCode is available/
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
     );
   });
 
@@ -801,8 +861,7 @@ describes.realWin('LinkSaveFlow', (env) => {
       resolve({token: 'test'});
     });
     linkSaveFlow = new LinkSaveFlow(runtime, () => reqPromise);
-    const messageStub = sandbox.stub(port, 'execute');
-    activitiesMock.expects('openIframe').resolves(port);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     linkSaveFlow.start();
 
     await linkSaveFlow.openPromise;
@@ -812,7 +871,13 @@ describes.realWin('LinkSaveFlow', (env) => {
     cb(response);
 
     await linkSaveFlow.getRequestPromise();
-    expect(messageStub).to.be.calledOnce.calledWith(saveToken);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(saveToken);
   });
 
   it('should respond with subscription request with authCode', async () => {
@@ -822,8 +887,7 @@ describes.realWin('LinkSaveFlow', (env) => {
       resolve({authCode: 'testCode'});
     });
     linkSaveFlow = new LinkSaveFlow(runtime, () => reqPromise);
-    const messageStub = sandbox.stub(port, 'execute');
-    activitiesMock.expects('openIframe').resolves(port);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
     linkSaveFlow.start();
 
     await linkSaveFlow.openPromise;
@@ -833,23 +897,31 @@ describes.realWin('LinkSaveFlow', (env) => {
     cb(response);
 
     await linkSaveFlow.getRequestPromise();
-    expect(messageStub).to.be.calledOnce.calledWith(saveToken);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(saveToken);
   });
 
   it('closes dialog when callback returns rejected promise', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => Promise.reject('no token'));
-    activitiesMock.expects('openIframe').resolves(port);
     linkSaveFlow.start();
 
     await linkSaveFlow.openPromise;
     const response = new LinkingInfoResponse();
     response.setRequested(true);
     const cb = messageMap[response.label()];
-    dialogManagerMock.expects('completeView').once();
     cb(response);
 
-    await expect(linkSaveFlow.getRequestPromise()).to.be.rejectedWith(
-      /no token/
+    await expect(linkSaveFlow.getRequestPromise()).rejects.toThrow(/no token/);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
     );
   });
 
@@ -857,28 +929,29 @@ describes.realWin('LinkSaveFlow', (env) => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {
       throw new Error('callback failed');
     });
-    activitiesMock.expects('openIframe').resolves(port);
     linkSaveFlow.start();
 
     await linkSaveFlow.openPromise;
     const response = new LinkingInfoResponse();
     response.setRequested(true);
     const cb = messageMap[response.label()];
-    dialogManagerMock.expects('completeView').once();
     cb(response);
 
-    await expect(linkSaveFlow.getRequestPromise()).to.be.rejectedWith(
+    await expect(linkSaveFlow.getRequestPromise()).rejects.toThrow(
       /callback failed/
+    );
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
     );
   });
 
   it('bails if save is not requested', async () => {
-    dialogManagerMock.expects('completeView').never();
-
     linkSaveFlow = new LinkSaveFlow(runtime, () => {
       throw new Error('callback failed');
     });
-    activitiesMock.expects('openIframe').resolves(port);
     linkSaveFlow.start();
 
     await linkSaveFlow.openPromise;
@@ -887,24 +960,19 @@ describes.realWin('LinkSaveFlow', (env) => {
     const cb = messageMap[response.label()];
     cb(response);
     await linkSaveFlow.getRequestPromise();
+
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).not.toHaveBeenCalled();
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
   });
 
   it('should test link complete flow start', async () => {
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_SAVE_SUBSCRIPTION_SUCCESS);
-
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
-    LinkCompleteFlow.prototype.start = () => Promise.resolve();
-    LinkCompleteFlow.prototype.whenComplete = () => Promise.resolve();
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/linksaveiframe?_=_',
-        defaultArguments
-      )
-      .resolves(port);
+    vi.spyOn(LinkCompleteFlow.prototype, 'start').mockResolvedValue();
+    vi.spyOn(LinkCompleteFlow.prototype, 'whenComplete').mockResolvedValue();
     const startPromise = linkSaveFlow.start();
     linkSaveFlow.openPromise.then(() => {
       const result = new ActivityResult(
@@ -922,30 +990,31 @@ describes.realWin('LinkSaveFlow', (env) => {
     });
 
     const result = await startPromise;
-    expect(triggerFlowStartSpy.calledOnce).to.be.true;
-    expect(triggerLinkProgressSpy.called).to.be.true;
-    expect(result).to.be.true;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/linksaveiframe?_=_',
+      defaultArguments
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.EVENT_SAVE_SUBSCRIPTION_SUCCESS
+    );
+    expect(triggerFlowStartSpy).toHaveBeenCalledTimes(1);
+    expect(triggerLinkProgressSpy).toHaveBeenCalled();
+    expect(result).toBe(true);
   });
 
   it('should test link complete flow start failure', async () => {
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_SAVE_SUBSCRIPTION_SUCCESS);
-
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
-    LinkCompleteFlow.prototype.start = () =>
-      Promise.reject(createCancelError('unable to open iframe'));
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/linksaveiframe?_=_',
-        defaultArguments
-      )
-      .resolves(port);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_SAVE_SUBSCR_TO_GOOGLE_CANCEL, true);
+    vi.spyOn(LinkCompleteFlow.prototype, 'start').mockRejectedValue(
+      createCancelError('unable to open iframe')
+    );
     const startPromise = linkSaveFlow.start();
     linkSaveFlow.openPromise.then(() => {
       const result = new ActivityResult(
@@ -961,34 +1030,40 @@ describes.realWin('LinkSaveFlow', (env) => {
       );
       resultResolver(result);
     });
-    dialogManagerMock.expects('completeView').twice();
 
     const result = await startPromise;
-    expect(triggerFlowStartSpy.calledOnce).to.be.true;
-    expect(triggerFlowCanceledSpy.called).to.be.true;
-    expect(result).to.be.false;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/linksaveiframe?_=_',
+      defaultArguments
+    );
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.EVENT_SAVE_SUBSCRIPTION_SUCCESS
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      3,
+      AnalyticsEvent.ACTION_SAVE_SUBSCR_TO_GOOGLE_CANCEL,
+      true
+    );
+    expect(completeViewSpy).toHaveBeenCalledTimes(2);
+    expect(triggerFlowStartSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowCanceledSpy).toHaveBeenCalled();
+    expect(result).toBe(false);
   });
 
   it('should test link complete flow completion failure', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
-    LinkCompleteFlow.prototype.start = () => Promise.resolve();
-    LinkCompleteFlow.prototype.whenComplete = () =>
-      Promise.reject(createCancelError('unable to open iframe'));
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/linksaveiframe?_=_',
-        defaultArguments
-      )
-      .resolves(port);
-    // Saving subscription succeeded, but showing the confirmation iframe failed.
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.EVENT_SAVE_SUBSCRIPTION_SUCCESS);
-    eventManagerMock
-      .expects('logSwgEvent')
-      .withExactArgs(AnalyticsEvent.ACTION_SAVE_SUBSCR_TO_GOOGLE_CANCEL, true);
+    vi.spyOn(LinkCompleteFlow.prototype, 'start').mockResolvedValue();
+    vi.spyOn(LinkCompleteFlow.prototype, 'whenComplete').mockRejectedValue(
+      createCancelError('unable to open iframe')
+    );
     const startPromise = linkSaveFlow.start();
     linkSaveFlow.openPromise.then(() => {
       const result = new ActivityResult(
@@ -1004,11 +1079,32 @@ describes.realWin('LinkSaveFlow', (env) => {
       );
       resultResolver(result);
     });
-    dialogManagerMock.expects('completeView').twice();
 
     const result = await startPromise;
-    expect(triggerFlowStartSpy.calledOnce).to.be.true;
-    expect(triggerFlowCanceledSpy.called).to.be.true;
-    expect(result).to.be.false;
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/linksaveiframe?_=_',
+      defaultArguments
+    );
+    // Saving subscription succeeded, but showing the confirmation iframe failed.
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(3);
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      1,
+      AnalyticsEvent.IMPRESSION_SAVE_SUBSCR_TO_GOOGLE
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      2,
+      AnalyticsEvent.EVENT_SAVE_SUBSCRIPTION_SUCCESS
+    );
+    expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+      3,
+      AnalyticsEvent.ACTION_SAVE_SUBSCR_TO_GOOGLE_CANCEL,
+      true
+    );
+    expect(completeViewSpy).toHaveBeenCalledTimes(2);
+    expect(triggerFlowStartSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowCanceledSpy).toHaveBeenCalled();
+    expect(result).toBe(false);
   });
 });

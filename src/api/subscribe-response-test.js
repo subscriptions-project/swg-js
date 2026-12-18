@@ -35,13 +35,9 @@ describes.realWin('SubscribeResponse', () => {
         createObjectWithJsonMethod('...entitlements...')
       );
 
-      expect(subscribeResponse.json().purchaseData).to.equal(
-        '...purchaseData...'
-      );
-      expect(subscribeResponse.json().userData).to.equal('...userData...');
-      expect(subscribeResponse.json().entitlements).to.equal(
-        '...entitlements...'
-      );
+      expect(subscribeResponse.json().purchaseData).toBe('...purchaseData...');
+      expect(subscribeResponse.json().userData).toBe('...userData...');
+      expect(subscribeResponse.json().entitlements).toBe('...entitlements...');
     });
 
     it('defaults `userData` and `entitlements` to `null`', () => {
@@ -50,8 +46,8 @@ describes.realWin('SubscribeResponse', () => {
         DUMMY_OBJECT
       );
 
-      expect(subscribeResponse.json().userData).to.be.null;
-      expect(subscribeResponse.json().entitlements).to.be.null;
+      expect(subscribeResponse.json().userData).toBeNull();
+      expect(subscribeResponse.json().entitlements).toBeNull();
     });
   });
 
@@ -62,13 +58,13 @@ describes.realWin('SubscribeResponse', () => {
         DUMMY_OBJECT
       );
       const clonedSubscribeResponse = subscribeResponse.clone();
-      expect(clonedSubscribeResponse).to.deep.equal(subscribeResponse);
+      expect(clonedSubscribeResponse).toEqual(subscribeResponse);
     });
   });
 
   describe('complete', () => {
     it('calls the complete handler passed into the constructor', () => {
-      const mockCompleteHandler = sandbox.fake();
+      const mockCompleteHandler = vi.fn();
       const subscribeResponse = new SubscribeResponse(
         DUMMY_VALUE,
         DUMMY_OBJECT,
@@ -78,9 +74,9 @@ describes.realWin('SubscribeResponse', () => {
         mockCompleteHandler
       );
 
-      expect(mockCompleteHandler).not.to.be.called;
+      expect(mockCompleteHandler).not.toHaveBeenCalled();
       subscribeResponse.complete();
-      expect(mockCompleteHandler).to.be.called;
+      expect(mockCompleteHandler).toHaveBeenCalled();
     });
   });
 });
@@ -90,7 +86,7 @@ describes.realWin('PurchaseData', () => {
     it('returns a serializable object', () => {
       const purchaseData = new PurchaseData(DUMMY_VALUE, DUMMY_VALUE);
 
-      expect(purchaseData.json()).to.deep.equal({
+      expect(purchaseData.json()).toEqual({
         data: DUMMY_VALUE,
         signature: DUMMY_VALUE,
       });
@@ -101,7 +97,7 @@ describes.realWin('PurchaseData', () => {
     it('clones data', () => {
       const purchaseData = new PurchaseData(DUMMY_VALUE, DUMMY_VALUE);
       const clonedPurchaseData = purchaseData.clone();
-      expect(clonedPurchaseData).to.deep.equal(purchaseData);
+      expect(clonedPurchaseData).toEqual(purchaseData);
     });
   });
 });

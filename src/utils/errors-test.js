@@ -21,35 +21,35 @@ describe('errors', () => {
   describe('isCancelError', () => {
     it('should return true for a cancel error', () => {
       const error = createCancelError('custom message');
-      expect(isCancelError(error)).to.be.true;
+      expect(isCancelError(error)).toBe(true);
     });
 
     it('should return true for an abort error (from web-activities)', () => {
       const error = createAbortError(self, 'cancel');
-      expect(isCancelError(error)).to.be.true;
+      expect(isCancelError(error)).toBe(true);
     });
 
     it('should return false for non-errors', () => {
-      expect(isCancelError(undefined)).to.be.false;
-      expect(isCancelError(null)).to.be.false;
-      expect(isCancelError('')).to.be.false;
-      expect(isCancelError('abc')).to.be.false;
-      expect(isCancelError(0)).to.be.false;
-      expect(isCancelError(1)).to.be.false;
-      expect(isCancelError(true)).to.be.false;
-      expect(isCancelError(false)).to.be.false;
+      expect(isCancelError(undefined)).toBe(false);
+      expect(isCancelError(null)).toBe(false);
+      expect(isCancelError('')).toBe(false);
+      expect(isCancelError('abc')).toBe(false);
+      expect(isCancelError(0)).toBe(false);
+      expect(isCancelError(1)).toBe(false);
+      expect(isCancelError(true)).toBe(false);
+      expect(isCancelError(false)).toBe(false);
     });
 
     it('should return false for a unrelated error', () => {
-      expect(isCancelError(new Error())).to.be.false;
+      expect(isCancelError(new Error())).toBe(false);
     });
   });
 
   describe('createCancelError', () => {
     it('creates error', () => {
       const error = createCancelError('custom message');
-      expect(error.message).to.equal('AbortError: custom message');
-      expect(error.name).to.equal('AbortError');
+      expect(error.message).toBe('AbortError: custom message');
+      expect(error.name).toBe('AbortError');
     });
   });
 
@@ -64,7 +64,7 @@ describe('errors', () => {
         };
 
         ErrorUtils.throwAsync(new Error('delayed error'));
-        expect(callback).to.throw(/delayed/);
+        expect(callback).toThrow(/delayed/);
 
         // Restore `setTimeout`
         self.setTimeout = setTimeout;

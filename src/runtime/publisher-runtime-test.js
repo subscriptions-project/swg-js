@@ -40,21 +40,19 @@ describes.realWin('installPublisherRuntime', (env) => {
 
   it('should be able to install', () => {
     installPublisherRuntime(win);
-    expect(win.PREFERRED_SOURCE).to.not.be.undefined;
-    expect(win.PREFERRED_SOURCE.push).to.be.a('function');
+    expect(win.PREFERRED_SOURCE).not.toBeUndefined();
+    expect(typeof win.PREFERRED_SOURCE.push).toBe('function');
   });
 
   it('should supply a functioning PreferredSourceApi to callbacks', async () => {
-    const callbackPromise = new Promise((resolve) => {
-      dep((api) => {
-        expect(api).to.not.be.undefined;
-        expect(api.init).to.be.a('function');
-        expect(api.addPreferredSource).to.be.a('function');
-        resolve();
-      });
+    const apiPromise = new Promise((resolve) => {
+      dep((api) => resolve(api));
     });
     installPublisherRuntime(win);
-    await callbackPromise;
+    const api = await apiPromise;
+    expect(api).not.toBeUndefined();
+    expect(typeof api.init).toBe('function');
+    expect(typeof api.addPreferredSource).toBe('function');
   });
 
   it('should only install once if called multiple times', () => {
@@ -62,23 +60,27 @@ describes.realWin('installPublisherRuntime', (env) => {
     const firstObj = win.PREFERRED_SOURCE;
     const secondApi = installPublisherRuntime(win);
 
-    expect(win.PREFERRED_SOURCE).to.equal(firstObj);
-    expect(secondApi).to.equal(firstApi);
+    expect(win.PREFERRED_SOURCE).toBe(firstObj);
+    expect(secondApi).toBe(firstApi);
   });
 
   it('should auto-init by default if no script attributes are present', () => {
-    const pubInitStub = sandbox.stub(PublisherRuntime.prototype, 'init');
+    const pubInitStub = vi
+      .spyOn(PublisherRuntime.prototype, 'init')
+      .mockImplementation(() => {});
     const script = win.document.createElement('script');
     script.src = 'https://news.google.com/swg/js/v1/publisher.js';
     win.document.body.appendChild(script);
 
     installPublisherRuntime(win);
-    expect(pubInitStub).to.have.been.calledOnce;
+    expect(pubInitStub).toHaveBeenCalledTimes(1);
     script.remove();
   });
 
   it('should not auto-init if script has preferred-sources-control="manual"', () => {
-    const pubInitStub = sandbox.stub(PublisherRuntime.prototype, 'init');
+    const pubInitStub = vi
+      .spyOn(PublisherRuntime.prototype, 'init')
+      .mockImplementation(() => {});
     const script = win.document.createElement('script');
     script.src = 'https://news.google.com/swg/js/v1/publisher.js';
     script.setAttribute('preferred-sources-control', 'manual');
@@ -86,7 +88,7 @@ describes.realWin('installPublisherRuntime', (env) => {
 
     win.PREFERRED_SOURCE = undefined; // reset
     installPublisherRuntime(win);
-    expect(pubInitStub).to.not.have.been.called;
+    expect(pubInitStub).not.toHaveBeenCalled();
     script.remove();
   });
 
@@ -95,44 +97,46 @@ describes.realWin('installPublisherRuntime', (env) => {
     const api = installPublisherRuntime(win);
     const promiseApi = await win.PREFERRED_SOURCE.ready();
 
-    expect(Object.keys(api)).to.deep.equal(['init', 'addPreferredSource']);
-    expect(api.init).to.be.a('function');
-    expect(api.addPreferredSource).to.be.a('function');
-    expect(promiseApi).to.equal(api);
+    expect(Object.keys(api)).toEqual(['init', 'addPreferredSource']);
+    expect(typeof api.init).toBe('function');
+    expect(typeof api.addPreferredSource).toBe('function');
+    expect(promiseApi).toBe(api);
   });
 
   it('should suppress auto-init when options.autoStart is false', () => {
-    const pubInitStub = sandbox.stub(PublisherRuntime.prototype, 'init');
+    const pubInitStub = vi
+      .spyOn(PublisherRuntime.prototype, 'init')
+      .mockImplementation(() => {});
     win.PREFERRED_SOURCE = undefined;
 
     installPublisherRuntime(win, {autoStart: false});
 
-    expect(pubInitStub).to.not.have.been.called;
+    expect(pubInitStub).not.toHaveBeenCalled();
   });
 
   it('should emit 0 analytics events and inject 0 iframes when installed on a 0-button page', () => {
-    const logSwgEventSpy = sandbox.spy(
+    const logSwgEventSpy = vi.spyOn(
       ClientEventManager.prototype,
       'logSwgEvent'
     );
-    const analyticsStartSpy = sandbox.spy(AnalyticsService.prototype, 'start');
+    const analyticsStartSpy = vi.spyOn(AnalyticsService.prototype, 'start');
     win.PREFERRED_SOURCE = undefined;
 
     installPublisherRuntime(win);
 
-    expect(logSwgEventSpy).to.not.have.been.called;
-    expect(analyticsStartSpy).to.not.have.been.called;
-    expect(win.document.querySelectorAll('iframe').length).to.equal(0);
+    expect(logSwgEventSpy).not.toHaveBeenCalled();
+    expect(analyticsStartSpy).not.toHaveBeenCalled();
+    expect(win.document.querySelectorAll('iframe').length).toBe(0);
   });
 
   it('should emit 0 analytics events and inject 0 iframes with preferred-sources-control="manual" until api.init() is invoked', async () => {
-    const executeSpy = sandbox.spy();
-    sandbox.stub(ActivityPorts.prototype, 'openIframe').resolves({
-      on: sandbox.stub(),
+    const executeSpy = vi.fn();
+    vi.spyOn(ActivityPorts.prototype, 'openIframe').mockResolvedValue({
+      on: vi.fn(),
       whenReady: () => Promise.resolve(),
       execute: executeSpy,
     });
-    const logSwgEventSpy = sandbox.spy(
+    const logSwgEventSpy = vi.spyOn(
       ClientEventManager.prototype,
       'logSwgEvent'
     );
@@ -146,20 +150,21 @@ describes.realWin('installPublisherRuntime', (env) => {
     win.PREFERRED_SOURCE = undefined;
     const api = installPublisherRuntime(win);
 
-    expect(logSwgEventSpy).to.not.have.been.called;
-    expect(win.document.querySelectorAll('iframe').length).to.equal(0);
+    expect(logSwgEventSpy).not.toHaveBeenCalled();
+    expect(win.document.querySelectorAll('iframe').length).toBe(0);
 
     api.init();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(win.document.querySelectorAll('iframe').length).to.equal(1);
-    expect(logSwgEventSpy).to.have.been.calledOnceWithExactly(
+    expect(win.document.querySelectorAll('iframe').length).toBe(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
       AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON,
       false,
-      sandbox.match.any
+      expect.anything()
     );
-    expect(executeSpy).to.have.been.calledOnce;
-    expect(executeSpy.firstCall.args[0].getEvent()).to.equal(
+    expect(executeSpy).toHaveBeenCalledTimes(1);
+    expect(executeSpy.mock.calls[0][0].getEvent()).toBe(
       AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON
     );
     script.remove();
@@ -167,21 +172,23 @@ describes.realWin('installPublisherRuntime', (env) => {
   });
 
   it('should emit 0 analytics events and inject 0 iframes with preferred-sources-control="manual" until api.addPreferredSource() is invoked', async () => {
-    sandbox.stub(ActivityPorts.prototype, 'openIframe').resolves({
-      on: sandbox.stub(),
+    vi.spyOn(ActivityPorts.prototype, 'openIframe').mockResolvedValue({
+      on: vi.fn(),
       whenReady: () => Promise.resolve(),
-      execute: sandbox.stub(),
+      execute: vi.fn(),
     });
-    sandbox.stub(AddPreferredSourceFlow.prototype, 'start').callsFake(() => {
-      const response = new AddPreferredSourceResponse();
-      response.setStatus(
-        AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
-      );
-      response.setSiteName('TestSite');
-      return Promise.resolve(response);
-    });
-    sandbox.stub(Toast.prototype, 'open').resolves();
-    const logSwgEventSpy = sandbox.spy(
+    vi.spyOn(AddPreferredSourceFlow.prototype, 'start').mockImplementation(
+      () => {
+        const response = new AddPreferredSourceResponse();
+        response.setStatus(
+          AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
+        );
+        response.setSiteName('TestSite');
+        return Promise.resolve(response);
+      }
+    );
+    vi.spyOn(Toast.prototype, 'open').mockResolvedValue();
+    const logSwgEventSpy = vi.spyOn(
       ClientEventManager.prototype,
       'logSwgEvent'
     );
@@ -195,17 +202,18 @@ describes.realWin('installPublisherRuntime', (env) => {
     win.PREFERRED_SOURCE = undefined;
     const api = installPublisherRuntime(win);
 
-    expect(logSwgEventSpy).to.not.have.been.called;
-    expect(win.document.querySelectorAll('iframe').length).to.equal(0);
+    expect(logSwgEventSpy).not.toHaveBeenCalled();
+    expect(win.document.querySelectorAll('iframe').length).toBe(0);
 
     api.addPreferredSource();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(win.document.querySelectorAll('iframe').length).to.equal(1);
-    expect(logSwgEventSpy).to.have.been.calledOnceWith(
+    expect(win.document.querySelectorAll('iframe').length).toBe(1);
+    expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+    expect(logSwgEventSpy).toHaveBeenCalledWith(
       AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCE,
       false,
-      sandbox.match(
+      expect.toSatisfy(
         (params) =>
           params.getPreferredSourcesAddSourceTrigger() ===
             PreferredSourcesAddSourceTrigger.PREFERRED_SOURCES_ADD_SOURCE_TRIGGER_API &&
@@ -217,25 +225,23 @@ describes.realWin('installPublisherRuntime', (env) => {
   });
 
   it('should remain silent on api.init({lang, theme}) on a 0-button page while preserving options for api.addPreferredSource()', async () => {
-    sandbox.stub(ActivityPorts.prototype, 'openIframe').resolves({
-      on: sandbox.stub(),
+    vi.spyOn(ActivityPorts.prototype, 'openIframe').mockResolvedValue({
+      on: vi.fn(),
       whenReady: () => Promise.resolve(),
-      execute: sandbox.stub(),
+      execute: vi.fn(),
     });
-    const openPopupStub = sandbox.stub(
-      ActivityPorts.prototype,
-      'openPopupWithMessaging'
-    );
-    const toastOpenStub = sandbox.stub(Toast.prototype, 'open').resolves();
+    const openPopupStub = vi
+      .spyOn(ActivityPorts.prototype, 'openPopupWithMessaging')
+      .mockImplementation(() => {});
+    const toastOpenStub = vi.spyOn(Toast.prototype, 'open').mockResolvedValue();
     let pendingOnResponse;
-    sandbox
-      .stub(AddPreferredSourceFlow, 'configurePending')
-      .callsFake((_deps, onResponse) => {
+    vi.spyOn(AddPreferredSourceFlow, 'configurePending').mockImplementation(
+      (_deps, onResponse) => {
         pendingOnResponse = onResponse;
-      });
-    sandbox
-      .stub(AddPreferredSourceFlow.prototype, 'start')
-      .callsFake(function () {
+      }
+    );
+    vi.spyOn(AddPreferredSourceFlow.prototype, 'start').mockImplementation(
+      function () {
         openPopupStub(this.deps_.clientConfigManager().getLanguage());
         const response = new AddPreferredSourceResponse();
         response.setStatus(
@@ -244,8 +250,9 @@ describes.realWin('installPublisherRuntime', (env) => {
         response.setSiteName('TestSite');
         pendingOnResponse(response);
         return Promise.resolve();
-      });
-    const logSwgEventSpy = sandbox.spy(
+      }
+    );
+    const logSwgEventSpy = vi.spyOn(
       ClientEventManager.prototype,
       'logSwgEvent'
     );
@@ -254,33 +261,34 @@ describes.realWin('installPublisherRuntime', (env) => {
     const api = installPublisherRuntime(win, {autoStart: false});
     api.init({lang: 'fr', theme: 'dark'});
 
-    expect(logSwgEventSpy).to.not.have.been.called;
-    expect(win.document.querySelectorAll('iframe').length).to.equal(0);
+    expect(logSwgEventSpy).not.toHaveBeenCalled();
+    expect(win.document.querySelectorAll('iframe').length).toBe(0);
 
     api.addPreferredSource();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(openPopupStub).to.have.been.calledOnceWithExactly('fr');
-    expect(toastOpenStub).to.have.been.calledOnce;
-    const toastInstance = toastOpenStub.getCall(0).thisValue;
-    expect(toastInstance.src_).to.include('hl=fr');
-    expect(toastInstance.src_).to.include('theme=dark');
+    expect(openPopupStub).toHaveBeenCalledTimes(1);
+    expect(openPopupStub).toHaveBeenCalledWith('fr');
+    expect(toastOpenStub).toHaveBeenCalledTimes(1);
+    const toastInstance = toastOpenStub.mock.contexts[0];
+    expect(toastInstance.src_).toContain('hl=fr');
+    expect(toastInstance.src_).toContain('theme=dark');
   });
 
   it('should start AnalyticsService before attaching buttons so IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON is delivered', async () => {
-    const executeSpy = sandbox.spy();
-    sandbox.stub(ActivityPorts.prototype, 'openIframe').resolves({
-      on: sandbox.stub(),
+    const executeSpy = vi.fn();
+    vi.spyOn(ActivityPorts.prototype, 'openIframe').mockResolvedValue({
+      on: vi.fn(),
       whenReady: () => Promise.resolve(),
       execute: executeSpy,
     });
-    const setReadySpy = sandbox.spy(
+    const setReadySpy = vi.spyOn(
       AnalyticsService.prototype,
       'setReadyForLogging'
     );
-    const analyticsStartSpy = sandbox.spy(AnalyticsService.prototype, 'start');
-    const attachSpy = sandbox.spy(AddPreferredSourceButton.prototype, 'attach');
+    const analyticsStartSpy = vi.spyOn(AnalyticsService.prototype, 'start');
+    const attachSpy = vi.spyOn(AddPreferredSourceButton.prototype, 'attach');
     const button = win.document.createElement('div');
     button.setAttribute('google-add-preferred-source-btn', '');
     win.document.body.appendChild(button);
@@ -289,12 +297,16 @@ describes.realWin('installPublisherRuntime', (env) => {
     installPublisherRuntime(win);
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(setReadySpy).to.have.been.calledOnce;
-    expect(attachSpy).to.have.been.calledOnce;
-    expect(setReadySpy).to.have.been.calledBefore(attachSpy);
-    expect(analyticsStartSpy).to.have.been.calledBefore(attachSpy);
-    expect(executeSpy).to.have.been.calledOnce;
-    expect(executeSpy.firstCall.args[0].getEvent()).to.equal(
+    expect(setReadySpy).toHaveBeenCalledTimes(1);
+    expect(attachSpy).toHaveBeenCalledTimes(1);
+    expect(setReadySpy.mock.invocationCallOrder[0]).toBeLessThan(
+      attachSpy.mock.invocationCallOrder[0]
+    );
+    expect(analyticsStartSpy.mock.invocationCallOrder[0]).toBeLessThan(
+      attachSpy.mock.invocationCallOrder[0]
+    );
+    expect(executeSpy).toHaveBeenCalledTimes(1);
+    expect(executeSpy.mock.calls[0][0].getEvent()).toBe(
       AnalyticsEvent.IMPRESSION_ADD_PREFERRED_SOURCES_BUTTON
     );
     button.remove();
@@ -302,10 +314,10 @@ describes.realWin('installPublisherRuntime', (env) => {
 
   describe('Favorites label rendering', () => {
     beforeEach(() => {
-      sandbox.stub(ActivityPorts.prototype, 'openIframe').resolves({
-        on: sandbox.stub(),
+      vi.spyOn(ActivityPorts.prototype, 'openIframe').mockResolvedValue({
+        on: vi.fn(),
         whenReady: () => Promise.resolve(),
-        execute: sandbox.spy(),
+        execute: vi.fn(),
       });
     });
 
@@ -325,13 +337,13 @@ describes.realWin('installPublisherRuntime', (env) => {
     }
 
     it('renders the resolved label from data-label', () => {
-      expect(renderButtonText('Creator', {label: 'source'})).to.equal(
+      expect(renderButtonText('Creator', {label: 'source'})).toBe(
         'Add creator to favorites'
       );
     });
 
     it('renders the init label when data-label is blank', () => {
-      expect(renderButtonText(' ', {label: 'source'})).to.equal(
+      expect(renderButtonText(' ', {label: 'source'})).toBe(
         'Add source to favorites'
       );
     });
@@ -340,11 +352,11 @@ describes.realWin('installPublisherRuntime', (env) => {
   it('should return defensive fallback dummy object if PREFERRED_SOURCE is initialized without an api property', () => {
     win.PREFERRED_SOURCE = {};
     const api = installPublisherRuntime(win);
-    expect(api).to.not.be.undefined;
-    expect(api.init).to.be.a('function');
-    expect(api.addPreferredSource).to.be.a('function');
-    expect(() => api.init()).to.not.throw();
-    expect(() => api.addPreferredSource()).to.not.throw();
+    expect(api).not.toBeUndefined();
+    expect(typeof api.init).toBe('function');
+    expect(typeof api.addPreferredSource).toBe('function');
+    expect(() => api.init()).not.toThrow();
+    expect(() => api.addPreferredSource()).not.toThrow();
   });
 
   it('should return existing api object when PREFERRED_SOURCE has api property', () => {
@@ -354,7 +366,7 @@ describes.realWin('installPublisherRuntime', (env) => {
     };
     win.PREFERRED_SOURCE = {api: mockApi};
     const api = installPublisherRuntime(win);
-    expect(api).to.equal(mockApi);
+    expect(api).toBe(mockApi);
   });
 
   it('should handle non-function callbacks in initial PREFERRED_SOURCE array', () => {
@@ -364,18 +376,18 @@ describes.realWin('installPublisherRuntime', (env) => {
       123,
       (api) => {
         callbackInvoked = true;
-        expect(api).to.not.be.undefined;
+        expect(api).not.toBeUndefined();
       },
     ];
     installPublisherRuntime(win);
-    expect(callbackInvoked).to.be.true;
+    expect(callbackInvoked).toBe(true);
   });
 
   it('should handle non-function arguments pushed after installation', () => {
     installPublisherRuntime(win);
     expect(() => {
       win.PREFERRED_SOURCE.push('invalid', null, 456);
-    }).to.not.throw();
+    }).not.toThrow();
   });
 
   it('should execute functions pushed after installation', () => {
@@ -383,9 +395,9 @@ describes.realWin('installPublisherRuntime', (env) => {
     let callbackInvoked = false;
     win.PREFERRED_SOURCE.push((api) => {
       callbackInvoked = true;
-      expect(api).to.not.be.undefined;
+      expect(api).not.toBeUndefined();
     });
-    expect(callbackInvoked).to.be.true;
+    expect(callbackInvoked).toBe(true);
   });
 
   describe('Deps implementation', () => {
@@ -396,43 +408,43 @@ describes.realWin('installPublisherRuntime', (env) => {
     });
 
     it('implements core Deps accessors and lazily caches AnalyticsService singleton', () => {
-      expect(win.document.querySelectorAll('iframe').length).to.equal(0);
-      expect(runtime.win()).to.equal(win);
-      expect(runtime.doc().getWin()).to.equal(win);
-      expect(runtime.pageConfig().getPublicationId()).to.equal(
+      expect(win.document.querySelectorAll('iframe').length).toBe(0);
+      expect(runtime.win()).toBe(win);
+      expect(runtime.doc().getWin()).toBe(win);
+      expect(runtime.pageConfig().getPublicationId()).toBe(
         'publication-id-free'
       );
-      expect(runtime.activities()).to.be.an.instanceOf(ActivityPorts);
+      expect(runtime.activities()).toBeInstanceOf(ActivityPorts);
       const firstAnalytics = runtime.analytics();
       const secondAnalytics = runtime.analytics();
-      expect(firstAnalytics).to.be.an.instanceOf(AnalyticsService);
-      expect(secondAnalytics).to.equal(firstAnalytics);
-      expect(win.document.querySelectorAll('iframe').length).to.equal(1);
-      expect(runtime.eventManager()).to.be.an.instanceOf(ClientEventManager);
-      expect(runtime.creationTimestamp()).to.be.a('number');
-      expect(runtime.config()).to.deep.equal({enableSwgAnalytics: true});
-      expect(runtime.isPublisher()).to.be.true;
+      expect(firstAnalytics).toBeInstanceOf(AnalyticsService);
+      expect(secondAnalytics).toBe(firstAnalytics);
+      expect(win.document.querySelectorAll('iframe').length).toBe(1);
+      expect(runtime.eventManager()).toBeInstanceOf(ClientEventManager);
+      expect(typeof runtime.creationTimestamp()).toBe('number');
+      expect(runtime.config()).toEqual({enableSwgAnalytics: true});
+      expect(runtime.isPublisher()).toBe(true);
     });
 
     it('implements storage with no-op promises', async () => {
       const storage = runtime.storage();
-      expect(await storage.get('key')).to.be.null;
-      expect(await storage.set('key', 'value')).to.be.undefined;
-      expect(await storage.remove('key')).to.be.undefined;
+      expect(await storage.get('key')).toBeNull();
+      expect(await storage.set('key', 'value')).toBeUndefined();
+      expect(await storage.remove('key')).toBeUndefined();
     });
 
     it('implements clientConfigManager delegating to resolveLanguage_', () => {
       runtime.init({lang: 'it'});
-      expect(runtime.clientConfigManager().getLanguage()).to.equal('it');
+      expect(runtime.clientConfigManager().getLanguage()).toBe('it');
     });
 
     it('returns null/undefined for unused full-runtime subsystems', () => {
-      expect(runtime.entitlementsManager()).to.be.null;
-      expect(runtime.dialogManager()).to.be.null;
-      expect(runtime.jserror()).to.be.null;
-      expect(runtime.payClient()).to.be.null;
-      expect(runtime.callbacks()).to.be.null;
-      expect(runtime.gisInteropManager()).to.be.undefined;
+      expect(runtime.entitlementsManager()).toBeNull();
+      expect(runtime.dialogManager()).toBeNull();
+      expect(runtime.jserror()).toBeNull();
+      expect(runtime.payClient()).toBeNull();
+      expect(runtime.callbacks()).toBeNull();
+      expect(runtime.gisInteropManager()).toBeUndefined();
     });
   });
 
@@ -445,19 +457,19 @@ describes.realWin('installPublisherRuntime', (env) => {
 
     beforeEach(() => {
       capturedButtonOptions = undefined;
-      sandbox
-        .stub(AddPreferredSourceButton.prototype, 'attach')
-        .callsFake(function () {
+      vi.spyOn(AddPreferredSourceButton.prototype, 'attach').mockImplementation(
+        function () {
           capturedButtonOptions = this.options_;
           this.container_.appendChild(win.document.createElement('iframe'));
           return Promise.resolve();
-        });
-      toastOpenStub = sandbox.stub(Toast.prototype, 'open').resolves();
-      sandbox
-        .stub(AddPreferredSourceFlow, 'configurePending')
-        .callsFake((_deps, onResponse) => {
+        }
+      );
+      toastOpenStub = vi.spyOn(Toast.prototype, 'open').mockResolvedValue();
+      vi.spyOn(AddPreferredSourceFlow, 'configurePending').mockImplementation(
+        (_deps, onResponse) => {
           pendingOnResponse = onResponse;
-        });
+        }
+      );
       flowResultHandler = () => {
         const response = new AddPreferredSourceResponse();
         response.setStatus(
@@ -466,10 +478,12 @@ describes.realWin('installPublisherRuntime', (env) => {
         response.setSiteName('TestSite');
         pendingOnResponse(response);
       };
-      sandbox.stub(AddPreferredSourceFlow.prototype, 'start').callsFake(() => {
-        flowResultHandler();
-        return Promise.resolve();
-      });
+      vi.spyOn(AddPreferredSourceFlow.prototype, 'start').mockImplementation(
+        () => {
+          flowResultHandler();
+          return Promise.resolve();
+        }
+      );
       api = installPublisherRuntime(win);
     });
 
@@ -480,8 +494,8 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.init({theme: 'dark'});
 
-      expect(button.getAttribute('data-initialized')).to.equal('true');
-      expect(button.querySelector('iframe')).to.not.be.null;
+      expect(button.getAttribute('data-initialized')).toBe('true');
+      expect(button.querySelector('iframe')).not.toBeNull();
     });
 
     it('should initialize [google-favorites-btn] elements once', () => {
@@ -495,11 +509,11 @@ describes.realWin('installPublisherRuntime', (env) => {
       api.init();
       api.init();
 
-      expect(button.getAttribute('data-initialized')).to.equal('true');
-      expect(button.querySelectorAll('iframe').length).to.equal(1);
-      expect(capturedButtonOptions.theme).to.equal('dark');
-      expect(capturedButtonOptions.lang).to.equal('es');
-      expect(capturedButtonOptions.label).to.equal('creator');
+      expect(button.getAttribute('data-initialized')).toBe('true');
+      expect(button.querySelectorAll('iframe').length).toBe(1);
+      expect(capturedButtonOptions.theme).toBe('dark');
+      expect(capturedButtonOptions.lang).toBe('es');
+      expect(capturedButtonOptions.label).toBe('creator');
     });
 
     it('should parse data-theme and data-lang from button element', () => {
@@ -511,9 +525,9 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.init();
 
-      expect(capturedButtonOptions).to.not.be.undefined;
-      expect(capturedButtonOptions.theme).to.equal('dark');
-      expect(capturedButtonOptions.lang).to.equal('es');
+      expect(capturedButtonOptions).not.toBeUndefined();
+      expect(capturedButtonOptions.theme).toBe('dark');
+      expect(capturedButtonOptions.lang).toBe('es');
     });
 
     it('should prioritize data attributes over init options', () => {
@@ -525,9 +539,9 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.init({theme: 'dark', lang: 'en'});
 
-      expect(capturedButtonOptions).to.not.be.undefined;
-      expect(capturedButtonOptions.theme).to.equal('light');
-      expect(capturedButtonOptions.lang).to.equal('fr');
+      expect(capturedButtonOptions).not.toBeUndefined();
+      expect(capturedButtonOptions.theme).toBe('light');
+      expect(capturedButtonOptions.lang).toBe('fr');
     });
 
     describe('label resolution', () => {
@@ -543,68 +557,65 @@ describes.realWin('installPublisherRuntime', (env) => {
       }
 
       it('defaults to "default" without data-label or init label', () => {
-        expect(initButtonWithLabel(undefined, undefined)).to.equal('default');
+        expect(initButtonWithLabel(undefined, undefined)).toBe('default');
       });
 
       for (const label of ['default', 'source', 'creator']) {
         it(`uses data-label="${label}"`, () => {
-          expect(initButtonWithLabel(label, undefined)).to.equal(label);
+          expect(initButtonWithLabel(label, undefined)).toBe(label);
         });
 
         it(`uses init({label: '${label}'}) without data-label`, () => {
-          expect(initButtonWithLabel(undefined, {label})).to.equal(label);
+          expect(initButtonWithLabel(undefined, {label})).toBe(label);
         });
       }
 
       it('prioritizes non-empty data-label over init label', () => {
-        expect(initButtonWithLabel('creator', {label: 'source'})).to.equal(
+        expect(initButtonWithLabel('creator', {label: 'source'})).toBe(
           'creator'
         );
       });
 
       it('normalizes data-label case and whitespace', () => {
-        expect(initButtonWithLabel('  SoUrCe \n', undefined)).to.equal(
-          'source'
-        );
+        expect(initButtonWithLabel('  SoUrCe \n', undefined)).toBe('source');
       });
 
       it('normalizes init label case and whitespace', () => {
-        expect(initButtonWithLabel(undefined, {label: ' CREATOR '})).to.equal(
+        expect(initButtonWithLabel(undefined, {label: ' CREATOR '})).toBe(
           'creator'
         );
       });
 
       for (const empty of ['', '   ']) {
         it(`falls through empty data-label "${empty}" to init label`, () => {
-          expect(initButtonWithLabel(empty, {label: 'creator'})).to.equal(
+          expect(initButtonWithLabel(empty, {label: 'creator'})).toBe(
             'creator'
           );
         });
       }
 
       it('falls back to "default" for an unknown data-label even when init label is set', () => {
-        expect(initButtonWithLabel('publisher', {label: 'source'})).to.equal(
+        expect(initButtonWithLabel('publisher', {label: 'source'})).toBe(
           'default'
         );
       });
 
       it('falls back to "default" for an unknown init label', () => {
-        expect(initButtonWithLabel(undefined, {label: 'unknown'})).to.equal(
+        expect(initButtonWithLabel(undefined, {label: 'unknown'})).toBe(
           'default'
         );
       });
 
       it('keeps the init label for buttons initialized by later init calls', () => {
         initButtonWithLabel(undefined, {label: 'source'});
-        expect(initButtonWithLabel(undefined, undefined)).to.equal('source');
+        expect(initButtonWithLabel(undefined, undefined)).toBe('source');
       });
     });
 
     it('should call updateStatus on injected buttons if currentStatus_ is already defined', () => {
-      const updateStatusStub = sandbox.stub(
-        AddPreferredSourceButton.prototype,
-        'updateStatus'
-      );
+      const updateStatusStub = vi
+        .spyOn(AddPreferredSourceButton.prototype, 'updateStatus')
+        .mockImplementation(() => {});
 
       api.addPreferredSource();
 
@@ -614,7 +625,7 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.init({theme: 'dark'});
 
-      expect(updateStatusStub).to.have.been.calledWith(
+      expect(updateStatusStub).toHaveBeenCalledWith(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
     });
@@ -626,33 +637,33 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.init({theme: 'dark'});
 
-      expect(AddPreferredSourceButton.prototype.attach).to.have.been.called;
+      expect(AddPreferredSourceButton.prototype.attach).toHaveBeenCalled();
       const onResultCallback =
-        AddPreferredSourceButton.prototype.attach.getCall(0).args[0];
+        AddPreferredSourceButton.prototype.attach.mock.calls[0][0];
 
-      AddPreferredSourceFlow.prototype.start.resetHistory();
+      AddPreferredSourceFlow.prototype.start.mockClear();
       const res = await onResultCallback();
-      expect(AddPreferredSourceFlow.prototype.start).to.have.been.calledOnce;
-      expect(res).to.be.true;
+      expect(AddPreferredSourceFlow.prototype.start).toHaveBeenCalledTimes(1);
+      expect(res).toBe(true);
     });
 
     it('should show toast when addPreferredSource is called', () => {
       api.addPreferredSource();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('flavor=preferred_source');
-      expect(toastInstance.src_).to.include('sourceName=TestSite');
-      expect(toastInstance.src_).to.include('confirmationType=3');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('flavor=preferred_source');
+      expect(toastInstance.src_).toContain('sourceName=TestSite');
+      expect(toastInstance.src_).toContain('confirmationType=3');
     });
 
     it('should include theme parameter in toast URL when theme option is set in init', () => {
       api.init({theme: 'dark'});
       api.addPreferredSource();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('theme=dark');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('theme=dark');
     });
 
     it('should use clicked button data-lang and data-theme for toast on multi-button pages without affecting api.addPreferredSource()', async () => {
@@ -671,25 +682,25 @@ describes.realWin('installPublisherRuntime', (env) => {
       api.init({lang: 'de', theme: 'light'});
 
       const button2ClickCallback =
-        AddPreferredSourceButton.prototype.attach.getCall(1).args[0];
+        AddPreferredSourceButton.prototype.attach.mock.calls[1][0];
       await button2ClickCallback();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const button2Toast = toastOpenStub.getCall(0).thisValue;
-      expect(button2Toast.src_).to.include('hl=fr');
-      expect(button2Toast.src_).to.include('theme=dark');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const button2Toast = toastOpenStub.mock.contexts[0];
+      expect(button2Toast.src_).toContain('hl=fr');
+      expect(button2Toast.src_).toContain('theme=dark');
 
-      toastOpenStub.resetHistory();
+      toastOpenStub.mockClear();
       api.addPreferredSource();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const apiToast = toastOpenStub.getCall(0).thisValue;
-      expect(apiToast.src_).to.include('hl=de');
-      expect(apiToast.src_).to.include('theme=light');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const apiToast = toastOpenStub.mock.contexts[0];
+      expect(apiToast.src_).toContain('hl=de');
+      expect(apiToast.src_).toContain('theme=light');
     });
 
     it('should swallow rejected AddPreferredSourceFlow.start() promises without unhandled rejections', async () => {
-      AddPreferredSourceFlow.prototype.start.callsFake(() =>
+      AddPreferredSourceFlow.prototype.start.mockImplementation(() =>
         Promise.reject(new Error('Popup failed'))
       );
       let unhandled = false;
@@ -702,8 +713,8 @@ describes.realWin('installPublisherRuntime', (env) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       win.removeEventListener('unhandledrejection', onUnhandled);
-      expect(unhandled).to.be.false;
-      expect(toastOpenStub).to.not.have.been.called;
+      expect(unhandled).toBe(false);
+      expect(toastOpenStub).not.toHaveBeenCalled();
     });
 
     it('should ignore toast if response status is UNSPECIFIED', () => {
@@ -717,7 +728,7 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.addPreferredSource();
 
-      expect(toastOpenStub).to.not.have.been.called;
+      expect(toastOpenStub).not.toHaveBeenCalled();
     });
 
     it('should show toast with alternate flavor if status is ALREADY_ADDED', () => {
@@ -732,11 +743,11 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.addPreferredSource();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('flavor=preferred_source');
-      expect(toastInstance.src_).to.include('sourceName=TestSite');
-      expect(toastInstance.src_).to.include('confirmationType=1');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('flavor=preferred_source');
+      expect(toastInstance.src_).toContain('sourceName=TestSite');
+      expect(toastInstance.src_).toContain('confirmationType=1');
     });
 
     it('should show toast with ineligible flavor if status is INELIGIBLE', () => {
@@ -751,18 +762,17 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.addPreferredSource();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('flavor=preferred_source');
-      expect(toastInstance.src_).to.include('sourceName=TestSite');
-      expect(toastInstance.src_).to.include('confirmationType=2');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('flavor=preferred_source');
+      expect(toastInstance.src_).toContain('sourceName=TestSite');
+      expect(toastInstance.src_).toContain('confirmationType=2');
     });
 
     it('should update all registered button components when addPreferredSource completes', () => {
-      const updateStatusStub = sandbox.stub(
-        AddPreferredSourceButton.prototype,
-        'updateStatus'
-      );
+      const updateStatusStub = vi
+        .spyOn(AddPreferredSourceButton.prototype, 'updateStatus')
+        .mockImplementation(() => {});
       const button1 = win.document.createElement('div');
       button1.setAttribute('google-add-preferred-source-btn', '');
       const button2 = win.document.createElement('div');
@@ -773,53 +783,55 @@ describes.realWin('installPublisherRuntime', (env) => {
       api.init();
       api.addPreferredSource();
 
-      expect(updateStatusStub).to.have.been.calledWith(
+      expect(updateStatusStub).toHaveBeenCalledWith(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
-      expect(updateStatusStub.callCount).to.be.at.least(2);
+      expect(updateStatusStub.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 
     it('should use lang option when specified in init options', () => {
       api.init({lang: 'fr'});
       api.addPreferredSource();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('hl=fr');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('hl=fr');
     });
 
     it('should use navigator.language when no explicit language option is given', () => {
-      sandbox.stub(win.navigator, 'language').get(() => 'ja');
+      vi.spyOn(win.navigator, 'language', 'get').mockImplementation(() => 'ja');
       const runtime = new PublisherRuntime(win);
       runtime.showToast(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('hl=ja');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('hl=ja');
     });
 
     it('should fallback to documentElement.lang or "en" when navigator.language is unavailable', () => {
-      sandbox.stub(win.navigator, 'language').get(() => undefined);
+      vi.spyOn(win.navigator, 'language', 'get').mockImplementation(
+        () => undefined
+      );
       win.document.documentElement.lang = 'de';
 
       let runtime = new PublisherRuntime(win);
       runtime.showToast(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      let toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('hl=de');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      let toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('hl=de');
 
       win.document.documentElement.lang = '';
-      toastOpenStub.resetHistory();
+      toastOpenStub.mockClear();
       runtime = new PublisherRuntime(win);
       runtime.showToast(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('hl=en');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('hl=en');
     });
 
     it('should default sourceName to empty string when calling showToast without sourceName parameter', () => {
@@ -827,9 +839,9 @@ describes.realWin('installPublisherRuntime', (env) => {
       runtime.showToast(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.match(/[\?&]sourceName=(&|$)/);
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toMatch(/[\?&]sourceName=(&|$)/);
     });
 
     it('should pass empty string to showToast when response.getSiteName() is empty or undefined', () => {
@@ -843,9 +855,9 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       api.addPreferredSource();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.match(/[\?&]sourceName=(&|$)/);
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toMatch(/[\?&]sourceName=(&|$)/);
     });
 
     it('should trigger addPreferredSource with button language and theme when attach callback is invoked', async () => {
@@ -858,15 +870,15 @@ describes.realWin('installPublisherRuntime', (env) => {
       api.init();
 
       const onResultCallback =
-        AddPreferredSourceButton.prototype.attach.getCall(0).args[0];
+        AddPreferredSourceButton.prototype.attach.mock.calls[0][0];
 
-      toastOpenStub.resetHistory();
+      toastOpenStub.mockClear();
       await onResultCallback();
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('hl=es');
-      expect(toastInstance.src_).to.include('theme=dark');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('hl=es');
+      expect(toastInstance.src_).toContain('theme=dark');
     });
 
     it('should prioritize options.language and options.theme in showToast', () => {
@@ -876,10 +888,10 @@ describes.realWin('installPublisherRuntime', (env) => {
         'Site',
         {language: 'es', theme: 'dark'}
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('hl=es');
-      expect(toastInstance.src_).to.include('theme=dark');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('hl=es');
+      expect(toastInstance.src_).toContain('theme=dark');
     });
 
     it('should default theme to light in showToast when none is configured', () => {
@@ -887,9 +899,9 @@ describes.realWin('installPublisherRuntime', (env) => {
       runtime.showToast(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('theme=light');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('theme=light');
     });
 
     it('should default theme to light when invalid theme string is provided', () => {
@@ -899,40 +911,42 @@ describes.realWin('installPublisherRuntime', (env) => {
         'Site',
         {theme: 'invalid-theme'}
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('theme=light');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('theme=light');
     });
 
     it('should fallback to en when documentElement has no lang attribute and navigator.language is unavailable', () => {
-      sandbox.stub(win.navigator, 'language').get(() => undefined);
+      vi.spyOn(win.navigator, 'language', 'get').mockImplementation(
+        () => undefined
+      );
       win.document.documentElement.removeAttribute('lang');
 
       const runtime = new PublisherRuntime(win);
       runtime.showToast(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('hl=en');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('hl=en');
     });
 
     it('should allow init to be called with no arguments', () => {
       const runtime = new PublisherRuntime(win);
-      expect(() => runtime.init()).to.not.throw();
+      expect(() => runtime.init()).not.toThrow();
     });
 
     it('should log ACTION_ADD_PREFERRED_SOURCE with trigger=API and null installType when called via api.addPreferredSource', () => {
-      const logSwgEventSpy = sandbox.spy(
+      const logSwgEventSpy = vi.spyOn(
         ClientEventManager.prototype,
         'logSwgEvent'
       );
       api.addPreferredSource();
 
-      expect(logSwgEventSpy).to.have.been.calledWith(
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
         AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCE,
         false,
-        sandbox.match((params) => {
+        expect.toSatisfy((params) => {
           return (
             params.getPreferredSourcesAddSourceTrigger() ===
               PreferredSourcesAddSourceTrigger.PREFERRED_SOURCES_ADD_SOURCE_TRIGGER_API &&
@@ -943,16 +957,16 @@ describes.realWin('installPublisherRuntime', (env) => {
     });
 
     it('should sanitize isFromInflatedButton to false when called via api.addPreferredSource', () => {
-      const logSwgEventSpy = sandbox.spy(
+      const logSwgEventSpy = vi.spyOn(
         ClientEventManager.prototype,
         'logSwgEvent'
       );
       api.addPreferredSource({isFromInflatedButton: true});
 
-      expect(logSwgEventSpy).to.have.been.calledWith(
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
         AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCE,
         false,
-        sandbox.match((params) => {
+        expect.toSatisfy((params) => {
           return (
             params.getPreferredSourcesAddSourceTrigger() ===
             PreferredSourcesAddSourceTrigger.PREFERRED_SOURCES_ADD_SOURCE_TRIGGER_API
@@ -962,7 +976,7 @@ describes.realWin('installPublisherRuntime', (env) => {
     });
 
     it('should log ACTION_ADD_PREFERRED_SOURCE with trigger=INFLATED_BUTTON and null installType when button attach callback is invoked', async () => {
-      const logSwgEventSpy = sandbox.spy(
+      const logSwgEventSpy = vi.spyOn(
         ClientEventManager.prototype,
         'logSwgEvent'
       );
@@ -973,15 +987,15 @@ describes.realWin('installPublisherRuntime', (env) => {
       api.init({theme: 'dark'});
 
       const onResultCallback =
-        AddPreferredSourceButton.prototype.attach.getCall(0).args[0];
+        AddPreferredSourceButton.prototype.attach.mock.calls[0][0];
 
-      logSwgEventSpy.resetHistory();
+      logSwgEventSpy.mockClear();
       await onResultCallback();
 
-      expect(logSwgEventSpy).to.have.been.calledWith(
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
         AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCE,
         true,
-        sandbox.match((params) => {
+        expect.toSatisfy((params) => {
           return (
             params.getPreferredSourcesAddSourceTrigger() ===
               PreferredSourcesAddSourceTrigger.PREFERRED_SOURCES_ADD_SOURCE_TRIGGER_INFLATED_BUTTON &&
@@ -1001,22 +1015,23 @@ describes.realWin('installPublisherRuntime', (env) => {
       win.document.head.appendChild(canonicalLink);
 
       const runtime = new PublisherRuntime(win);
-      const logSwgEventSpy = sandbox.spy(runtime.eventManager(), 'logSwgEvent');
+      const logSwgEventSpy = vi.spyOn(runtime.eventManager(), 'logSwgEvent');
       runtime.addPreferredSource();
 
-      expect(logSwgEventSpy).to.have.been.calledOnceWith(
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
         AnalyticsEvent.ACTION_ADD_PREFERRED_SOURCE,
         false,
-        sandbox.match(
+        expect.toSatisfy(
           (params) => params.getCanonicalUrl() === 'https://www.example.com'
         )
       );
       const context = runtime.analytics().getContext();
-      expect(context.getUrl()).to.equal('https://www.example.com');
-      expect(context.getUrlFromMarkup()).to.be.null;
-      expect(context.getUtmSource()).to.be.null;
-      expect(context.getUtmMedium()).to.be.null;
-      expect(context.getUtmCampaign()).to.be.null;
+      expect(context.getUrl()).toBe('https://www.example.com');
+      expect(context.getUrlFromMarkup()).toBeNull();
+      expect(context.getUtmSource()).toBeNull();
+      expect(context.getUtmMedium()).toBeNull();
+      expect(context.getUtmCampaign()).toBeNull();
 
       canonicalLink.remove();
     });
@@ -1032,32 +1047,33 @@ describes.realWin('installPublisherRuntime', (env) => {
       win.location.hash =
         '#__WA_RES__=' + encodeURIComponent(JSON.stringify(payload));
       installPublisherRuntime(win);
-      expect(replaceStateCalls).to.deep.equal(['#']);
-      expect(win.location.hash).to.equal('');
+      expect(replaceStateCalls).toEqual(['#']);
+      expect(win.location.hash).toBe('');
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
 
     beforeEach(() => {
       referrer = 'https://news.google.com/';
       replaceStateCalls = [];
-      sandbox.stub(win.document, 'referrer').get(() => referrer);
-      sandbox
-        .stub(win.history, 'replaceState')
-        .callsFake((_state, _title, url) => {
+      vi.spyOn(win.document, 'referrer', 'get').mockImplementation(
+        () => referrer
+      );
+      vi.spyOn(win.history, 'replaceState').mockImplementation(
+        (_state, _title, url) => {
           replaceStateCalls.push(url);
           win.location.hash = url;
-        });
-      sandbox
-        .stub(AddPreferredSourceButton.prototype, 'attach')
-        .callsFake(function () {
+        }
+      );
+      vi.spyOn(AddPreferredSourceButton.prototype, 'attach').mockImplementation(
+        function () {
           this.container_.appendChild(win.document.createElement('iframe'));
           return Promise.resolve();
-        });
-      updateStatusStub = sandbox.stub(
-        AddPreferredSourceButton.prototype,
-        'updateStatus'
+        }
       );
-      toastOpenStub = sandbox.stub(Toast.prototype, 'open').resolves();
+      updateStatusStub = vi
+        .spyOn(AddPreferredSourceButton.prototype, 'updateStatus')
+        .mockImplementation(() => {});
+      toastOpenStub = vi.spyOn(Toast.prototype, 'open').mockResolvedValue();
     });
 
     it('synchronously strips #__WA_RES__ and renders toast in manual buttonless mode (e.g. COOP: same-origin)', async () => {
@@ -1079,13 +1095,13 @@ describes.realWin('installPublisherRuntime', (env) => {
         ],
       });
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('flavor=preferred_source');
-      expect(toastInstance.src_).to.include('sourceName=TestSite');
-      expect(toastInstance.src_).to.include('confirmationType=3');
-      expect(toastInstance.src_).to.include('hl=de');
-      expect(toastInstance.src_).to.include('theme=dark');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('flavor=preferred_source');
+      expect(toastInstance.src_).toContain('sourceName=TestSite');
+      expect(toastInstance.src_).toContain('confirmationType=3');
+      expect(toastInstance.src_).toContain('hl=de');
+      expect(toastInstance.src_).toContain('theme=dark');
     });
 
     it('updates Google button without data attributes and shows ALREADY_ADDED toast on redirect return', async () => {
@@ -1104,13 +1120,13 @@ describes.realWin('installPublisherRuntime', (env) => {
         ],
       });
 
-      expect(updateStatusStub).to.have.been.calledWith(
+      expect(updateStatusStub).toHaveBeenCalledWith(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_ALREADY_ADDED
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('confirmationType=1');
-      expect(toastInstance.src_).to.include('sourceName=TestSite');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('confirmationType=1');
+      expect(toastInstance.src_).toContain('sourceName=TestSite');
     });
 
     it('falls back to button data-lang and data-theme on redirect return', async () => {
@@ -1131,14 +1147,14 @@ describes.realWin('installPublisherRuntime', (env) => {
         ],
       });
 
-      expect(updateStatusStub).to.have.been.calledWith(
+      expect(updateStatusStub).toHaveBeenCalledWith(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_INELIGIBLE
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('confirmationType=2');
-      expect(toastInstance.src_).to.include('hl=es');
-      expect(toastInstance.src_).to.include('theme=dark');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('confirmationType=2');
+      expect(toastInstance.src_).toContain('hl=es');
+      expect(toastInstance.src_).toContain('theme=dark');
     });
 
     it('falls back to [google-favorites-btn] data-lang and data-theme on redirect return', async () => {
@@ -1159,14 +1175,14 @@ describes.realWin('installPublisherRuntime', (env) => {
         ],
       });
 
-      expect(updateStatusStub).to.have.been.calledWith(
+      expect(updateStatusStub).toHaveBeenCalledWith(
         AddPreferredSourceStatus.ADD_PREFERRED_SOURCE_STATUS_SUCCESS
       );
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('confirmationType=3');
-      expect(toastInstance.src_).to.include('hl=fr');
-      expect(toastInstance.src_).to.include('theme=dark');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('confirmationType=3');
+      expect(toastInstance.src_).toContain('hl=fr');
+      expect(toastInstance.src_).toContain('theme=dark');
     });
 
     it('strips #__WA_RES__ without showing toast when redirect result is canceled', async () => {
@@ -1177,8 +1193,8 @@ describes.realWin('installPublisherRuntime', (env) => {
         data: null,
       });
 
-      expect(toastOpenStub).to.not.have.been.called;
-      expect(updateStatusStub).to.not.have.been.called;
+      expect(toastOpenStub).not.toHaveBeenCalled();
+      expect(updateStatusStub).not.toHaveBeenCalled();
     });
 
     it('strips #__WA_RES__ and rejects spoofed payload when document.referrer is unverified', async () => {
@@ -1195,13 +1211,15 @@ describes.realWin('installPublisherRuntime', (env) => {
         ],
       });
 
-      expect(toastOpenStub).to.not.have.been.called;
-      expect(updateStatusStub).to.not.have.been.called;
+      expect(toastOpenStub).not.toHaveBeenCalled();
+      expect(updateStatusStub).not.toHaveBeenCalled();
     });
 
     it('waits for document ready before showing redirect toast when installed in <head> before <body> or manual init()', async () => {
       let readyState = 'loading';
-      sandbox.stub(win.document, 'readyState').get(() => readyState);
+      vi.spyOn(win.document, 'readyState', 'get').mockImplementation(
+        () => readyState
+      );
 
       const script = win.document.createElement('script');
       script.setAttribute('preferred-sources-control', 'manual');
@@ -1223,11 +1241,11 @@ describes.realWin('installPublisherRuntime', (env) => {
         );
 
       const api = installPublisherRuntime(win);
-      expect(replaceStateCalls).to.deep.equal(['#']);
-      expect(win.location.hash).to.equal('');
+      expect(replaceStateCalls).toEqual(['#']);
+      expect(win.location.hash).toBe('');
 
       await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(toastOpenStub).to.not.have.been.called;
+      expect(toastOpenStub).not.toHaveBeenCalled();
 
       // Body scripts execute and call init() before readystatechange completes.
       api.init({lang: 'de', theme: 'dark'});
@@ -1235,10 +1253,10 @@ describes.realWin('installPublisherRuntime', (env) => {
       win.document.dispatchEvent(new Event('readystatechange'));
       await new Promise((resolve) => setTimeout(resolve, 0));
 
-      expect(toastOpenStub).to.have.been.calledOnce;
-      const toastInstance = toastOpenStub.getCall(0).thisValue;
-      expect(toastInstance.src_).to.include('hl=de');
-      expect(toastInstance.src_).to.include('theme=dark');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      const toastInstance = toastOpenStub.mock.contexts[0];
+      expect(toastInstance.src_).toContain('hl=de');
+      expect(toastInstance.src_).toContain('theme=dark');
     });
   });
 });

@@ -23,16 +23,14 @@ import {AccountCreationRequest, ActionRequest, ActionType, AddPreferredSourceReq
 
 describe('deserialize', () => {
   it('throws if deserialization fails', () => {
-    expect(() => deserialize(['fakeDataType'])).to.throw('Deserialization failed for fakeDataType');
-    expect(() => deserialize()).to.throw(
-      'Deserialization failed for undefined'
-    );
+    expect(() => deserialize(['fakeDataType'])).toThrow('Deserialization failed for fakeDataType');
+    expect(() => deserialize()).toThrow('Deserialization failed for undefined');
   });
 });
 
 describe('getLabel', () => {
   it('gets label from a proto constructor', () => {
-    expect(getLabel(AccountCreationRequest)).to.equal('AccountCreationRequest');
+    expect(getLabel(AccountCreationRequest)).toBe('AccountCreationRequest');
   });
 });
 
@@ -47,33 +45,27 @@ describe('AccountCreationRequest', () => {
     // Verify serialized arrays.
     accountcreationrequestDeserialized = deserialize(
         accountcreationrequest1.toArray(undefined));
-    expect(accountcreationrequestDeserialized.toArray(undefined)).to.deep.equal(
-        accountcreationrequest1.toArray(undefined));
+    expect(accountcreationrequestDeserialized.toArray(undefined)).toEqual(accountcreationrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(accountcreationrequestDeserialized.getComplete()).to.deep.equal(
-        accountcreationrequest1.getComplete());
+    expect(accountcreationrequestDeserialized.getComplete()).toEqual(accountcreationrequest1.getComplete());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     accountcreationrequestDeserialized = deserialize(
         accountcreationrequest1.toArray(true));
-    expect(accountcreationrequestDeserialized.toArray(true)).to.deep.equal(
-        accountcreationrequest1.toArray(true));
+    expect(accountcreationrequestDeserialized.toArray(true)).toEqual(accountcreationrequest1.toArray(true));
 
     // Verify fields.
-    expect(accountcreationrequestDeserialized.getComplete()).to.deep.equal(
-        accountcreationrequest1.getComplete());
+    expect(accountcreationrequestDeserialized.getComplete()).toEqual(accountcreationrequest1.getComplete());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     accountcreationrequestDeserialized = new AccountCreationRequest(accountcreationrequest1.toArray(false), false);
-    expect(accountcreationrequestDeserialized.toArray(false)).to.deep.equal(
-        accountcreationrequest1.toArray(false));
+    expect(accountcreationrequestDeserialized.toArray(false)).toEqual(accountcreationrequest1.toArray(false));
 
     // Verify fields.
-    expect(accountcreationrequestDeserialized.getComplete()).to.deep.equal(
-        accountcreationrequest1.getComplete());
+    expect(accountcreationrequestDeserialized.getComplete()).toEqual(accountcreationrequest1.getComplete());
   });
 });
 
@@ -88,33 +80,27 @@ describe('ActionRequest', () => {
     // Verify serialized arrays.
     actionrequestDeserialized = deserialize(
         actionrequest1.toArray(undefined));
-    expect(actionrequestDeserialized.toArray(undefined)).to.deep.equal(
-        actionrequest1.toArray(undefined));
+    expect(actionrequestDeserialized.toArray(undefined)).toEqual(actionrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(actionrequestDeserialized.getAction()).to.deep.equal(
-        actionrequest1.getAction());
+    expect(actionrequestDeserialized.getAction()).toEqual(actionrequest1.getAction());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     actionrequestDeserialized = deserialize(
         actionrequest1.toArray(true));
-    expect(actionrequestDeserialized.toArray(true)).to.deep.equal(
-        actionrequest1.toArray(true));
+    expect(actionrequestDeserialized.toArray(true)).toEqual(actionrequest1.toArray(true));
 
     // Verify fields.
-    expect(actionrequestDeserialized.getAction()).to.deep.equal(
-        actionrequest1.getAction());
+    expect(actionrequestDeserialized.getAction()).toEqual(actionrequest1.getAction());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     actionrequestDeserialized = new ActionRequest(actionrequest1.toArray(false), false);
-    expect(actionrequestDeserialized.toArray(false)).to.deep.equal(
-        actionrequest1.toArray(false));
+    expect(actionrequestDeserialized.toArray(false)).toEqual(actionrequest1.toArray(false));
 
     // Verify fields.
-    expect(actionrequestDeserialized.getAction()).to.deep.equal(
-        actionrequest1.getAction());
+    expect(actionrequestDeserialized.getAction()).toEqual(actionrequest1.getAction());
   });
 });
 
@@ -129,33 +115,27 @@ describe('AddPreferredSourceRequest', () => {
     // Verify serialized arrays.
     addpreferredsourcerequestDeserialized = deserialize(
         addpreferredsourcerequest1.toArray(undefined));
-    expect(addpreferredsourcerequestDeserialized.toArray(undefined)).to.deep.equal(
-        addpreferredsourcerequest1.toArray(undefined));
+    expect(addpreferredsourcerequestDeserialized.toArray(undefined)).toEqual(addpreferredsourcerequest1.toArray(undefined));
 
     // Verify fields.
-    expect(addpreferredsourcerequestDeserialized.getUnused()).to.deep.equal(
-        addpreferredsourcerequest1.getUnused());
+    expect(addpreferredsourcerequestDeserialized.getUnused()).toEqual(addpreferredsourcerequest1.getUnused());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     addpreferredsourcerequestDeserialized = deserialize(
         addpreferredsourcerequest1.toArray(true));
-    expect(addpreferredsourcerequestDeserialized.toArray(true)).to.deep.equal(
-        addpreferredsourcerequest1.toArray(true));
+    expect(addpreferredsourcerequestDeserialized.toArray(true)).toEqual(addpreferredsourcerequest1.toArray(true));
 
     // Verify fields.
-    expect(addpreferredsourcerequestDeserialized.getUnused()).to.deep.equal(
-        addpreferredsourcerequest1.getUnused());
+    expect(addpreferredsourcerequestDeserialized.getUnused()).toEqual(addpreferredsourcerequest1.getUnused());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     addpreferredsourcerequestDeserialized = new AddPreferredSourceRequest(addpreferredsourcerequest1.toArray(false), false);
-    expect(addpreferredsourcerequestDeserialized.toArray(false)).to.deep.equal(
-        addpreferredsourcerequest1.toArray(false));
+    expect(addpreferredsourcerequestDeserialized.toArray(false)).toEqual(addpreferredsourcerequest1.toArray(false));
 
     // Verify fields.
-    expect(addpreferredsourcerequestDeserialized.getUnused()).to.deep.equal(
-        addpreferredsourcerequest1.getUnused());
+    expect(addpreferredsourcerequestDeserialized.getUnused()).toEqual(addpreferredsourcerequest1.getUnused());
   });
 });
 
@@ -171,39 +151,30 @@ describe('AddPreferredSourceResponse', () => {
     // Verify serialized arrays.
     addpreferredsourceresponseDeserialized = deserialize(
         addpreferredsourceresponse1.toArray(undefined));
-    expect(addpreferredsourceresponseDeserialized.toArray(undefined)).to.deep.equal(
-        addpreferredsourceresponse1.toArray(undefined));
+    expect(addpreferredsourceresponseDeserialized.toArray(undefined)).toEqual(addpreferredsourceresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(addpreferredsourceresponseDeserialized.getStatus()).to.deep.equal(
-        addpreferredsourceresponse1.getStatus());
-    expect(addpreferredsourceresponseDeserialized.getSiteName()).to.deep.equal(
-        addpreferredsourceresponse1.getSiteName());
+    expect(addpreferredsourceresponseDeserialized.getStatus()).toEqual(addpreferredsourceresponse1.getStatus());
+    expect(addpreferredsourceresponseDeserialized.getSiteName()).toEqual(addpreferredsourceresponse1.getSiteName());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     addpreferredsourceresponseDeserialized = deserialize(
         addpreferredsourceresponse1.toArray(true));
-    expect(addpreferredsourceresponseDeserialized.toArray(true)).to.deep.equal(
-        addpreferredsourceresponse1.toArray(true));
+    expect(addpreferredsourceresponseDeserialized.toArray(true)).toEqual(addpreferredsourceresponse1.toArray(true));
 
     // Verify fields.
-    expect(addpreferredsourceresponseDeserialized.getStatus()).to.deep.equal(
-        addpreferredsourceresponse1.getStatus());
-    expect(addpreferredsourceresponseDeserialized.getSiteName()).to.deep.equal(
-        addpreferredsourceresponse1.getSiteName());
+    expect(addpreferredsourceresponseDeserialized.getStatus()).toEqual(addpreferredsourceresponse1.getStatus());
+    expect(addpreferredsourceresponseDeserialized.getSiteName()).toEqual(addpreferredsourceresponse1.getSiteName());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     addpreferredsourceresponseDeserialized = new AddPreferredSourceResponse(addpreferredsourceresponse1.toArray(false), false);
-    expect(addpreferredsourceresponseDeserialized.toArray(false)).to.deep.equal(
-        addpreferredsourceresponse1.toArray(false));
+    expect(addpreferredsourceresponseDeserialized.toArray(false)).toEqual(addpreferredsourceresponse1.toArray(false));
 
     // Verify fields.
-    expect(addpreferredsourceresponseDeserialized.getStatus()).to.deep.equal(
-        addpreferredsourceresponse1.getStatus());
-    expect(addpreferredsourceresponseDeserialized.getSiteName()).to.deep.equal(
-        addpreferredsourceresponse1.getSiteName());
+    expect(addpreferredsourceresponseDeserialized.getStatus()).toEqual(addpreferredsourceresponse1.getStatus());
+    expect(addpreferredsourceresponseDeserialized.getSiteName()).toEqual(addpreferredsourceresponse1.getSiteName());
   });
 });
 
@@ -219,39 +190,30 @@ describe('AlreadySubscribedResponse', () => {
     // Verify serialized arrays.
     alreadysubscribedresponseDeserialized = deserialize(
         alreadysubscribedresponse1.toArray(undefined));
-    expect(alreadysubscribedresponseDeserialized.toArray(undefined)).to.deep.equal(
-        alreadysubscribedresponse1.toArray(undefined));
+    expect(alreadysubscribedresponseDeserialized.toArray(undefined)).toEqual(alreadysubscribedresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(alreadysubscribedresponseDeserialized.getSubscriberOrMember()).to.deep.equal(
-        alreadysubscribedresponse1.getSubscriberOrMember());
-    expect(alreadysubscribedresponseDeserialized.getLinkRequested()).to.deep.equal(
-        alreadysubscribedresponse1.getLinkRequested());
+    expect(alreadysubscribedresponseDeserialized.getSubscriberOrMember()).toEqual(alreadysubscribedresponse1.getSubscriberOrMember());
+    expect(alreadysubscribedresponseDeserialized.getLinkRequested()).toEqual(alreadysubscribedresponse1.getLinkRequested());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     alreadysubscribedresponseDeserialized = deserialize(
         alreadysubscribedresponse1.toArray(true));
-    expect(alreadysubscribedresponseDeserialized.toArray(true)).to.deep.equal(
-        alreadysubscribedresponse1.toArray(true));
+    expect(alreadysubscribedresponseDeserialized.toArray(true)).toEqual(alreadysubscribedresponse1.toArray(true));
 
     // Verify fields.
-    expect(alreadysubscribedresponseDeserialized.getSubscriberOrMember()).to.deep.equal(
-        alreadysubscribedresponse1.getSubscriberOrMember());
-    expect(alreadysubscribedresponseDeserialized.getLinkRequested()).to.deep.equal(
-        alreadysubscribedresponse1.getLinkRequested());
+    expect(alreadysubscribedresponseDeserialized.getSubscriberOrMember()).toEqual(alreadysubscribedresponse1.getSubscriberOrMember());
+    expect(alreadysubscribedresponseDeserialized.getLinkRequested()).toEqual(alreadysubscribedresponse1.getLinkRequested());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     alreadysubscribedresponseDeserialized = new AlreadySubscribedResponse(alreadysubscribedresponse1.toArray(false), false);
-    expect(alreadysubscribedresponseDeserialized.toArray(false)).to.deep.equal(
-        alreadysubscribedresponse1.toArray(false));
+    expect(alreadysubscribedresponseDeserialized.toArray(false)).toEqual(alreadysubscribedresponse1.toArray(false));
 
     // Verify fields.
-    expect(alreadysubscribedresponseDeserialized.getSubscriberOrMember()).to.deep.equal(
-        alreadysubscribedresponse1.getSubscriberOrMember());
-    expect(alreadysubscribedresponseDeserialized.getLinkRequested()).to.deep.equal(
-        alreadysubscribedresponse1.getLinkRequested());
+    expect(alreadysubscribedresponseDeserialized.getSubscriberOrMember()).toEqual(alreadysubscribedresponse1.getSubscriberOrMember());
+    expect(alreadysubscribedresponseDeserialized.getLinkRequested()).toEqual(alreadysubscribedresponse1.getLinkRequested());
   });
 });
 
@@ -296,141 +258,81 @@ describe('AnalyticsContext', () => {
     // Verify serialized arrays.
     analyticscontextDeserialized = deserialize(
         analyticscontext1.toArray(undefined));
-    expect(analyticscontextDeserialized.toArray(undefined)).to.deep.equal(
-        analyticscontext1.toArray(undefined));
+    expect(analyticscontextDeserialized.toArray(undefined)).toEqual(analyticscontext1.toArray(undefined));
 
     // Verify fields.
-    expect(analyticscontextDeserialized.getEmbedderOrigin()).to.deep.equal(
-        analyticscontext1.getEmbedderOrigin());
-    expect(analyticscontextDeserialized.getTransactionId()).to.deep.equal(
-        analyticscontext1.getTransactionId());
-    expect(analyticscontextDeserialized.getReferringOrigin()).to.deep.equal(
-        analyticscontext1.getReferringOrigin());
-    expect(analyticscontextDeserialized.getUtmSource()).to.deep.equal(
-        analyticscontext1.getUtmSource());
-    expect(analyticscontextDeserialized.getUtmCampaign()).to.deep.equal(
-        analyticscontext1.getUtmCampaign());
-    expect(analyticscontextDeserialized.getUtmMedium()).to.deep.equal(
-        analyticscontext1.getUtmMedium());
-    expect(analyticscontextDeserialized.getSku()).to.deep.equal(
-        analyticscontext1.getSku());
-    expect(analyticscontextDeserialized.getReadyToPay()).to.deep.equal(
-        analyticscontext1.getReadyToPay());
-    expect(analyticscontextDeserialized.getLabelList()).to.deep.equal(
-        analyticscontext1.getLabelList());
-    expect(analyticscontextDeserialized.getClientVersion()).to.deep.equal(
-        analyticscontext1.getClientVersion());
-    expect(analyticscontextDeserialized.getUrl()).to.deep.equal(
-        analyticscontext1.getUrl());
-    expect(analyticscontextDeserialized.getClientTimestamp()).to.deep.equal(
-        analyticscontext1.getClientTimestamp());
-    expect(analyticscontextDeserialized.getReaderSurfaceType()).to.deep.equal(
-        analyticscontext1.getReaderSurfaceType());
-    expect(analyticscontextDeserialized.getIntegrationVersion()).to.deep.equal(
-        analyticscontext1.getIntegrationVersion());
-    expect(analyticscontextDeserialized.getPageLoadBeginTimestamp()).to.deep.equal(
-        analyticscontext1.getPageLoadBeginTimestamp());
-    expect(analyticscontextDeserialized.getLoadEventStartDelay()).to.deep.equal(
-        analyticscontext1.getLoadEventStartDelay());
-    expect(analyticscontextDeserialized.getRuntimeCreationTimestamp()).to.deep.equal(
-        analyticscontext1.getRuntimeCreationTimestamp());
-    expect(analyticscontextDeserialized.getIsLockedContent()).to.deep.equal(
-        analyticscontext1.getIsLockedContent());
-    expect(analyticscontextDeserialized.getUrlFromMarkup()).to.deep.equal(
-        analyticscontext1.getUrlFromMarkup());
+    expect(analyticscontextDeserialized.getEmbedderOrigin()).toEqual(analyticscontext1.getEmbedderOrigin());
+    expect(analyticscontextDeserialized.getTransactionId()).toEqual(analyticscontext1.getTransactionId());
+    expect(analyticscontextDeserialized.getReferringOrigin()).toEqual(analyticscontext1.getReferringOrigin());
+    expect(analyticscontextDeserialized.getUtmSource()).toEqual(analyticscontext1.getUtmSource());
+    expect(analyticscontextDeserialized.getUtmCampaign()).toEqual(analyticscontext1.getUtmCampaign());
+    expect(analyticscontextDeserialized.getUtmMedium()).toEqual(analyticscontext1.getUtmMedium());
+    expect(analyticscontextDeserialized.getSku()).toEqual(analyticscontext1.getSku());
+    expect(analyticscontextDeserialized.getReadyToPay()).toEqual(analyticscontext1.getReadyToPay());
+    expect(analyticscontextDeserialized.getLabelList()).toEqual(analyticscontext1.getLabelList());
+    expect(analyticscontextDeserialized.getClientVersion()).toEqual(analyticscontext1.getClientVersion());
+    expect(analyticscontextDeserialized.getUrl()).toEqual(analyticscontext1.getUrl());
+    expect(analyticscontextDeserialized.getClientTimestamp()).toEqual(analyticscontext1.getClientTimestamp());
+    expect(analyticscontextDeserialized.getReaderSurfaceType()).toEqual(analyticscontext1.getReaderSurfaceType());
+    expect(analyticscontextDeserialized.getIntegrationVersion()).toEqual(analyticscontext1.getIntegrationVersion());
+    expect(analyticscontextDeserialized.getPageLoadBeginTimestamp()).toEqual(analyticscontext1.getPageLoadBeginTimestamp());
+    expect(analyticscontextDeserialized.getLoadEventStartDelay()).toEqual(analyticscontext1.getLoadEventStartDelay());
+    expect(analyticscontextDeserialized.getRuntimeCreationTimestamp()).toEqual(analyticscontext1.getRuntimeCreationTimestamp());
+    expect(analyticscontextDeserialized.getIsLockedContent()).toEqual(analyticscontext1.getIsLockedContent());
+    expect(analyticscontextDeserialized.getUrlFromMarkup()).toEqual(analyticscontext1.getUrlFromMarkup());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     analyticscontextDeserialized = deserialize(
         analyticscontext1.toArray(true));
-    expect(analyticscontextDeserialized.toArray(true)).to.deep.equal(
-        analyticscontext1.toArray(true));
+    expect(analyticscontextDeserialized.toArray(true)).toEqual(analyticscontext1.toArray(true));
 
     // Verify fields.
-    expect(analyticscontextDeserialized.getEmbedderOrigin()).to.deep.equal(
-        analyticscontext1.getEmbedderOrigin());
-    expect(analyticscontextDeserialized.getTransactionId()).to.deep.equal(
-        analyticscontext1.getTransactionId());
-    expect(analyticscontextDeserialized.getReferringOrigin()).to.deep.equal(
-        analyticscontext1.getReferringOrigin());
-    expect(analyticscontextDeserialized.getUtmSource()).to.deep.equal(
-        analyticscontext1.getUtmSource());
-    expect(analyticscontextDeserialized.getUtmCampaign()).to.deep.equal(
-        analyticscontext1.getUtmCampaign());
-    expect(analyticscontextDeserialized.getUtmMedium()).to.deep.equal(
-        analyticscontext1.getUtmMedium());
-    expect(analyticscontextDeserialized.getSku()).to.deep.equal(
-        analyticscontext1.getSku());
-    expect(analyticscontextDeserialized.getReadyToPay()).to.deep.equal(
-        analyticscontext1.getReadyToPay());
-    expect(analyticscontextDeserialized.getLabelList()).to.deep.equal(
-        analyticscontext1.getLabelList());
-    expect(analyticscontextDeserialized.getClientVersion()).to.deep.equal(
-        analyticscontext1.getClientVersion());
-    expect(analyticscontextDeserialized.getUrl()).to.deep.equal(
-        analyticscontext1.getUrl());
-    expect(analyticscontextDeserialized.getClientTimestamp()).to.deep.equal(
-        analyticscontext1.getClientTimestamp());
-    expect(analyticscontextDeserialized.getReaderSurfaceType()).to.deep.equal(
-        analyticscontext1.getReaderSurfaceType());
-    expect(analyticscontextDeserialized.getIntegrationVersion()).to.deep.equal(
-        analyticscontext1.getIntegrationVersion());
-    expect(analyticscontextDeserialized.getPageLoadBeginTimestamp()).to.deep.equal(
-        analyticscontext1.getPageLoadBeginTimestamp());
-    expect(analyticscontextDeserialized.getLoadEventStartDelay()).to.deep.equal(
-        analyticscontext1.getLoadEventStartDelay());
-    expect(analyticscontextDeserialized.getRuntimeCreationTimestamp()).to.deep.equal(
-        analyticscontext1.getRuntimeCreationTimestamp());
-    expect(analyticscontextDeserialized.getIsLockedContent()).to.deep.equal(
-        analyticscontext1.getIsLockedContent());
-    expect(analyticscontextDeserialized.getUrlFromMarkup()).to.deep.equal(
-        analyticscontext1.getUrlFromMarkup());
+    expect(analyticscontextDeserialized.getEmbedderOrigin()).toEqual(analyticscontext1.getEmbedderOrigin());
+    expect(analyticscontextDeserialized.getTransactionId()).toEqual(analyticscontext1.getTransactionId());
+    expect(analyticscontextDeserialized.getReferringOrigin()).toEqual(analyticscontext1.getReferringOrigin());
+    expect(analyticscontextDeserialized.getUtmSource()).toEqual(analyticscontext1.getUtmSource());
+    expect(analyticscontextDeserialized.getUtmCampaign()).toEqual(analyticscontext1.getUtmCampaign());
+    expect(analyticscontextDeserialized.getUtmMedium()).toEqual(analyticscontext1.getUtmMedium());
+    expect(analyticscontextDeserialized.getSku()).toEqual(analyticscontext1.getSku());
+    expect(analyticscontextDeserialized.getReadyToPay()).toEqual(analyticscontext1.getReadyToPay());
+    expect(analyticscontextDeserialized.getLabelList()).toEqual(analyticscontext1.getLabelList());
+    expect(analyticscontextDeserialized.getClientVersion()).toEqual(analyticscontext1.getClientVersion());
+    expect(analyticscontextDeserialized.getUrl()).toEqual(analyticscontext1.getUrl());
+    expect(analyticscontextDeserialized.getClientTimestamp()).toEqual(analyticscontext1.getClientTimestamp());
+    expect(analyticscontextDeserialized.getReaderSurfaceType()).toEqual(analyticscontext1.getReaderSurfaceType());
+    expect(analyticscontextDeserialized.getIntegrationVersion()).toEqual(analyticscontext1.getIntegrationVersion());
+    expect(analyticscontextDeserialized.getPageLoadBeginTimestamp()).toEqual(analyticscontext1.getPageLoadBeginTimestamp());
+    expect(analyticscontextDeserialized.getLoadEventStartDelay()).toEqual(analyticscontext1.getLoadEventStartDelay());
+    expect(analyticscontextDeserialized.getRuntimeCreationTimestamp()).toEqual(analyticscontext1.getRuntimeCreationTimestamp());
+    expect(analyticscontextDeserialized.getIsLockedContent()).toEqual(analyticscontext1.getIsLockedContent());
+    expect(analyticscontextDeserialized.getUrlFromMarkup()).toEqual(analyticscontext1.getUrlFromMarkup());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     analyticscontextDeserialized = new AnalyticsContext(analyticscontext1.toArray(false), false);
-    expect(analyticscontextDeserialized.toArray(false)).to.deep.equal(
-        analyticscontext1.toArray(false));
+    expect(analyticscontextDeserialized.toArray(false)).toEqual(analyticscontext1.toArray(false));
 
     // Verify fields.
-    expect(analyticscontextDeserialized.getEmbedderOrigin()).to.deep.equal(
-        analyticscontext1.getEmbedderOrigin());
-    expect(analyticscontextDeserialized.getTransactionId()).to.deep.equal(
-        analyticscontext1.getTransactionId());
-    expect(analyticscontextDeserialized.getReferringOrigin()).to.deep.equal(
-        analyticscontext1.getReferringOrigin());
-    expect(analyticscontextDeserialized.getUtmSource()).to.deep.equal(
-        analyticscontext1.getUtmSource());
-    expect(analyticscontextDeserialized.getUtmCampaign()).to.deep.equal(
-        analyticscontext1.getUtmCampaign());
-    expect(analyticscontextDeserialized.getUtmMedium()).to.deep.equal(
-        analyticscontext1.getUtmMedium());
-    expect(analyticscontextDeserialized.getSku()).to.deep.equal(
-        analyticscontext1.getSku());
-    expect(analyticscontextDeserialized.getReadyToPay()).to.deep.equal(
-        analyticscontext1.getReadyToPay());
-    expect(analyticscontextDeserialized.getLabelList()).to.deep.equal(
-        analyticscontext1.getLabelList());
-    expect(analyticscontextDeserialized.getClientVersion()).to.deep.equal(
-        analyticscontext1.getClientVersion());
-    expect(analyticscontextDeserialized.getUrl()).to.deep.equal(
-        analyticscontext1.getUrl());
-    expect(analyticscontextDeserialized.getClientTimestamp()).to.deep.equal(
-        analyticscontext1.getClientTimestamp());
-    expect(analyticscontextDeserialized.getReaderSurfaceType()).to.deep.equal(
-        analyticscontext1.getReaderSurfaceType());
-    expect(analyticscontextDeserialized.getIntegrationVersion()).to.deep.equal(
-        analyticscontext1.getIntegrationVersion());
-    expect(analyticscontextDeserialized.getPageLoadBeginTimestamp()).to.deep.equal(
-        analyticscontext1.getPageLoadBeginTimestamp());
-    expect(analyticscontextDeserialized.getLoadEventStartDelay()).to.deep.equal(
-        analyticscontext1.getLoadEventStartDelay());
-    expect(analyticscontextDeserialized.getRuntimeCreationTimestamp()).to.deep.equal(
-        analyticscontext1.getRuntimeCreationTimestamp());
-    expect(analyticscontextDeserialized.getIsLockedContent()).to.deep.equal(
-        analyticscontext1.getIsLockedContent());
-    expect(analyticscontextDeserialized.getUrlFromMarkup()).to.deep.equal(
-        analyticscontext1.getUrlFromMarkup());
+    expect(analyticscontextDeserialized.getEmbedderOrigin()).toEqual(analyticscontext1.getEmbedderOrigin());
+    expect(analyticscontextDeserialized.getTransactionId()).toEqual(analyticscontext1.getTransactionId());
+    expect(analyticscontextDeserialized.getReferringOrigin()).toEqual(analyticscontext1.getReferringOrigin());
+    expect(analyticscontextDeserialized.getUtmSource()).toEqual(analyticscontext1.getUtmSource());
+    expect(analyticscontextDeserialized.getUtmCampaign()).toEqual(analyticscontext1.getUtmCampaign());
+    expect(analyticscontextDeserialized.getUtmMedium()).toEqual(analyticscontext1.getUtmMedium());
+    expect(analyticscontextDeserialized.getSku()).toEqual(analyticscontext1.getSku());
+    expect(analyticscontextDeserialized.getReadyToPay()).toEqual(analyticscontext1.getReadyToPay());
+    expect(analyticscontextDeserialized.getLabelList()).toEqual(analyticscontext1.getLabelList());
+    expect(analyticscontextDeserialized.getClientVersion()).toEqual(analyticscontext1.getClientVersion());
+    expect(analyticscontextDeserialized.getUrl()).toEqual(analyticscontext1.getUrl());
+    expect(analyticscontextDeserialized.getClientTimestamp()).toEqual(analyticscontext1.getClientTimestamp());
+    expect(analyticscontextDeserialized.getReaderSurfaceType()).toEqual(analyticscontext1.getReaderSurfaceType());
+    expect(analyticscontextDeserialized.getIntegrationVersion()).toEqual(analyticscontext1.getIntegrationVersion());
+    expect(analyticscontextDeserialized.getPageLoadBeginTimestamp()).toEqual(analyticscontext1.getPageLoadBeginTimestamp());
+    expect(analyticscontextDeserialized.getLoadEventStartDelay()).toEqual(analyticscontext1.getLoadEventStartDelay());
+    expect(analyticscontextDeserialized.getRuntimeCreationTimestamp()).toEqual(analyticscontext1.getRuntimeCreationTimestamp());
+    expect(analyticscontextDeserialized.getIsLockedContent()).toEqual(analyticscontext1.getIsLockedContent());
+    expect(analyticscontextDeserialized.getUrlFromMarkup()).toEqual(analyticscontext1.getUrlFromMarkup());
   });
 });
 
@@ -447,45 +349,33 @@ describe('AnalyticsEventMeta', () => {
     // Verify serialized arrays.
     analyticseventmetaDeserialized = deserialize(
         analyticseventmeta1.toArray(undefined));
-    expect(analyticseventmetaDeserialized.toArray(undefined)).to.deep.equal(
-        analyticseventmeta1.toArray(undefined));
+    expect(analyticseventmetaDeserialized.toArray(undefined)).toEqual(analyticseventmeta1.toArray(undefined));
 
     // Verify fields.
-    expect(analyticseventmetaDeserialized.getEventOriginator()).to.deep.equal(
-        analyticseventmeta1.getEventOriginator());
-    expect(analyticseventmetaDeserialized.getIsFromUserAction()).to.deep.equal(
-        analyticseventmeta1.getIsFromUserAction());
-    expect(analyticseventmetaDeserialized.getConfigurationId()).to.deep.equal(
-        analyticseventmeta1.getConfigurationId());
+    expect(analyticseventmetaDeserialized.getEventOriginator()).toEqual(analyticseventmeta1.getEventOriginator());
+    expect(analyticseventmetaDeserialized.getIsFromUserAction()).toEqual(analyticseventmeta1.getIsFromUserAction());
+    expect(analyticseventmetaDeserialized.getConfigurationId()).toEqual(analyticseventmeta1.getConfigurationId());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     analyticseventmetaDeserialized = deserialize(
         analyticseventmeta1.toArray(true));
-    expect(analyticseventmetaDeserialized.toArray(true)).to.deep.equal(
-        analyticseventmeta1.toArray(true));
+    expect(analyticseventmetaDeserialized.toArray(true)).toEqual(analyticseventmeta1.toArray(true));
 
     // Verify fields.
-    expect(analyticseventmetaDeserialized.getEventOriginator()).to.deep.equal(
-        analyticseventmeta1.getEventOriginator());
-    expect(analyticseventmetaDeserialized.getIsFromUserAction()).to.deep.equal(
-        analyticseventmeta1.getIsFromUserAction());
-    expect(analyticseventmetaDeserialized.getConfigurationId()).to.deep.equal(
-        analyticseventmeta1.getConfigurationId());
+    expect(analyticseventmetaDeserialized.getEventOriginator()).toEqual(analyticseventmeta1.getEventOriginator());
+    expect(analyticseventmetaDeserialized.getIsFromUserAction()).toEqual(analyticseventmeta1.getIsFromUserAction());
+    expect(analyticseventmetaDeserialized.getConfigurationId()).toEqual(analyticseventmeta1.getConfigurationId());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     analyticseventmetaDeserialized = new AnalyticsEventMeta(analyticseventmeta1.toArray(false), false);
-    expect(analyticseventmetaDeserialized.toArray(false)).to.deep.equal(
-        analyticseventmeta1.toArray(false));
+    expect(analyticseventmetaDeserialized.toArray(false)).toEqual(analyticseventmeta1.toArray(false));
 
     // Verify fields.
-    expect(analyticseventmetaDeserialized.getEventOriginator()).to.deep.equal(
-        analyticseventmeta1.getEventOriginator());
-    expect(analyticseventmetaDeserialized.getIsFromUserAction()).to.deep.equal(
-        analyticseventmeta1.getIsFromUserAction());
-    expect(analyticseventmetaDeserialized.getConfigurationId()).to.deep.equal(
-        analyticseventmeta1.getConfigurationId());
+    expect(analyticseventmetaDeserialized.getEventOriginator()).toEqual(analyticseventmeta1.getEventOriginator());
+    expect(analyticseventmetaDeserialized.getIsFromUserAction()).toEqual(analyticseventmeta1.getIsFromUserAction());
+    expect(analyticseventmetaDeserialized.getConfigurationId()).toEqual(analyticseventmeta1.getConfigurationId());
   });
 });
 
@@ -562,51 +452,36 @@ describe('AnalyticsRequest', () => {
     // Verify serialized arrays.
     analyticsrequestDeserialized = deserialize(
         analyticsrequest1.toArray(undefined));
-    expect(analyticsrequestDeserialized.toArray(undefined)).to.deep.equal(
-        analyticsrequest1.toArray(undefined));
+    expect(analyticsrequestDeserialized.toArray(undefined)).toEqual(analyticsrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(analyticsrequestDeserialized.getContext()).to.deep.equal(
-        analyticsrequest1.getContext());
-    expect(analyticsrequestDeserialized.getEvent()).to.deep.equal(
-        analyticsrequest1.getEvent());
-    expect(analyticsrequestDeserialized.getMeta()).to.deep.equal(
-        analyticsrequest1.getMeta());
-    expect(analyticsrequestDeserialized.getParams()).to.deep.equal(
-        analyticsrequest1.getParams());
+    expect(analyticsrequestDeserialized.getContext()).toEqual(analyticsrequest1.getContext());
+    expect(analyticsrequestDeserialized.getEvent()).toEqual(analyticsrequest1.getEvent());
+    expect(analyticsrequestDeserialized.getMeta()).toEqual(analyticsrequest1.getMeta());
+    expect(analyticsrequestDeserialized.getParams()).toEqual(analyticsrequest1.getParams());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     analyticsrequestDeserialized = deserialize(
         analyticsrequest1.toArray(true));
-    expect(analyticsrequestDeserialized.toArray(true)).to.deep.equal(
-        analyticsrequest1.toArray(true));
+    expect(analyticsrequestDeserialized.toArray(true)).toEqual(analyticsrequest1.toArray(true));
 
     // Verify fields.
-    expect(analyticsrequestDeserialized.getContext()).to.deep.equal(
-        analyticsrequest1.getContext());
-    expect(analyticsrequestDeserialized.getEvent()).to.deep.equal(
-        analyticsrequest1.getEvent());
-    expect(analyticsrequestDeserialized.getMeta()).to.deep.equal(
-        analyticsrequest1.getMeta());
-    expect(analyticsrequestDeserialized.getParams()).to.deep.equal(
-        analyticsrequest1.getParams());
+    expect(analyticsrequestDeserialized.getContext()).toEqual(analyticsrequest1.getContext());
+    expect(analyticsrequestDeserialized.getEvent()).toEqual(analyticsrequest1.getEvent());
+    expect(analyticsrequestDeserialized.getMeta()).toEqual(analyticsrequest1.getMeta());
+    expect(analyticsrequestDeserialized.getParams()).toEqual(analyticsrequest1.getParams());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     analyticsrequestDeserialized = new AnalyticsRequest(analyticsrequest1.toArray(false), false);
-    expect(analyticsrequestDeserialized.toArray(false)).to.deep.equal(
-        analyticsrequest1.toArray(false));
+    expect(analyticsrequestDeserialized.toArray(false)).toEqual(analyticsrequest1.toArray(false));
 
     // Verify fields.
-    expect(analyticsrequestDeserialized.getContext()).to.deep.equal(
-        analyticsrequest1.getContext());
-    expect(analyticsrequestDeserialized.getEvent()).to.deep.equal(
-        analyticsrequest1.getEvent());
-    expect(analyticsrequestDeserialized.getMeta()).to.deep.equal(
-        analyticsrequest1.getMeta());
-    expect(analyticsrequestDeserialized.getParams()).to.deep.equal(
-        analyticsrequest1.getParams());
+    expect(analyticsrequestDeserialized.getContext()).toEqual(analyticsrequest1.getContext());
+    expect(analyticsrequestDeserialized.getEvent()).toEqual(analyticsrequest1.getEvent());
+    expect(analyticsrequestDeserialized.getMeta()).toEqual(analyticsrequest1.getMeta());
+    expect(analyticsrequestDeserialized.getParams()).toEqual(analyticsrequest1.getParams());
   });
 });
 
@@ -621,33 +496,27 @@ describe('AudienceActivityClientLogsRequest', () => {
     // Verify serialized arrays.
     audienceactivityclientlogsrequestDeserialized = deserialize(
         audienceactivityclientlogsrequest1.toArray(undefined));
-    expect(audienceactivityclientlogsrequestDeserialized.toArray(undefined)).to.deep.equal(
-        audienceactivityclientlogsrequest1.toArray(undefined));
+    expect(audienceactivityclientlogsrequestDeserialized.toArray(undefined)).toEqual(audienceactivityclientlogsrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(audienceactivityclientlogsrequestDeserialized.getEvent()).to.deep.equal(
-        audienceactivityclientlogsrequest1.getEvent());
+    expect(audienceactivityclientlogsrequestDeserialized.getEvent()).toEqual(audienceactivityclientlogsrequest1.getEvent());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     audienceactivityclientlogsrequestDeserialized = deserialize(
         audienceactivityclientlogsrequest1.toArray(true));
-    expect(audienceactivityclientlogsrequestDeserialized.toArray(true)).to.deep.equal(
-        audienceactivityclientlogsrequest1.toArray(true));
+    expect(audienceactivityclientlogsrequestDeserialized.toArray(true)).toEqual(audienceactivityclientlogsrequest1.toArray(true));
 
     // Verify fields.
-    expect(audienceactivityclientlogsrequestDeserialized.getEvent()).to.deep.equal(
-        audienceactivityclientlogsrequest1.getEvent());
+    expect(audienceactivityclientlogsrequestDeserialized.getEvent()).toEqual(audienceactivityclientlogsrequest1.getEvent());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     audienceactivityclientlogsrequestDeserialized = new AudienceActivityClientLogsRequest(audienceactivityclientlogsrequest1.toArray(false), false);
-    expect(audienceactivityclientlogsrequestDeserialized.toArray(false)).to.deep.equal(
-        audienceactivityclientlogsrequest1.toArray(false));
+    expect(audienceactivityclientlogsrequestDeserialized.toArray(false)).toEqual(audienceactivityclientlogsrequest1.toArray(false));
 
     // Verify fields.
-    expect(audienceactivityclientlogsrequestDeserialized.getEvent()).to.deep.equal(
-        audienceactivityclientlogsrequest1.getEvent());
+    expect(audienceactivityclientlogsrequestDeserialized.getEvent()).toEqual(audienceactivityclientlogsrequest1.getEvent());
   });
 });
 
@@ -662,33 +531,27 @@ describe('CloseWindowRequest', () => {
     // Verify serialized arrays.
     closewindowrequestDeserialized = deserialize(
         closewindowrequest1.toArray(undefined));
-    expect(closewindowrequestDeserialized.toArray(undefined)).to.deep.equal(
-        closewindowrequest1.toArray(undefined));
+    expect(closewindowrequestDeserialized.toArray(undefined)).toEqual(closewindowrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(closewindowrequestDeserialized.getUnused()).to.deep.equal(
-        closewindowrequest1.getUnused());
+    expect(closewindowrequestDeserialized.getUnused()).toEqual(closewindowrequest1.getUnused());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     closewindowrequestDeserialized = deserialize(
         closewindowrequest1.toArray(true));
-    expect(closewindowrequestDeserialized.toArray(true)).to.deep.equal(
-        closewindowrequest1.toArray(true));
+    expect(closewindowrequestDeserialized.toArray(true)).toEqual(closewindowrequest1.toArray(true));
 
     // Verify fields.
-    expect(closewindowrequestDeserialized.getUnused()).to.deep.equal(
-        closewindowrequest1.getUnused());
+    expect(closewindowrequestDeserialized.getUnused()).toEqual(closewindowrequest1.getUnused());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     closewindowrequestDeserialized = new CloseWindowRequest(closewindowrequest1.toArray(false), false);
-    expect(closewindowrequestDeserialized.toArray(false)).to.deep.equal(
-        closewindowrequest1.toArray(false));
+    expect(closewindowrequestDeserialized.toArray(false)).toEqual(closewindowrequest1.toArray(false));
 
     // Verify fields.
-    expect(closewindowrequestDeserialized.getUnused()).to.deep.equal(
-        closewindowrequest1.getUnused());
+    expect(closewindowrequestDeserialized.getUnused()).toEqual(closewindowrequest1.getUnused());
   });
 });
 
@@ -710,75 +573,48 @@ describe('CompleteAudienceActionResponse', () => {
     // Verify serialized arrays.
     completeaudienceactionresponseDeserialized = deserialize(
         completeaudienceactionresponse1.toArray(undefined));
-    expect(completeaudienceactionresponseDeserialized.toArray(undefined)).to.deep.equal(
-        completeaudienceactionresponse1.toArray(undefined));
+    expect(completeaudienceactionresponseDeserialized.toArray(undefined)).toEqual(completeaudienceactionresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(completeaudienceactionresponseDeserialized.getSwgUserToken()).to.deep.equal(
-        completeaudienceactionresponse1.getSwgUserToken());
-    expect(completeaudienceactionresponseDeserialized.getActionCompleted()).to.deep.equal(
-        completeaudienceactionresponse1.getActionCompleted());
-    expect(completeaudienceactionresponseDeserialized.getUserEmail()).to.deep.equal(
-        completeaudienceactionresponse1.getUserEmail());
-    expect(completeaudienceactionresponseDeserialized.getAlreadyCompleted()).to.deep.equal(
-        completeaudienceactionresponse1.getAlreadyCompleted());
-    expect(completeaudienceactionresponseDeserialized.getDisplayName()).to.deep.equal(
-        completeaudienceactionresponse1.getDisplayName());
-    expect(completeaudienceactionresponseDeserialized.getGivenName()).to.deep.equal(
-        completeaudienceactionresponse1.getGivenName());
-    expect(completeaudienceactionresponseDeserialized.getFamilyName()).to.deep.equal(
-        completeaudienceactionresponse1.getFamilyName());
-    expect(completeaudienceactionresponseDeserialized.getTermsAndConditionsConsent()).to.deep.equal(
-        completeaudienceactionresponse1.getTermsAndConditionsConsent());
+    expect(completeaudienceactionresponseDeserialized.getSwgUserToken()).toEqual(completeaudienceactionresponse1.getSwgUserToken());
+    expect(completeaudienceactionresponseDeserialized.getActionCompleted()).toEqual(completeaudienceactionresponse1.getActionCompleted());
+    expect(completeaudienceactionresponseDeserialized.getUserEmail()).toEqual(completeaudienceactionresponse1.getUserEmail());
+    expect(completeaudienceactionresponseDeserialized.getAlreadyCompleted()).toEqual(completeaudienceactionresponse1.getAlreadyCompleted());
+    expect(completeaudienceactionresponseDeserialized.getDisplayName()).toEqual(completeaudienceactionresponse1.getDisplayName());
+    expect(completeaudienceactionresponseDeserialized.getGivenName()).toEqual(completeaudienceactionresponse1.getGivenName());
+    expect(completeaudienceactionresponseDeserialized.getFamilyName()).toEqual(completeaudienceactionresponse1.getFamilyName());
+    expect(completeaudienceactionresponseDeserialized.getTermsAndConditionsConsent()).toEqual(completeaudienceactionresponse1.getTermsAndConditionsConsent());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     completeaudienceactionresponseDeserialized = deserialize(
         completeaudienceactionresponse1.toArray(true));
-    expect(completeaudienceactionresponseDeserialized.toArray(true)).to.deep.equal(
-        completeaudienceactionresponse1.toArray(true));
+    expect(completeaudienceactionresponseDeserialized.toArray(true)).toEqual(completeaudienceactionresponse1.toArray(true));
 
     // Verify fields.
-    expect(completeaudienceactionresponseDeserialized.getSwgUserToken()).to.deep.equal(
-        completeaudienceactionresponse1.getSwgUserToken());
-    expect(completeaudienceactionresponseDeserialized.getActionCompleted()).to.deep.equal(
-        completeaudienceactionresponse1.getActionCompleted());
-    expect(completeaudienceactionresponseDeserialized.getUserEmail()).to.deep.equal(
-        completeaudienceactionresponse1.getUserEmail());
-    expect(completeaudienceactionresponseDeserialized.getAlreadyCompleted()).to.deep.equal(
-        completeaudienceactionresponse1.getAlreadyCompleted());
-    expect(completeaudienceactionresponseDeserialized.getDisplayName()).to.deep.equal(
-        completeaudienceactionresponse1.getDisplayName());
-    expect(completeaudienceactionresponseDeserialized.getGivenName()).to.deep.equal(
-        completeaudienceactionresponse1.getGivenName());
-    expect(completeaudienceactionresponseDeserialized.getFamilyName()).to.deep.equal(
-        completeaudienceactionresponse1.getFamilyName());
-    expect(completeaudienceactionresponseDeserialized.getTermsAndConditionsConsent()).to.deep.equal(
-        completeaudienceactionresponse1.getTermsAndConditionsConsent());
+    expect(completeaudienceactionresponseDeserialized.getSwgUserToken()).toEqual(completeaudienceactionresponse1.getSwgUserToken());
+    expect(completeaudienceactionresponseDeserialized.getActionCompleted()).toEqual(completeaudienceactionresponse1.getActionCompleted());
+    expect(completeaudienceactionresponseDeserialized.getUserEmail()).toEqual(completeaudienceactionresponse1.getUserEmail());
+    expect(completeaudienceactionresponseDeserialized.getAlreadyCompleted()).toEqual(completeaudienceactionresponse1.getAlreadyCompleted());
+    expect(completeaudienceactionresponseDeserialized.getDisplayName()).toEqual(completeaudienceactionresponse1.getDisplayName());
+    expect(completeaudienceactionresponseDeserialized.getGivenName()).toEqual(completeaudienceactionresponse1.getGivenName());
+    expect(completeaudienceactionresponseDeserialized.getFamilyName()).toEqual(completeaudienceactionresponse1.getFamilyName());
+    expect(completeaudienceactionresponseDeserialized.getTermsAndConditionsConsent()).toEqual(completeaudienceactionresponse1.getTermsAndConditionsConsent());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     completeaudienceactionresponseDeserialized = new CompleteAudienceActionResponse(completeaudienceactionresponse1.toArray(false), false);
-    expect(completeaudienceactionresponseDeserialized.toArray(false)).to.deep.equal(
-        completeaudienceactionresponse1.toArray(false));
+    expect(completeaudienceactionresponseDeserialized.toArray(false)).toEqual(completeaudienceactionresponse1.toArray(false));
 
     // Verify fields.
-    expect(completeaudienceactionresponseDeserialized.getSwgUserToken()).to.deep.equal(
-        completeaudienceactionresponse1.getSwgUserToken());
-    expect(completeaudienceactionresponseDeserialized.getActionCompleted()).to.deep.equal(
-        completeaudienceactionresponse1.getActionCompleted());
-    expect(completeaudienceactionresponseDeserialized.getUserEmail()).to.deep.equal(
-        completeaudienceactionresponse1.getUserEmail());
-    expect(completeaudienceactionresponseDeserialized.getAlreadyCompleted()).to.deep.equal(
-        completeaudienceactionresponse1.getAlreadyCompleted());
-    expect(completeaudienceactionresponseDeserialized.getDisplayName()).to.deep.equal(
-        completeaudienceactionresponse1.getDisplayName());
-    expect(completeaudienceactionresponseDeserialized.getGivenName()).to.deep.equal(
-        completeaudienceactionresponse1.getGivenName());
-    expect(completeaudienceactionresponseDeserialized.getFamilyName()).to.deep.equal(
-        completeaudienceactionresponse1.getFamilyName());
-    expect(completeaudienceactionresponseDeserialized.getTermsAndConditionsConsent()).to.deep.equal(
-        completeaudienceactionresponse1.getTermsAndConditionsConsent());
+    expect(completeaudienceactionresponseDeserialized.getSwgUserToken()).toEqual(completeaudienceactionresponse1.getSwgUserToken());
+    expect(completeaudienceactionresponseDeserialized.getActionCompleted()).toEqual(completeaudienceactionresponse1.getActionCompleted());
+    expect(completeaudienceactionresponseDeserialized.getUserEmail()).toEqual(completeaudienceactionresponse1.getUserEmail());
+    expect(completeaudienceactionresponseDeserialized.getAlreadyCompleted()).toEqual(completeaudienceactionresponse1.getAlreadyCompleted());
+    expect(completeaudienceactionresponseDeserialized.getDisplayName()).toEqual(completeaudienceactionresponse1.getDisplayName());
+    expect(completeaudienceactionresponseDeserialized.getGivenName()).toEqual(completeaudienceactionresponse1.getGivenName());
+    expect(completeaudienceactionresponseDeserialized.getFamilyName()).toEqual(completeaudienceactionresponse1.getFamilyName());
+    expect(completeaudienceactionresponseDeserialized.getTermsAndConditionsConsent()).toEqual(completeaudienceactionresponse1.getTermsAndConditionsConsent());
   });
 });
 
@@ -794,39 +630,30 @@ describe('Duration', () => {
     // Verify serialized arrays.
     durationDeserialized = deserialize(
         duration1.toArray(undefined));
-    expect(durationDeserialized.toArray(undefined)).to.deep.equal(
-        duration1.toArray(undefined));
+    expect(durationDeserialized.toArray(undefined)).toEqual(duration1.toArray(undefined));
 
     // Verify fields.
-    expect(durationDeserialized.getSeconds()).to.deep.equal(
-        duration1.getSeconds());
-    expect(durationDeserialized.getNanos()).to.deep.equal(
-        duration1.getNanos());
+    expect(durationDeserialized.getSeconds()).toEqual(duration1.getSeconds());
+    expect(durationDeserialized.getNanos()).toEqual(duration1.getNanos());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     durationDeserialized = deserialize(
         duration1.toArray(true));
-    expect(durationDeserialized.toArray(true)).to.deep.equal(
-        duration1.toArray(true));
+    expect(durationDeserialized.toArray(true)).toEqual(duration1.toArray(true));
 
     // Verify fields.
-    expect(durationDeserialized.getSeconds()).to.deep.equal(
-        duration1.getSeconds());
-    expect(durationDeserialized.getNanos()).to.deep.equal(
-        duration1.getNanos());
+    expect(durationDeserialized.getSeconds()).toEqual(duration1.getSeconds());
+    expect(durationDeserialized.getNanos()).toEqual(duration1.getNanos());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     durationDeserialized = new Duration(duration1.toArray(false), false);
-    expect(durationDeserialized.toArray(false)).to.deep.equal(
-        duration1.toArray(false));
+    expect(durationDeserialized.toArray(false)).toEqual(duration1.toArray(false));
 
     // Verify fields.
-    expect(durationDeserialized.getSeconds()).to.deep.equal(
-        duration1.getSeconds());
-    expect(durationDeserialized.getNanos()).to.deep.equal(
-        duration1.getNanos());
+    expect(durationDeserialized.getSeconds()).toEqual(duration1.getSeconds());
+    expect(durationDeserialized.getNanos()).toEqual(duration1.getNanos());
   });
 });
 
@@ -846,63 +673,42 @@ describe('ElementCoordinates', () => {
     // Verify serialized arrays.
     elementcoordinatesDeserialized = deserialize(
         elementcoordinates1.toArray(undefined));
-    expect(elementcoordinatesDeserialized.toArray(undefined)).to.deep.equal(
-        elementcoordinates1.toArray(undefined));
+    expect(elementcoordinatesDeserialized.toArray(undefined)).toEqual(elementcoordinates1.toArray(undefined));
 
     // Verify fields.
-    expect(elementcoordinatesDeserialized.getId()).to.deep.equal(
-        elementcoordinates1.getId());
-    expect(elementcoordinatesDeserialized.getLeft()).to.deep.equal(
-        elementcoordinates1.getLeft());
-    expect(elementcoordinatesDeserialized.getTop()).to.deep.equal(
-        elementcoordinates1.getTop());
-    expect(elementcoordinatesDeserialized.getWidth()).to.deep.equal(
-        elementcoordinates1.getWidth());
-    expect(elementcoordinatesDeserialized.getHeight()).to.deep.equal(
-        elementcoordinates1.getHeight());
-    expect(elementcoordinatesDeserialized.getDisabled()).to.deep.equal(
-        elementcoordinates1.getDisabled());
+    expect(elementcoordinatesDeserialized.getId()).toEqual(elementcoordinates1.getId());
+    expect(elementcoordinatesDeserialized.getLeft()).toEqual(elementcoordinates1.getLeft());
+    expect(elementcoordinatesDeserialized.getTop()).toEqual(elementcoordinates1.getTop());
+    expect(elementcoordinatesDeserialized.getWidth()).toEqual(elementcoordinates1.getWidth());
+    expect(elementcoordinatesDeserialized.getHeight()).toEqual(elementcoordinates1.getHeight());
+    expect(elementcoordinatesDeserialized.getDisabled()).toEqual(elementcoordinates1.getDisabled());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     elementcoordinatesDeserialized = deserialize(
         elementcoordinates1.toArray(true));
-    expect(elementcoordinatesDeserialized.toArray(true)).to.deep.equal(
-        elementcoordinates1.toArray(true));
+    expect(elementcoordinatesDeserialized.toArray(true)).toEqual(elementcoordinates1.toArray(true));
 
     // Verify fields.
-    expect(elementcoordinatesDeserialized.getId()).to.deep.equal(
-        elementcoordinates1.getId());
-    expect(elementcoordinatesDeserialized.getLeft()).to.deep.equal(
-        elementcoordinates1.getLeft());
-    expect(elementcoordinatesDeserialized.getTop()).to.deep.equal(
-        elementcoordinates1.getTop());
-    expect(elementcoordinatesDeserialized.getWidth()).to.deep.equal(
-        elementcoordinates1.getWidth());
-    expect(elementcoordinatesDeserialized.getHeight()).to.deep.equal(
-        elementcoordinates1.getHeight());
-    expect(elementcoordinatesDeserialized.getDisabled()).to.deep.equal(
-        elementcoordinates1.getDisabled());
+    expect(elementcoordinatesDeserialized.getId()).toEqual(elementcoordinates1.getId());
+    expect(elementcoordinatesDeserialized.getLeft()).toEqual(elementcoordinates1.getLeft());
+    expect(elementcoordinatesDeserialized.getTop()).toEqual(elementcoordinates1.getTop());
+    expect(elementcoordinatesDeserialized.getWidth()).toEqual(elementcoordinates1.getWidth());
+    expect(elementcoordinatesDeserialized.getHeight()).toEqual(elementcoordinates1.getHeight());
+    expect(elementcoordinatesDeserialized.getDisabled()).toEqual(elementcoordinates1.getDisabled());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     elementcoordinatesDeserialized = new ElementCoordinates(elementcoordinates1.toArray(false), false);
-    expect(elementcoordinatesDeserialized.toArray(false)).to.deep.equal(
-        elementcoordinates1.toArray(false));
+    expect(elementcoordinatesDeserialized.toArray(false)).toEqual(elementcoordinates1.toArray(false));
 
     // Verify fields.
-    expect(elementcoordinatesDeserialized.getId()).to.deep.equal(
-        elementcoordinates1.getId());
-    expect(elementcoordinatesDeserialized.getLeft()).to.deep.equal(
-        elementcoordinates1.getLeft());
-    expect(elementcoordinatesDeserialized.getTop()).to.deep.equal(
-        elementcoordinates1.getTop());
-    expect(elementcoordinatesDeserialized.getWidth()).to.deep.equal(
-        elementcoordinates1.getWidth());
-    expect(elementcoordinatesDeserialized.getHeight()).to.deep.equal(
-        elementcoordinates1.getHeight());
-    expect(elementcoordinatesDeserialized.getDisabled()).to.deep.equal(
-        elementcoordinates1.getDisabled());
+    expect(elementcoordinatesDeserialized.getId()).toEqual(elementcoordinates1.getId());
+    expect(elementcoordinatesDeserialized.getLeft()).toEqual(elementcoordinates1.getLeft());
+    expect(elementcoordinatesDeserialized.getTop()).toEqual(elementcoordinates1.getTop());
+    expect(elementcoordinatesDeserialized.getWidth()).toEqual(elementcoordinates1.getWidth());
+    expect(elementcoordinatesDeserialized.getHeight()).toEqual(elementcoordinates1.getHeight());
+    expect(elementcoordinatesDeserialized.getDisabled()).toEqual(elementcoordinates1.getDisabled());
   });
 });
 
@@ -918,39 +724,30 @@ describe('EntitlementJwt', () => {
     // Verify serialized arrays.
     entitlementjwtDeserialized = deserialize(
         entitlementjwt1.toArray(undefined));
-    expect(entitlementjwtDeserialized.toArray(undefined)).to.deep.equal(
-        entitlementjwt1.toArray(undefined));
+    expect(entitlementjwtDeserialized.toArray(undefined)).toEqual(entitlementjwt1.toArray(undefined));
 
     // Verify fields.
-    expect(entitlementjwtDeserialized.getJwt()).to.deep.equal(
-        entitlementjwt1.getJwt());
-    expect(entitlementjwtDeserialized.getSource()).to.deep.equal(
-        entitlementjwt1.getSource());
+    expect(entitlementjwtDeserialized.getJwt()).toEqual(entitlementjwt1.getJwt());
+    expect(entitlementjwtDeserialized.getSource()).toEqual(entitlementjwt1.getSource());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     entitlementjwtDeserialized = deserialize(
         entitlementjwt1.toArray(true));
-    expect(entitlementjwtDeserialized.toArray(true)).to.deep.equal(
-        entitlementjwt1.toArray(true));
+    expect(entitlementjwtDeserialized.toArray(true)).toEqual(entitlementjwt1.toArray(true));
 
     // Verify fields.
-    expect(entitlementjwtDeserialized.getJwt()).to.deep.equal(
-        entitlementjwt1.getJwt());
-    expect(entitlementjwtDeserialized.getSource()).to.deep.equal(
-        entitlementjwt1.getSource());
+    expect(entitlementjwtDeserialized.getJwt()).toEqual(entitlementjwt1.getJwt());
+    expect(entitlementjwtDeserialized.getSource()).toEqual(entitlementjwt1.getSource());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     entitlementjwtDeserialized = new EntitlementJwt(entitlementjwt1.toArray(false), false);
-    expect(entitlementjwtDeserialized.toArray(false)).to.deep.equal(
-        entitlementjwt1.toArray(false));
+    expect(entitlementjwtDeserialized.toArray(false)).toEqual(entitlementjwt1.toArray(false));
 
     // Verify fields.
-    expect(entitlementjwtDeserialized.getJwt()).to.deep.equal(
-        entitlementjwt1.getJwt());
-    expect(entitlementjwtDeserialized.getSource()).to.deep.equal(
-        entitlementjwt1.getSource());
+    expect(entitlementjwtDeserialized.getJwt()).toEqual(entitlementjwt1.getJwt());
+    expect(entitlementjwtDeserialized.getSource()).toEqual(entitlementjwt1.getSource());
   });
 });
 
@@ -980,69 +777,45 @@ describe('EntitlementsRequest', () => {
     // Verify serialized arrays.
     entitlementsrequestDeserialized = deserialize(
         entitlementsrequest1.toArray(undefined));
-    expect(entitlementsrequestDeserialized.toArray(undefined)).to.deep.equal(
-        entitlementsrequest1.toArray(undefined));
+    expect(entitlementsrequestDeserialized.toArray(undefined)).toEqual(entitlementsrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(entitlementsrequestDeserialized.getUsedEntitlement()).to.deep.equal(
-        entitlementsrequest1.getUsedEntitlement());
-    expect(entitlementsrequestDeserialized.getClientEventTime()).to.deep.equal(
-        entitlementsrequest1.getClientEventTime());
-    expect(entitlementsrequestDeserialized.getEntitlementSource()).to.deep.equal(
-        entitlementsrequest1.getEntitlementSource());
-    expect(entitlementsrequestDeserialized.getEntitlementResult()).to.deep.equal(
-        entitlementsrequest1.getEntitlementResult());
-    expect(entitlementsrequestDeserialized.getToken()).to.deep.equal(
-        entitlementsrequest1.getToken());
-    expect(entitlementsrequestDeserialized.getIsUserRegistered()).to.deep.equal(
-        entitlementsrequest1.getIsUserRegistered());
-    expect(entitlementsrequestDeserialized.getSubscriptionTimestamp()).to.deep.equal(
-        entitlementsrequest1.getSubscriptionTimestamp());
+    expect(entitlementsrequestDeserialized.getUsedEntitlement()).toEqual(entitlementsrequest1.getUsedEntitlement());
+    expect(entitlementsrequestDeserialized.getClientEventTime()).toEqual(entitlementsrequest1.getClientEventTime());
+    expect(entitlementsrequestDeserialized.getEntitlementSource()).toEqual(entitlementsrequest1.getEntitlementSource());
+    expect(entitlementsrequestDeserialized.getEntitlementResult()).toEqual(entitlementsrequest1.getEntitlementResult());
+    expect(entitlementsrequestDeserialized.getToken()).toEqual(entitlementsrequest1.getToken());
+    expect(entitlementsrequestDeserialized.getIsUserRegistered()).toEqual(entitlementsrequest1.getIsUserRegistered());
+    expect(entitlementsrequestDeserialized.getSubscriptionTimestamp()).toEqual(entitlementsrequest1.getSubscriptionTimestamp());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     entitlementsrequestDeserialized = deserialize(
         entitlementsrequest1.toArray(true));
-    expect(entitlementsrequestDeserialized.toArray(true)).to.deep.equal(
-        entitlementsrequest1.toArray(true));
+    expect(entitlementsrequestDeserialized.toArray(true)).toEqual(entitlementsrequest1.toArray(true));
 
     // Verify fields.
-    expect(entitlementsrequestDeserialized.getUsedEntitlement()).to.deep.equal(
-        entitlementsrequest1.getUsedEntitlement());
-    expect(entitlementsrequestDeserialized.getClientEventTime()).to.deep.equal(
-        entitlementsrequest1.getClientEventTime());
-    expect(entitlementsrequestDeserialized.getEntitlementSource()).to.deep.equal(
-        entitlementsrequest1.getEntitlementSource());
-    expect(entitlementsrequestDeserialized.getEntitlementResult()).to.deep.equal(
-        entitlementsrequest1.getEntitlementResult());
-    expect(entitlementsrequestDeserialized.getToken()).to.deep.equal(
-        entitlementsrequest1.getToken());
-    expect(entitlementsrequestDeserialized.getIsUserRegistered()).to.deep.equal(
-        entitlementsrequest1.getIsUserRegistered());
-    expect(entitlementsrequestDeserialized.getSubscriptionTimestamp()).to.deep.equal(
-        entitlementsrequest1.getSubscriptionTimestamp());
+    expect(entitlementsrequestDeserialized.getUsedEntitlement()).toEqual(entitlementsrequest1.getUsedEntitlement());
+    expect(entitlementsrequestDeserialized.getClientEventTime()).toEqual(entitlementsrequest1.getClientEventTime());
+    expect(entitlementsrequestDeserialized.getEntitlementSource()).toEqual(entitlementsrequest1.getEntitlementSource());
+    expect(entitlementsrequestDeserialized.getEntitlementResult()).toEqual(entitlementsrequest1.getEntitlementResult());
+    expect(entitlementsrequestDeserialized.getToken()).toEqual(entitlementsrequest1.getToken());
+    expect(entitlementsrequestDeserialized.getIsUserRegistered()).toEqual(entitlementsrequest1.getIsUserRegistered());
+    expect(entitlementsrequestDeserialized.getSubscriptionTimestamp()).toEqual(entitlementsrequest1.getSubscriptionTimestamp());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     entitlementsrequestDeserialized = new EntitlementsRequest(entitlementsrequest1.toArray(false), false);
-    expect(entitlementsrequestDeserialized.toArray(false)).to.deep.equal(
-        entitlementsrequest1.toArray(false));
+    expect(entitlementsrequestDeserialized.toArray(false)).toEqual(entitlementsrequest1.toArray(false));
 
     // Verify fields.
-    expect(entitlementsrequestDeserialized.getUsedEntitlement()).to.deep.equal(
-        entitlementsrequest1.getUsedEntitlement());
-    expect(entitlementsrequestDeserialized.getClientEventTime()).to.deep.equal(
-        entitlementsrequest1.getClientEventTime());
-    expect(entitlementsrequestDeserialized.getEntitlementSource()).to.deep.equal(
-        entitlementsrequest1.getEntitlementSource());
-    expect(entitlementsrequestDeserialized.getEntitlementResult()).to.deep.equal(
-        entitlementsrequest1.getEntitlementResult());
-    expect(entitlementsrequestDeserialized.getToken()).to.deep.equal(
-        entitlementsrequest1.getToken());
-    expect(entitlementsrequestDeserialized.getIsUserRegistered()).to.deep.equal(
-        entitlementsrequest1.getIsUserRegistered());
-    expect(entitlementsrequestDeserialized.getSubscriptionTimestamp()).to.deep.equal(
-        entitlementsrequest1.getSubscriptionTimestamp());
+    expect(entitlementsrequestDeserialized.getUsedEntitlement()).toEqual(entitlementsrequest1.getUsedEntitlement());
+    expect(entitlementsrequestDeserialized.getClientEventTime()).toEqual(entitlementsrequest1.getClientEventTime());
+    expect(entitlementsrequestDeserialized.getEntitlementSource()).toEqual(entitlementsrequest1.getEntitlementSource());
+    expect(entitlementsrequestDeserialized.getEntitlementResult()).toEqual(entitlementsrequest1.getEntitlementResult());
+    expect(entitlementsrequestDeserialized.getToken()).toEqual(entitlementsrequest1.getToken());
+    expect(entitlementsrequestDeserialized.getIsUserRegistered()).toEqual(entitlementsrequest1.getIsUserRegistered());
+    expect(entitlementsrequestDeserialized.getSubscriptionTimestamp()).toEqual(entitlementsrequest1.getSubscriptionTimestamp());
   });
 });
 
@@ -1058,39 +831,30 @@ describe('EntitlementsResponse', () => {
     // Verify serialized arrays.
     entitlementsresponseDeserialized = deserialize(
         entitlementsresponse1.toArray(undefined));
-    expect(entitlementsresponseDeserialized.toArray(undefined)).to.deep.equal(
-        entitlementsresponse1.toArray(undefined));
+    expect(entitlementsresponseDeserialized.toArray(undefined)).toEqual(entitlementsresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(entitlementsresponseDeserialized.getJwt()).to.deep.equal(
-        entitlementsresponse1.getJwt());
-    expect(entitlementsresponseDeserialized.getSwgUserToken()).to.deep.equal(
-        entitlementsresponse1.getSwgUserToken());
+    expect(entitlementsresponseDeserialized.getJwt()).toEqual(entitlementsresponse1.getJwt());
+    expect(entitlementsresponseDeserialized.getSwgUserToken()).toEqual(entitlementsresponse1.getSwgUserToken());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     entitlementsresponseDeserialized = deserialize(
         entitlementsresponse1.toArray(true));
-    expect(entitlementsresponseDeserialized.toArray(true)).to.deep.equal(
-        entitlementsresponse1.toArray(true));
+    expect(entitlementsresponseDeserialized.toArray(true)).toEqual(entitlementsresponse1.toArray(true));
 
     // Verify fields.
-    expect(entitlementsresponseDeserialized.getJwt()).to.deep.equal(
-        entitlementsresponse1.getJwt());
-    expect(entitlementsresponseDeserialized.getSwgUserToken()).to.deep.equal(
-        entitlementsresponse1.getSwgUserToken());
+    expect(entitlementsresponseDeserialized.getJwt()).toEqual(entitlementsresponse1.getJwt());
+    expect(entitlementsresponseDeserialized.getSwgUserToken()).toEqual(entitlementsresponse1.getSwgUserToken());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     entitlementsresponseDeserialized = new EntitlementsResponse(entitlementsresponse1.toArray(false), false);
-    expect(entitlementsresponseDeserialized.toArray(false)).to.deep.equal(
-        entitlementsresponse1.toArray(false));
+    expect(entitlementsresponseDeserialized.toArray(false)).toEqual(entitlementsresponse1.toArray(false));
 
     // Verify fields.
-    expect(entitlementsresponseDeserialized.getJwt()).to.deep.equal(
-        entitlementsresponse1.getJwt());
-    expect(entitlementsresponseDeserialized.getSwgUserToken()).to.deep.equal(
-        entitlementsresponse1.getSwgUserToken());
+    expect(entitlementsresponseDeserialized.getJwt()).toEqual(entitlementsresponse1.getJwt());
+    expect(entitlementsresponseDeserialized.getSwgUserToken()).toEqual(entitlementsresponse1.getSwgUserToken());
   });
 });
 
@@ -1126,141 +890,81 @@ describe('EventParams', () => {
     // Verify serialized arrays.
     eventparamsDeserialized = deserialize(
         eventparams1.toArray(undefined));
-    expect(eventparamsDeserialized.toArray(undefined)).to.deep.equal(
-        eventparams1.toArray(undefined));
+    expect(eventparamsDeserialized.toArray(undefined)).toEqual(eventparams1.toArray(undefined));
 
     // Verify fields.
-    expect(eventparamsDeserialized.getSmartboxMessage()).to.deep.equal(
-        eventparams1.getSmartboxMessage());
-    expect(eventparamsDeserialized.getGpayTransactionId()).to.deep.equal(
-        eventparams1.getGpayTransactionId());
-    expect(eventparamsDeserialized.getHadLogged()).to.deep.equal(
-        eventparams1.getHadLogged());
-    expect(eventparamsDeserialized.getSku()).to.deep.equal(
-        eventparams1.getSku());
-    expect(eventparamsDeserialized.getOldTransactionId()).to.deep.equal(
-        eventparams1.getOldTransactionId());
-    expect(eventparamsDeserialized.getIsUserRegistered()).to.deep.equal(
-        eventparams1.getIsUserRegistered());
-    expect(eventparamsDeserialized.getSubscriptionFlow()).to.deep.equal(
-        eventparams1.getSubscriptionFlow());
-    expect(eventparamsDeserialized.getSubscriptionTimestamp()).to.deep.equal(
-        eventparams1.getSubscriptionTimestamp());
-    expect(eventparamsDeserialized.getCampaignId()).to.deep.equal(
-        eventparams1.getCampaignId());
-    expect(eventparamsDeserialized.getLinkedPublicationsCount()).to.deep.equal(
-        eventparams1.getLinkedPublicationsCount());
-    expect(eventparamsDeserialized.getCtaMode()).to.deep.equal(
-        eventparams1.getCtaMode());
-    expect(eventparamsDeserialized.getOptInType()).to.deep.equal(
-        eventparams1.getOptInType());
-    expect(eventparamsDeserialized.getEmailValidationStatus()).to.deep.equal(
-        eventparams1.getEmailValidationStatus());
-    expect(eventparamsDeserialized.getGisMode()).to.deep.equal(
-        eventparams1.getGisMode());
-    expect(eventparamsDeserialized.getAddPreferredSourceStatus()).to.deep.equal(
-        eventparams1.getAddPreferredSourceStatus());
-    expect(eventparamsDeserialized.getCanonicalUrl()).to.deep.equal(
-        eventparams1.getCanonicalUrl());
-    expect(eventparamsDeserialized.getUvSiteChunk()).to.deep.equal(
-        eventparams1.getUvSiteChunk());
-    expect(eventparamsDeserialized.getPreferredSourcesInstallType()).to.deep.equal(
-        eventparams1.getPreferredSourcesInstallType());
-    expect(eventparamsDeserialized.getPreferredSourcesAddSourceTrigger()).to.deep.equal(
-        eventparams1.getPreferredSourcesAddSourceTrigger());
+    expect(eventparamsDeserialized.getSmartboxMessage()).toEqual(eventparams1.getSmartboxMessage());
+    expect(eventparamsDeserialized.getGpayTransactionId()).toEqual(eventparams1.getGpayTransactionId());
+    expect(eventparamsDeserialized.getHadLogged()).toEqual(eventparams1.getHadLogged());
+    expect(eventparamsDeserialized.getSku()).toEqual(eventparams1.getSku());
+    expect(eventparamsDeserialized.getOldTransactionId()).toEqual(eventparams1.getOldTransactionId());
+    expect(eventparamsDeserialized.getIsUserRegistered()).toEqual(eventparams1.getIsUserRegistered());
+    expect(eventparamsDeserialized.getSubscriptionFlow()).toEqual(eventparams1.getSubscriptionFlow());
+    expect(eventparamsDeserialized.getSubscriptionTimestamp()).toEqual(eventparams1.getSubscriptionTimestamp());
+    expect(eventparamsDeserialized.getCampaignId()).toEqual(eventparams1.getCampaignId());
+    expect(eventparamsDeserialized.getLinkedPublicationsCount()).toEqual(eventparams1.getLinkedPublicationsCount());
+    expect(eventparamsDeserialized.getCtaMode()).toEqual(eventparams1.getCtaMode());
+    expect(eventparamsDeserialized.getOptInType()).toEqual(eventparams1.getOptInType());
+    expect(eventparamsDeserialized.getEmailValidationStatus()).toEqual(eventparams1.getEmailValidationStatus());
+    expect(eventparamsDeserialized.getGisMode()).toEqual(eventparams1.getGisMode());
+    expect(eventparamsDeserialized.getAddPreferredSourceStatus()).toEqual(eventparams1.getAddPreferredSourceStatus());
+    expect(eventparamsDeserialized.getCanonicalUrl()).toEqual(eventparams1.getCanonicalUrl());
+    expect(eventparamsDeserialized.getUvSiteChunk()).toEqual(eventparams1.getUvSiteChunk());
+    expect(eventparamsDeserialized.getPreferredSourcesInstallType()).toEqual(eventparams1.getPreferredSourcesInstallType());
+    expect(eventparamsDeserialized.getPreferredSourcesAddSourceTrigger()).toEqual(eventparams1.getPreferredSourcesAddSourceTrigger());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     eventparamsDeserialized = deserialize(
         eventparams1.toArray(true));
-    expect(eventparamsDeserialized.toArray(true)).to.deep.equal(
-        eventparams1.toArray(true));
+    expect(eventparamsDeserialized.toArray(true)).toEqual(eventparams1.toArray(true));
 
     // Verify fields.
-    expect(eventparamsDeserialized.getSmartboxMessage()).to.deep.equal(
-        eventparams1.getSmartboxMessage());
-    expect(eventparamsDeserialized.getGpayTransactionId()).to.deep.equal(
-        eventparams1.getGpayTransactionId());
-    expect(eventparamsDeserialized.getHadLogged()).to.deep.equal(
-        eventparams1.getHadLogged());
-    expect(eventparamsDeserialized.getSku()).to.deep.equal(
-        eventparams1.getSku());
-    expect(eventparamsDeserialized.getOldTransactionId()).to.deep.equal(
-        eventparams1.getOldTransactionId());
-    expect(eventparamsDeserialized.getIsUserRegistered()).to.deep.equal(
-        eventparams1.getIsUserRegistered());
-    expect(eventparamsDeserialized.getSubscriptionFlow()).to.deep.equal(
-        eventparams1.getSubscriptionFlow());
-    expect(eventparamsDeserialized.getSubscriptionTimestamp()).to.deep.equal(
-        eventparams1.getSubscriptionTimestamp());
-    expect(eventparamsDeserialized.getCampaignId()).to.deep.equal(
-        eventparams1.getCampaignId());
-    expect(eventparamsDeserialized.getLinkedPublicationsCount()).to.deep.equal(
-        eventparams1.getLinkedPublicationsCount());
-    expect(eventparamsDeserialized.getCtaMode()).to.deep.equal(
-        eventparams1.getCtaMode());
-    expect(eventparamsDeserialized.getOptInType()).to.deep.equal(
-        eventparams1.getOptInType());
-    expect(eventparamsDeserialized.getEmailValidationStatus()).to.deep.equal(
-        eventparams1.getEmailValidationStatus());
-    expect(eventparamsDeserialized.getGisMode()).to.deep.equal(
-        eventparams1.getGisMode());
-    expect(eventparamsDeserialized.getAddPreferredSourceStatus()).to.deep.equal(
-        eventparams1.getAddPreferredSourceStatus());
-    expect(eventparamsDeserialized.getCanonicalUrl()).to.deep.equal(
-        eventparams1.getCanonicalUrl());
-    expect(eventparamsDeserialized.getUvSiteChunk()).to.deep.equal(
-        eventparams1.getUvSiteChunk());
-    expect(eventparamsDeserialized.getPreferredSourcesInstallType()).to.deep.equal(
-        eventparams1.getPreferredSourcesInstallType());
-    expect(eventparamsDeserialized.getPreferredSourcesAddSourceTrigger()).to.deep.equal(
-        eventparams1.getPreferredSourcesAddSourceTrigger());
+    expect(eventparamsDeserialized.getSmartboxMessage()).toEqual(eventparams1.getSmartboxMessage());
+    expect(eventparamsDeserialized.getGpayTransactionId()).toEqual(eventparams1.getGpayTransactionId());
+    expect(eventparamsDeserialized.getHadLogged()).toEqual(eventparams1.getHadLogged());
+    expect(eventparamsDeserialized.getSku()).toEqual(eventparams1.getSku());
+    expect(eventparamsDeserialized.getOldTransactionId()).toEqual(eventparams1.getOldTransactionId());
+    expect(eventparamsDeserialized.getIsUserRegistered()).toEqual(eventparams1.getIsUserRegistered());
+    expect(eventparamsDeserialized.getSubscriptionFlow()).toEqual(eventparams1.getSubscriptionFlow());
+    expect(eventparamsDeserialized.getSubscriptionTimestamp()).toEqual(eventparams1.getSubscriptionTimestamp());
+    expect(eventparamsDeserialized.getCampaignId()).toEqual(eventparams1.getCampaignId());
+    expect(eventparamsDeserialized.getLinkedPublicationsCount()).toEqual(eventparams1.getLinkedPublicationsCount());
+    expect(eventparamsDeserialized.getCtaMode()).toEqual(eventparams1.getCtaMode());
+    expect(eventparamsDeserialized.getOptInType()).toEqual(eventparams1.getOptInType());
+    expect(eventparamsDeserialized.getEmailValidationStatus()).toEqual(eventparams1.getEmailValidationStatus());
+    expect(eventparamsDeserialized.getGisMode()).toEqual(eventparams1.getGisMode());
+    expect(eventparamsDeserialized.getAddPreferredSourceStatus()).toEqual(eventparams1.getAddPreferredSourceStatus());
+    expect(eventparamsDeserialized.getCanonicalUrl()).toEqual(eventparams1.getCanonicalUrl());
+    expect(eventparamsDeserialized.getUvSiteChunk()).toEqual(eventparams1.getUvSiteChunk());
+    expect(eventparamsDeserialized.getPreferredSourcesInstallType()).toEqual(eventparams1.getPreferredSourcesInstallType());
+    expect(eventparamsDeserialized.getPreferredSourcesAddSourceTrigger()).toEqual(eventparams1.getPreferredSourcesAddSourceTrigger());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     eventparamsDeserialized = new EventParams(eventparams1.toArray(false), false);
-    expect(eventparamsDeserialized.toArray(false)).to.deep.equal(
-        eventparams1.toArray(false));
+    expect(eventparamsDeserialized.toArray(false)).toEqual(eventparams1.toArray(false));
 
     // Verify fields.
-    expect(eventparamsDeserialized.getSmartboxMessage()).to.deep.equal(
-        eventparams1.getSmartboxMessage());
-    expect(eventparamsDeserialized.getGpayTransactionId()).to.deep.equal(
-        eventparams1.getGpayTransactionId());
-    expect(eventparamsDeserialized.getHadLogged()).to.deep.equal(
-        eventparams1.getHadLogged());
-    expect(eventparamsDeserialized.getSku()).to.deep.equal(
-        eventparams1.getSku());
-    expect(eventparamsDeserialized.getOldTransactionId()).to.deep.equal(
-        eventparams1.getOldTransactionId());
-    expect(eventparamsDeserialized.getIsUserRegistered()).to.deep.equal(
-        eventparams1.getIsUserRegistered());
-    expect(eventparamsDeserialized.getSubscriptionFlow()).to.deep.equal(
-        eventparams1.getSubscriptionFlow());
-    expect(eventparamsDeserialized.getSubscriptionTimestamp()).to.deep.equal(
-        eventparams1.getSubscriptionTimestamp());
-    expect(eventparamsDeserialized.getCampaignId()).to.deep.equal(
-        eventparams1.getCampaignId());
-    expect(eventparamsDeserialized.getLinkedPublicationsCount()).to.deep.equal(
-        eventparams1.getLinkedPublicationsCount());
-    expect(eventparamsDeserialized.getCtaMode()).to.deep.equal(
-        eventparams1.getCtaMode());
-    expect(eventparamsDeserialized.getOptInType()).to.deep.equal(
-        eventparams1.getOptInType());
-    expect(eventparamsDeserialized.getEmailValidationStatus()).to.deep.equal(
-        eventparams1.getEmailValidationStatus());
-    expect(eventparamsDeserialized.getGisMode()).to.deep.equal(
-        eventparams1.getGisMode());
-    expect(eventparamsDeserialized.getAddPreferredSourceStatus()).to.deep.equal(
-        eventparams1.getAddPreferredSourceStatus());
-    expect(eventparamsDeserialized.getCanonicalUrl()).to.deep.equal(
-        eventparams1.getCanonicalUrl());
-    expect(eventparamsDeserialized.getUvSiteChunk()).to.deep.equal(
-        eventparams1.getUvSiteChunk());
-    expect(eventparamsDeserialized.getPreferredSourcesInstallType()).to.deep.equal(
-        eventparams1.getPreferredSourcesInstallType());
-    expect(eventparamsDeserialized.getPreferredSourcesAddSourceTrigger()).to.deep.equal(
-        eventparams1.getPreferredSourcesAddSourceTrigger());
+    expect(eventparamsDeserialized.getSmartboxMessage()).toEqual(eventparams1.getSmartboxMessage());
+    expect(eventparamsDeserialized.getGpayTransactionId()).toEqual(eventparams1.getGpayTransactionId());
+    expect(eventparamsDeserialized.getHadLogged()).toEqual(eventparams1.getHadLogged());
+    expect(eventparamsDeserialized.getSku()).toEqual(eventparams1.getSku());
+    expect(eventparamsDeserialized.getOldTransactionId()).toEqual(eventparams1.getOldTransactionId());
+    expect(eventparamsDeserialized.getIsUserRegistered()).toEqual(eventparams1.getIsUserRegistered());
+    expect(eventparamsDeserialized.getSubscriptionFlow()).toEqual(eventparams1.getSubscriptionFlow());
+    expect(eventparamsDeserialized.getSubscriptionTimestamp()).toEqual(eventparams1.getSubscriptionTimestamp());
+    expect(eventparamsDeserialized.getCampaignId()).toEqual(eventparams1.getCampaignId());
+    expect(eventparamsDeserialized.getLinkedPublicationsCount()).toEqual(eventparams1.getLinkedPublicationsCount());
+    expect(eventparamsDeserialized.getCtaMode()).toEqual(eventparams1.getCtaMode());
+    expect(eventparamsDeserialized.getOptInType()).toEqual(eventparams1.getOptInType());
+    expect(eventparamsDeserialized.getEmailValidationStatus()).toEqual(eventparams1.getEmailValidationStatus());
+    expect(eventparamsDeserialized.getGisMode()).toEqual(eventparams1.getGisMode());
+    expect(eventparamsDeserialized.getAddPreferredSourceStatus()).toEqual(eventparams1.getAddPreferredSourceStatus());
+    expect(eventparamsDeserialized.getCanonicalUrl()).toEqual(eventparams1.getCanonicalUrl());
+    expect(eventparamsDeserialized.getUvSiteChunk()).toEqual(eventparams1.getUvSiteChunk());
+    expect(eventparamsDeserialized.getPreferredSourcesInstallType()).toEqual(eventparams1.getPreferredSourcesInstallType());
+    expect(eventparamsDeserialized.getPreferredSourcesAddSourceTrigger()).toEqual(eventparams1.getPreferredSourcesAddSourceTrigger());
   });
 });
 
@@ -1276,39 +980,30 @@ describe('FinishedLoggingResponse', () => {
     // Verify serialized arrays.
     finishedloggingresponseDeserialized = deserialize(
         finishedloggingresponse1.toArray(undefined));
-    expect(finishedloggingresponseDeserialized.toArray(undefined)).to.deep.equal(
-        finishedloggingresponse1.toArray(undefined));
+    expect(finishedloggingresponseDeserialized.toArray(undefined)).toEqual(finishedloggingresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(finishedloggingresponseDeserialized.getComplete()).to.deep.equal(
-        finishedloggingresponse1.getComplete());
-    expect(finishedloggingresponseDeserialized.getError()).to.deep.equal(
-        finishedloggingresponse1.getError());
+    expect(finishedloggingresponseDeserialized.getComplete()).toEqual(finishedloggingresponse1.getComplete());
+    expect(finishedloggingresponseDeserialized.getError()).toEqual(finishedloggingresponse1.getError());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     finishedloggingresponseDeserialized = deserialize(
         finishedloggingresponse1.toArray(true));
-    expect(finishedloggingresponseDeserialized.toArray(true)).to.deep.equal(
-        finishedloggingresponse1.toArray(true));
+    expect(finishedloggingresponseDeserialized.toArray(true)).toEqual(finishedloggingresponse1.toArray(true));
 
     // Verify fields.
-    expect(finishedloggingresponseDeserialized.getComplete()).to.deep.equal(
-        finishedloggingresponse1.getComplete());
-    expect(finishedloggingresponseDeserialized.getError()).to.deep.equal(
-        finishedloggingresponse1.getError());
+    expect(finishedloggingresponseDeserialized.getComplete()).toEqual(finishedloggingresponse1.getComplete());
+    expect(finishedloggingresponseDeserialized.getError()).toEqual(finishedloggingresponse1.getError());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     finishedloggingresponseDeserialized = new FinishedLoggingResponse(finishedloggingresponse1.toArray(false), false);
-    expect(finishedloggingresponseDeserialized.toArray(false)).to.deep.equal(
-        finishedloggingresponse1.toArray(false));
+    expect(finishedloggingresponseDeserialized.toArray(false)).toEqual(finishedloggingresponse1.toArray(false));
 
     // Verify fields.
-    expect(finishedloggingresponseDeserialized.getComplete()).to.deep.equal(
-        finishedloggingresponse1.getComplete());
-    expect(finishedloggingresponseDeserialized.getError()).to.deep.equal(
-        finishedloggingresponse1.getError());
+    expect(finishedloggingresponseDeserialized.getComplete()).toEqual(finishedloggingresponse1.getComplete());
+    expect(finishedloggingresponseDeserialized.getError()).toEqual(finishedloggingresponse1.getError());
   });
 });
 
@@ -1323,33 +1018,27 @@ describe('GisSignIn', () => {
     // Verify serialized arrays.
     gissigninDeserialized = deserialize(
         gissignin1.toArray(undefined));
-    expect(gissigninDeserialized.toArray(undefined)).to.deep.equal(
-        gissignin1.toArray(undefined));
+    expect(gissigninDeserialized.toArray(undefined)).toEqual(gissignin1.toArray(undefined));
 
     // Verify fields.
-    expect(gissigninDeserialized.getSwgUserToken()).to.deep.equal(
-        gissignin1.getSwgUserToken());
+    expect(gissigninDeserialized.getSwgUserToken()).toEqual(gissignin1.getSwgUserToken());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     gissigninDeserialized = deserialize(
         gissignin1.toArray(true));
-    expect(gissigninDeserialized.toArray(true)).to.deep.equal(
-        gissignin1.toArray(true));
+    expect(gissigninDeserialized.toArray(true)).toEqual(gissignin1.toArray(true));
 
     // Verify fields.
-    expect(gissigninDeserialized.getSwgUserToken()).to.deep.equal(
-        gissignin1.getSwgUserToken());
+    expect(gissigninDeserialized.getSwgUserToken()).toEqual(gissignin1.getSwgUserToken());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     gissigninDeserialized = new GisSignIn(gissignin1.toArray(false), false);
-    expect(gissigninDeserialized.toArray(false)).to.deep.equal(
-        gissignin1.toArray(false));
+    expect(gissigninDeserialized.toArray(false)).toEqual(gissignin1.toArray(false));
 
     // Verify fields.
-    expect(gissigninDeserialized.getSwgUserToken()).to.deep.equal(
-        gissignin1.getSwgUserToken());
+    expect(gissigninDeserialized.getSwgUserToken()).toEqual(gissignin1.getSwgUserToken());
   });
 });
 
@@ -1365,39 +1054,30 @@ describe('LinkSaveTokenRequest', () => {
     // Verify serialized arrays.
     linksavetokenrequestDeserialized = deserialize(
         linksavetokenrequest1.toArray(undefined));
-    expect(linksavetokenrequestDeserialized.toArray(undefined)).to.deep.equal(
-        linksavetokenrequest1.toArray(undefined));
+    expect(linksavetokenrequestDeserialized.toArray(undefined)).toEqual(linksavetokenrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(linksavetokenrequestDeserialized.getAuthCode()).to.deep.equal(
-        linksavetokenrequest1.getAuthCode());
-    expect(linksavetokenrequestDeserialized.getToken()).to.deep.equal(
-        linksavetokenrequest1.getToken());
+    expect(linksavetokenrequestDeserialized.getAuthCode()).toEqual(linksavetokenrequest1.getAuthCode());
+    expect(linksavetokenrequestDeserialized.getToken()).toEqual(linksavetokenrequest1.getToken());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     linksavetokenrequestDeserialized = deserialize(
         linksavetokenrequest1.toArray(true));
-    expect(linksavetokenrequestDeserialized.toArray(true)).to.deep.equal(
-        linksavetokenrequest1.toArray(true));
+    expect(linksavetokenrequestDeserialized.toArray(true)).toEqual(linksavetokenrequest1.toArray(true));
 
     // Verify fields.
-    expect(linksavetokenrequestDeserialized.getAuthCode()).to.deep.equal(
-        linksavetokenrequest1.getAuthCode());
-    expect(linksavetokenrequestDeserialized.getToken()).to.deep.equal(
-        linksavetokenrequest1.getToken());
+    expect(linksavetokenrequestDeserialized.getAuthCode()).toEqual(linksavetokenrequest1.getAuthCode());
+    expect(linksavetokenrequestDeserialized.getToken()).toEqual(linksavetokenrequest1.getToken());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     linksavetokenrequestDeserialized = new LinkSaveTokenRequest(linksavetokenrequest1.toArray(false), false);
-    expect(linksavetokenrequestDeserialized.toArray(false)).to.deep.equal(
-        linksavetokenrequest1.toArray(false));
+    expect(linksavetokenrequestDeserialized.toArray(false)).toEqual(linksavetokenrequest1.toArray(false));
 
     // Verify fields.
-    expect(linksavetokenrequestDeserialized.getAuthCode()).to.deep.equal(
-        linksavetokenrequest1.getAuthCode());
-    expect(linksavetokenrequestDeserialized.getToken()).to.deep.equal(
-        linksavetokenrequest1.getToken());
+    expect(linksavetokenrequestDeserialized.getAuthCode()).toEqual(linksavetokenrequest1.getAuthCode());
+    expect(linksavetokenrequestDeserialized.getToken()).toEqual(linksavetokenrequest1.getToken());
   });
 });
 
@@ -1412,33 +1092,27 @@ describe('LinkingInfoResponse', () => {
     // Verify serialized arrays.
     linkinginforesponseDeserialized = deserialize(
         linkinginforesponse1.toArray(undefined));
-    expect(linkinginforesponseDeserialized.toArray(undefined)).to.deep.equal(
-        linkinginforesponse1.toArray(undefined));
+    expect(linkinginforesponseDeserialized.toArray(undefined)).toEqual(linkinginforesponse1.toArray(undefined));
 
     // Verify fields.
-    expect(linkinginforesponseDeserialized.getRequested()).to.deep.equal(
-        linkinginforesponse1.getRequested());
+    expect(linkinginforesponseDeserialized.getRequested()).toEqual(linkinginforesponse1.getRequested());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     linkinginforesponseDeserialized = deserialize(
         linkinginforesponse1.toArray(true));
-    expect(linkinginforesponseDeserialized.toArray(true)).to.deep.equal(
-        linkinginforesponse1.toArray(true));
+    expect(linkinginforesponseDeserialized.toArray(true)).toEqual(linkinginforesponse1.toArray(true));
 
     // Verify fields.
-    expect(linkinginforesponseDeserialized.getRequested()).to.deep.equal(
-        linkinginforesponse1.getRequested());
+    expect(linkinginforesponseDeserialized.getRequested()).toEqual(linkinginforesponse1.getRequested());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     linkinginforesponseDeserialized = new LinkingInfoResponse(linkinginforesponse1.toArray(false), false);
-    expect(linkinginforesponseDeserialized.toArray(false)).to.deep.equal(
-        linkinginforesponse1.toArray(false));
+    expect(linkinginforesponseDeserialized.toArray(false)).toEqual(linkinginforesponse1.toArray(false));
 
     // Verify fields.
-    expect(linkinginforesponseDeserialized.getRequested()).to.deep.equal(
-        linkinginforesponse1.getRequested());
+    expect(linkinginforesponseDeserialized.getRequested()).toEqual(linkinginforesponse1.getRequested());
   });
 });
 
@@ -1453,33 +1127,27 @@ describe('LoginButtonCoordinates', () => {
     // Verify serialized arrays.
     loginbuttoncoordinatesDeserialized = deserialize(
         loginbuttoncoordinates1.toArray(undefined));
-    expect(loginbuttoncoordinatesDeserialized.toArray(undefined)).to.deep.equal(
-        loginbuttoncoordinates1.toArray(undefined));
+    expect(loginbuttoncoordinatesDeserialized.toArray(undefined)).toEqual(loginbuttoncoordinates1.toArray(undefined));
 
     // Verify fields.
-    expect(loginbuttoncoordinatesDeserialized.getLoginButtonCoordinatesList()).to.deep.equal(
-        loginbuttoncoordinates1.getLoginButtonCoordinatesList());
+    expect(loginbuttoncoordinatesDeserialized.getLoginButtonCoordinatesList()).toEqual(loginbuttoncoordinates1.getLoginButtonCoordinatesList());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     loginbuttoncoordinatesDeserialized = deserialize(
         loginbuttoncoordinates1.toArray(true));
-    expect(loginbuttoncoordinatesDeserialized.toArray(true)).to.deep.equal(
-        loginbuttoncoordinates1.toArray(true));
+    expect(loginbuttoncoordinatesDeserialized.toArray(true)).toEqual(loginbuttoncoordinates1.toArray(true));
 
     // Verify fields.
-    expect(loginbuttoncoordinatesDeserialized.getLoginButtonCoordinatesList()).to.deep.equal(
-        loginbuttoncoordinates1.getLoginButtonCoordinatesList());
+    expect(loginbuttoncoordinatesDeserialized.getLoginButtonCoordinatesList()).toEqual(loginbuttoncoordinates1.getLoginButtonCoordinatesList());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     loginbuttoncoordinatesDeserialized = new LoginButtonCoordinates(loginbuttoncoordinates1.toArray(false), false);
-    expect(loginbuttoncoordinatesDeserialized.toArray(false)).to.deep.equal(
-        loginbuttoncoordinates1.toArray(false));
+    expect(loginbuttoncoordinatesDeserialized.toArray(false)).toEqual(loginbuttoncoordinates1.toArray(false));
 
     // Verify fields.
-    expect(loginbuttoncoordinatesDeserialized.getLoginButtonCoordinatesList()).to.deep.equal(
-        loginbuttoncoordinates1.getLoginButtonCoordinatesList());
+    expect(loginbuttoncoordinatesDeserialized.getLoginButtonCoordinatesList()).toEqual(loginbuttoncoordinates1.getLoginButtonCoordinatesList());
   });
 });
 
@@ -1494,33 +1162,27 @@ describe('OpenDialogRequest', () => {
     // Verify serialized arrays.
     opendialogrequestDeserialized = deserialize(
         opendialogrequest1.toArray(undefined));
-    expect(opendialogrequestDeserialized.toArray(undefined)).to.deep.equal(
-        opendialogrequest1.toArray(undefined));
+    expect(opendialogrequestDeserialized.toArray(undefined)).toEqual(opendialogrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(opendialogrequestDeserialized.getUrlPath()).to.deep.equal(
-        opendialogrequest1.getUrlPath());
+    expect(opendialogrequestDeserialized.getUrlPath()).toEqual(opendialogrequest1.getUrlPath());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     opendialogrequestDeserialized = deserialize(
         opendialogrequest1.toArray(true));
-    expect(opendialogrequestDeserialized.toArray(true)).to.deep.equal(
-        opendialogrequest1.toArray(true));
+    expect(opendialogrequestDeserialized.toArray(true)).toEqual(opendialogrequest1.toArray(true));
 
     // Verify fields.
-    expect(opendialogrequestDeserialized.getUrlPath()).to.deep.equal(
-        opendialogrequest1.getUrlPath());
+    expect(opendialogrequestDeserialized.getUrlPath()).toEqual(opendialogrequest1.getUrlPath());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     opendialogrequestDeserialized = new OpenDialogRequest(opendialogrequest1.toArray(false), false);
-    expect(opendialogrequestDeserialized.toArray(false)).to.deep.equal(
-        opendialogrequest1.toArray(false));
+    expect(opendialogrequestDeserialized.toArray(false)).toEqual(opendialogrequest1.toArray(false));
 
     // Verify fields.
-    expect(opendialogrequestDeserialized.getUrlPath()).to.deep.equal(
-        opendialogrequest1.getUrlPath());
+    expect(opendialogrequestDeserialized.getUrlPath()).toEqual(opendialogrequest1.getUrlPath());
   });
 });
 
@@ -1535,33 +1197,27 @@ describe('RewardedAdAlternateActionRequest', () => {
     // Verify serialized arrays.
     rewardedadalternateactionrequestDeserialized = deserialize(
         rewardedadalternateactionrequest1.toArray(undefined));
-    expect(rewardedadalternateactionrequestDeserialized.toArray(undefined)).to.deep.equal(
-        rewardedadalternateactionrequest1.toArray(undefined));
+    expect(rewardedadalternateactionrequestDeserialized.toArray(undefined)).toEqual(rewardedadalternateactionrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(rewardedadalternateactionrequestDeserialized.getUnused()).to.deep.equal(
-        rewardedadalternateactionrequest1.getUnused());
+    expect(rewardedadalternateactionrequestDeserialized.getUnused()).toEqual(rewardedadalternateactionrequest1.getUnused());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     rewardedadalternateactionrequestDeserialized = deserialize(
         rewardedadalternateactionrequest1.toArray(true));
-    expect(rewardedadalternateactionrequestDeserialized.toArray(true)).to.deep.equal(
-        rewardedadalternateactionrequest1.toArray(true));
+    expect(rewardedadalternateactionrequestDeserialized.toArray(true)).toEqual(rewardedadalternateactionrequest1.toArray(true));
 
     // Verify fields.
-    expect(rewardedadalternateactionrequestDeserialized.getUnused()).to.deep.equal(
-        rewardedadalternateactionrequest1.getUnused());
+    expect(rewardedadalternateactionrequestDeserialized.getUnused()).toEqual(rewardedadalternateactionrequest1.getUnused());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     rewardedadalternateactionrequestDeserialized = new RewardedAdAlternateActionRequest(rewardedadalternateactionrequest1.toArray(false), false);
-    expect(rewardedadalternateactionrequestDeserialized.toArray(false)).to.deep.equal(
-        rewardedadalternateactionrequest1.toArray(false));
+    expect(rewardedadalternateactionrequestDeserialized.toArray(false)).toEqual(rewardedadalternateactionrequest1.toArray(false));
 
     // Verify fields.
-    expect(rewardedadalternateactionrequestDeserialized.getUnused()).to.deep.equal(
-        rewardedadalternateactionrequest1.getUnused());
+    expect(rewardedadalternateactionrequestDeserialized.getUnused()).toEqual(rewardedadalternateactionrequest1.getUnused());
   });
 });
 
@@ -1576,33 +1232,27 @@ describe('RewardedAdLoadAdRequest', () => {
     // Verify serialized arrays.
     rewardedadloadadrequestDeserialized = deserialize(
         rewardedadloadadrequest1.toArray(undefined));
-    expect(rewardedadloadadrequestDeserialized.toArray(undefined)).to.deep.equal(
-        rewardedadloadadrequest1.toArray(undefined));
+    expect(rewardedadloadadrequestDeserialized.toArray(undefined)).toEqual(rewardedadloadadrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(rewardedadloadadrequestDeserialized.getAdUnit()).to.deep.equal(
-        rewardedadloadadrequest1.getAdUnit());
+    expect(rewardedadloadadrequestDeserialized.getAdUnit()).toEqual(rewardedadloadadrequest1.getAdUnit());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     rewardedadloadadrequestDeserialized = deserialize(
         rewardedadloadadrequest1.toArray(true));
-    expect(rewardedadloadadrequestDeserialized.toArray(true)).to.deep.equal(
-        rewardedadloadadrequest1.toArray(true));
+    expect(rewardedadloadadrequestDeserialized.toArray(true)).toEqual(rewardedadloadadrequest1.toArray(true));
 
     // Verify fields.
-    expect(rewardedadloadadrequestDeserialized.getAdUnit()).to.deep.equal(
-        rewardedadloadadrequest1.getAdUnit());
+    expect(rewardedadloadadrequestDeserialized.getAdUnit()).toEqual(rewardedadloadadrequest1.getAdUnit());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     rewardedadloadadrequestDeserialized = new RewardedAdLoadAdRequest(rewardedadloadadrequest1.toArray(false), false);
-    expect(rewardedadloadadrequestDeserialized.toArray(false)).to.deep.equal(
-        rewardedadloadadrequest1.toArray(false));
+    expect(rewardedadloadadrequestDeserialized.toArray(false)).toEqual(rewardedadloadadrequest1.toArray(false));
 
     // Verify fields.
-    expect(rewardedadloadadrequestDeserialized.getAdUnit()).to.deep.equal(
-        rewardedadloadadrequest1.getAdUnit());
+    expect(rewardedadloadadrequestDeserialized.getAdUnit()).toEqual(rewardedadloadadrequest1.getAdUnit());
   });
 });
 
@@ -1617,33 +1267,27 @@ describe('RewardedAdLoadAdResponse', () => {
     // Verify serialized arrays.
     rewardedadloadadresponseDeserialized = deserialize(
         rewardedadloadadresponse1.toArray(undefined));
-    expect(rewardedadloadadresponseDeserialized.toArray(undefined)).to.deep.equal(
-        rewardedadloadadresponse1.toArray(undefined));
+    expect(rewardedadloadadresponseDeserialized.toArray(undefined)).toEqual(rewardedadloadadresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(rewardedadloadadresponseDeserialized.getSuccess()).to.deep.equal(
-        rewardedadloadadresponse1.getSuccess());
+    expect(rewardedadloadadresponseDeserialized.getSuccess()).toEqual(rewardedadloadadresponse1.getSuccess());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     rewardedadloadadresponseDeserialized = deserialize(
         rewardedadloadadresponse1.toArray(true));
-    expect(rewardedadloadadresponseDeserialized.toArray(true)).to.deep.equal(
-        rewardedadloadadresponse1.toArray(true));
+    expect(rewardedadloadadresponseDeserialized.toArray(true)).toEqual(rewardedadloadadresponse1.toArray(true));
 
     // Verify fields.
-    expect(rewardedadloadadresponseDeserialized.getSuccess()).to.deep.equal(
-        rewardedadloadadresponse1.getSuccess());
+    expect(rewardedadloadadresponseDeserialized.getSuccess()).toEqual(rewardedadloadadresponse1.getSuccess());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     rewardedadloadadresponseDeserialized = new RewardedAdLoadAdResponse(rewardedadloadadresponse1.toArray(false), false);
-    expect(rewardedadloadadresponseDeserialized.toArray(false)).to.deep.equal(
-        rewardedadloadadresponse1.toArray(false));
+    expect(rewardedadloadadresponseDeserialized.toArray(false)).toEqual(rewardedadloadadresponse1.toArray(false));
 
     // Verify fields.
-    expect(rewardedadloadadresponseDeserialized.getSuccess()).to.deep.equal(
-        rewardedadloadadresponse1.getSuccess());
+    expect(rewardedadloadadresponseDeserialized.getSuccess()).toEqual(rewardedadloadadresponse1.getSuccess());
   });
 });
 
@@ -1658,33 +1302,27 @@ describe('RewardedAdViewAdRequest', () => {
     // Verify serialized arrays.
     rewardedadviewadrequestDeserialized = deserialize(
         rewardedadviewadrequest1.toArray(undefined));
-    expect(rewardedadviewadrequestDeserialized.toArray(undefined)).to.deep.equal(
-        rewardedadviewadrequest1.toArray(undefined));
+    expect(rewardedadviewadrequestDeserialized.toArray(undefined)).toEqual(rewardedadviewadrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(rewardedadviewadrequestDeserialized.getAdUnit()).to.deep.equal(
-        rewardedadviewadrequest1.getAdUnit());
+    expect(rewardedadviewadrequestDeserialized.getAdUnit()).toEqual(rewardedadviewadrequest1.getAdUnit());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     rewardedadviewadrequestDeserialized = deserialize(
         rewardedadviewadrequest1.toArray(true));
-    expect(rewardedadviewadrequestDeserialized.toArray(true)).to.deep.equal(
-        rewardedadviewadrequest1.toArray(true));
+    expect(rewardedadviewadrequestDeserialized.toArray(true)).toEqual(rewardedadviewadrequest1.toArray(true));
 
     // Verify fields.
-    expect(rewardedadviewadrequestDeserialized.getAdUnit()).to.deep.equal(
-        rewardedadviewadrequest1.getAdUnit());
+    expect(rewardedadviewadrequestDeserialized.getAdUnit()).toEqual(rewardedadviewadrequest1.getAdUnit());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     rewardedadviewadrequestDeserialized = new RewardedAdViewAdRequest(rewardedadviewadrequest1.toArray(false), false);
-    expect(rewardedadviewadrequestDeserialized.toArray(false)).to.deep.equal(
-        rewardedadviewadrequest1.toArray(false));
+    expect(rewardedadviewadrequestDeserialized.toArray(false)).toEqual(rewardedadviewadrequest1.toArray(false));
 
     // Verify fields.
-    expect(rewardedadviewadrequestDeserialized.getAdUnit()).to.deep.equal(
-        rewardedadviewadrequest1.getAdUnit());
+    expect(rewardedadviewadrequestDeserialized.getAdUnit()).toEqual(rewardedadviewadrequest1.getAdUnit());
   });
 });
 
@@ -1706,75 +1344,48 @@ describe('SkuSelectedResponse', () => {
     // Verify serialized arrays.
     skuselectedresponseDeserialized = deserialize(
         skuselectedresponse1.toArray(undefined));
-    expect(skuselectedresponseDeserialized.toArray(undefined)).to.deep.equal(
-        skuselectedresponse1.toArray(undefined));
+    expect(skuselectedresponseDeserialized.toArray(undefined)).toEqual(skuselectedresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(skuselectedresponseDeserialized.getSku()).to.deep.equal(
-        skuselectedresponse1.getSku());
-    expect(skuselectedresponseDeserialized.getOldSku()).to.deep.equal(
-        skuselectedresponse1.getOldSku());
-    expect(skuselectedresponseDeserialized.getOneTime()).to.deep.equal(
-        skuselectedresponse1.getOneTime());
-    expect(skuselectedresponseDeserialized.getPlayOffer()).to.deep.equal(
-        skuselectedresponse1.getPlayOffer());
-    expect(skuselectedresponseDeserialized.getOldPlayOffer()).to.deep.equal(
-        skuselectedresponse1.getOldPlayOffer());
-    expect(skuselectedresponseDeserialized.getCustomMessage()).to.deep.equal(
-        skuselectedresponse1.getCustomMessage());
-    expect(skuselectedresponseDeserialized.getAnonymous()).to.deep.equal(
-        skuselectedresponse1.getAnonymous());
-    expect(skuselectedresponseDeserialized.getSharingPolicyEnabled()).to.deep.equal(
-        skuselectedresponse1.getSharingPolicyEnabled());
+    expect(skuselectedresponseDeserialized.getSku()).toEqual(skuselectedresponse1.getSku());
+    expect(skuselectedresponseDeserialized.getOldSku()).toEqual(skuselectedresponse1.getOldSku());
+    expect(skuselectedresponseDeserialized.getOneTime()).toEqual(skuselectedresponse1.getOneTime());
+    expect(skuselectedresponseDeserialized.getPlayOffer()).toEqual(skuselectedresponse1.getPlayOffer());
+    expect(skuselectedresponseDeserialized.getOldPlayOffer()).toEqual(skuselectedresponse1.getOldPlayOffer());
+    expect(skuselectedresponseDeserialized.getCustomMessage()).toEqual(skuselectedresponse1.getCustomMessage());
+    expect(skuselectedresponseDeserialized.getAnonymous()).toEqual(skuselectedresponse1.getAnonymous());
+    expect(skuselectedresponseDeserialized.getSharingPolicyEnabled()).toEqual(skuselectedresponse1.getSharingPolicyEnabled());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     skuselectedresponseDeserialized = deserialize(
         skuselectedresponse1.toArray(true));
-    expect(skuselectedresponseDeserialized.toArray(true)).to.deep.equal(
-        skuselectedresponse1.toArray(true));
+    expect(skuselectedresponseDeserialized.toArray(true)).toEqual(skuselectedresponse1.toArray(true));
 
     // Verify fields.
-    expect(skuselectedresponseDeserialized.getSku()).to.deep.equal(
-        skuselectedresponse1.getSku());
-    expect(skuselectedresponseDeserialized.getOldSku()).to.deep.equal(
-        skuselectedresponse1.getOldSku());
-    expect(skuselectedresponseDeserialized.getOneTime()).to.deep.equal(
-        skuselectedresponse1.getOneTime());
-    expect(skuselectedresponseDeserialized.getPlayOffer()).to.deep.equal(
-        skuselectedresponse1.getPlayOffer());
-    expect(skuselectedresponseDeserialized.getOldPlayOffer()).to.deep.equal(
-        skuselectedresponse1.getOldPlayOffer());
-    expect(skuselectedresponseDeserialized.getCustomMessage()).to.deep.equal(
-        skuselectedresponse1.getCustomMessage());
-    expect(skuselectedresponseDeserialized.getAnonymous()).to.deep.equal(
-        skuselectedresponse1.getAnonymous());
-    expect(skuselectedresponseDeserialized.getSharingPolicyEnabled()).to.deep.equal(
-        skuselectedresponse1.getSharingPolicyEnabled());
+    expect(skuselectedresponseDeserialized.getSku()).toEqual(skuselectedresponse1.getSku());
+    expect(skuselectedresponseDeserialized.getOldSku()).toEqual(skuselectedresponse1.getOldSku());
+    expect(skuselectedresponseDeserialized.getOneTime()).toEqual(skuselectedresponse1.getOneTime());
+    expect(skuselectedresponseDeserialized.getPlayOffer()).toEqual(skuselectedresponse1.getPlayOffer());
+    expect(skuselectedresponseDeserialized.getOldPlayOffer()).toEqual(skuselectedresponse1.getOldPlayOffer());
+    expect(skuselectedresponseDeserialized.getCustomMessage()).toEqual(skuselectedresponse1.getCustomMessage());
+    expect(skuselectedresponseDeserialized.getAnonymous()).toEqual(skuselectedresponse1.getAnonymous());
+    expect(skuselectedresponseDeserialized.getSharingPolicyEnabled()).toEqual(skuselectedresponse1.getSharingPolicyEnabled());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     skuselectedresponseDeserialized = new SkuSelectedResponse(skuselectedresponse1.toArray(false), false);
-    expect(skuselectedresponseDeserialized.toArray(false)).to.deep.equal(
-        skuselectedresponse1.toArray(false));
+    expect(skuselectedresponseDeserialized.toArray(false)).toEqual(skuselectedresponse1.toArray(false));
 
     // Verify fields.
-    expect(skuselectedresponseDeserialized.getSku()).to.deep.equal(
-        skuselectedresponse1.getSku());
-    expect(skuselectedresponseDeserialized.getOldSku()).to.deep.equal(
-        skuselectedresponse1.getOldSku());
-    expect(skuselectedresponseDeserialized.getOneTime()).to.deep.equal(
-        skuselectedresponse1.getOneTime());
-    expect(skuselectedresponseDeserialized.getPlayOffer()).to.deep.equal(
-        skuselectedresponse1.getPlayOffer());
-    expect(skuselectedresponseDeserialized.getOldPlayOffer()).to.deep.equal(
-        skuselectedresponse1.getOldPlayOffer());
-    expect(skuselectedresponseDeserialized.getCustomMessage()).to.deep.equal(
-        skuselectedresponse1.getCustomMessage());
-    expect(skuselectedresponseDeserialized.getAnonymous()).to.deep.equal(
-        skuselectedresponse1.getAnonymous());
-    expect(skuselectedresponseDeserialized.getSharingPolicyEnabled()).to.deep.equal(
-        skuselectedresponse1.getSharingPolicyEnabled());
+    expect(skuselectedresponseDeserialized.getSku()).toEqual(skuselectedresponse1.getSku());
+    expect(skuselectedresponseDeserialized.getOldSku()).toEqual(skuselectedresponse1.getOldSku());
+    expect(skuselectedresponseDeserialized.getOneTime()).toEqual(skuselectedresponse1.getOneTime());
+    expect(skuselectedresponseDeserialized.getPlayOffer()).toEqual(skuselectedresponse1.getPlayOffer());
+    expect(skuselectedresponseDeserialized.getOldPlayOffer()).toEqual(skuselectedresponse1.getOldPlayOffer());
+    expect(skuselectedresponseDeserialized.getCustomMessage()).toEqual(skuselectedresponse1.getCustomMessage());
+    expect(skuselectedresponseDeserialized.getAnonymous()).toEqual(skuselectedresponse1.getAnonymous());
+    expect(skuselectedresponseDeserialized.getSharingPolicyEnabled()).toEqual(skuselectedresponse1.getSharingPolicyEnabled());
   });
 });
 
@@ -1789,33 +1400,27 @@ describe('SmartBoxMessage', () => {
     // Verify serialized arrays.
     smartboxmessageDeserialized = deserialize(
         smartboxmessage1.toArray(undefined));
-    expect(smartboxmessageDeserialized.toArray(undefined)).to.deep.equal(
-        smartboxmessage1.toArray(undefined));
+    expect(smartboxmessageDeserialized.toArray(undefined)).toEqual(smartboxmessage1.toArray(undefined));
 
     // Verify fields.
-    expect(smartboxmessageDeserialized.getIsClicked()).to.deep.equal(
-        smartboxmessage1.getIsClicked());
+    expect(smartboxmessageDeserialized.getIsClicked()).toEqual(smartboxmessage1.getIsClicked());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     smartboxmessageDeserialized = deserialize(
         smartboxmessage1.toArray(true));
-    expect(smartboxmessageDeserialized.toArray(true)).to.deep.equal(
-        smartboxmessage1.toArray(true));
+    expect(smartboxmessageDeserialized.toArray(true)).toEqual(smartboxmessage1.toArray(true));
 
     // Verify fields.
-    expect(smartboxmessageDeserialized.getIsClicked()).to.deep.equal(
-        smartboxmessage1.getIsClicked());
+    expect(smartboxmessageDeserialized.getIsClicked()).toEqual(smartboxmessage1.getIsClicked());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     smartboxmessageDeserialized = new SmartBoxMessage(smartboxmessage1.toArray(false), false);
-    expect(smartboxmessageDeserialized.toArray(false)).to.deep.equal(
-        smartboxmessage1.toArray(false));
+    expect(smartboxmessageDeserialized.toArray(false)).toEqual(smartboxmessage1.toArray(false));
 
     // Verify fields.
-    expect(smartboxmessageDeserialized.getIsClicked()).to.deep.equal(
-        smartboxmessage1.getIsClicked());
+    expect(smartboxmessageDeserialized.getIsClicked()).toEqual(smartboxmessage1.getIsClicked());
   });
 });
 
@@ -1830,33 +1435,27 @@ describe('StartGisSignIn', () => {
     // Verify serialized arrays.
     startgissigninDeserialized = deserialize(
         startgissignin1.toArray(undefined));
-    expect(startgissigninDeserialized.toArray(undefined)).to.deep.equal(
-        startgissignin1.toArray(undefined));
+    expect(startgissigninDeserialized.toArray(undefined)).toEqual(startgissignin1.toArray(undefined));
 
     // Verify fields.
-    expect(startgissigninDeserialized.getUnused()).to.deep.equal(
-        startgissignin1.getUnused());
+    expect(startgissigninDeserialized.getUnused()).toEqual(startgissignin1.getUnused());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     startgissigninDeserialized = deserialize(
         startgissignin1.toArray(true));
-    expect(startgissigninDeserialized.toArray(true)).to.deep.equal(
-        startgissignin1.toArray(true));
+    expect(startgissigninDeserialized.toArray(true)).toEqual(startgissignin1.toArray(true));
 
     // Verify fields.
-    expect(startgissigninDeserialized.getUnused()).to.deep.equal(
-        startgissignin1.getUnused());
+    expect(startgissigninDeserialized.getUnused()).toEqual(startgissignin1.getUnused());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     startgissigninDeserialized = new StartGisSignIn(startgissignin1.toArray(false), false);
-    expect(startgissigninDeserialized.toArray(false)).to.deep.equal(
-        startgissignin1.toArray(false));
+    expect(startgissigninDeserialized.toArray(false)).toEqual(startgissignin1.toArray(false));
 
     // Verify fields.
-    expect(startgissigninDeserialized.getUnused()).to.deep.equal(
-        startgissignin1.getUnused());
+    expect(startgissigninDeserialized.getUnused()).toEqual(startgissignin1.getUnused());
   });
 });
 
@@ -1871,33 +1470,27 @@ describe('SubscribeResponse', () => {
     // Verify serialized arrays.
     subscriberesponseDeserialized = deserialize(
         subscriberesponse1.toArray(undefined));
-    expect(subscriberesponseDeserialized.toArray(undefined)).to.deep.equal(
-        subscriberesponse1.toArray(undefined));
+    expect(subscriberesponseDeserialized.toArray(undefined)).toEqual(subscriberesponse1.toArray(undefined));
 
     // Verify fields.
-    expect(subscriberesponseDeserialized.getSubscribe()).to.deep.equal(
-        subscriberesponse1.getSubscribe());
+    expect(subscriberesponseDeserialized.getSubscribe()).toEqual(subscriberesponse1.getSubscribe());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     subscriberesponseDeserialized = deserialize(
         subscriberesponse1.toArray(true));
-    expect(subscriberesponseDeserialized.toArray(true)).to.deep.equal(
-        subscriberesponse1.toArray(true));
+    expect(subscriberesponseDeserialized.toArray(true)).toEqual(subscriberesponse1.toArray(true));
 
     // Verify fields.
-    expect(subscriberesponseDeserialized.getSubscribe()).to.deep.equal(
-        subscriberesponse1.getSubscribe());
+    expect(subscriberesponseDeserialized.getSubscribe()).toEqual(subscriberesponse1.getSubscribe());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     subscriberesponseDeserialized = new SubscribeResponse(subscriberesponse1.toArray(false), false);
-    expect(subscriberesponseDeserialized.toArray(false)).to.deep.equal(
-        subscriberesponse1.toArray(false));
+    expect(subscriberesponseDeserialized.toArray(false)).toEqual(subscriberesponse1.toArray(false));
 
     // Verify fields.
-    expect(subscriberesponseDeserialized.getSubscribe()).to.deep.equal(
-        subscriberesponse1.getSubscribe());
+    expect(subscriberesponseDeserialized.getSubscribe()).toEqual(subscriberesponse1.getSubscribe());
   });
 });
 
@@ -1914,45 +1507,33 @@ describe('SubscriptionLinkingCompleteResponse', () => {
     // Verify serialized arrays.
     subscriptionlinkingcompleteresponseDeserialized = deserialize(
         subscriptionlinkingcompleteresponse1.toArray(undefined));
-    expect(subscriptionlinkingcompleteresponseDeserialized.toArray(undefined)).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.toArray(undefined));
+    expect(subscriptionlinkingcompleteresponseDeserialized.toArray(undefined)).toEqual(subscriptionlinkingcompleteresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(subscriptionlinkingcompleteresponseDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getPublisherProvidedId());
-    expect(subscriptionlinkingcompleteresponseDeserialized.getSuccess()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getSuccess());
-    expect(subscriptionlinkingcompleteresponseDeserialized.getLinkResultsList()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getLinkResultsList());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkingcompleteresponse1.getPublisherProvidedId());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getSuccess()).toEqual(subscriptionlinkingcompleteresponse1.getSuccess());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getLinkResultsList()).toEqual(subscriptionlinkingcompleteresponse1.getLinkResultsList());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     subscriptionlinkingcompleteresponseDeserialized = deserialize(
         subscriptionlinkingcompleteresponse1.toArray(true));
-    expect(subscriptionlinkingcompleteresponseDeserialized.toArray(true)).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.toArray(true));
+    expect(subscriptionlinkingcompleteresponseDeserialized.toArray(true)).toEqual(subscriptionlinkingcompleteresponse1.toArray(true));
 
     // Verify fields.
-    expect(subscriptionlinkingcompleteresponseDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getPublisherProvidedId());
-    expect(subscriptionlinkingcompleteresponseDeserialized.getSuccess()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getSuccess());
-    expect(subscriptionlinkingcompleteresponseDeserialized.getLinkResultsList()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getLinkResultsList());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkingcompleteresponse1.getPublisherProvidedId());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getSuccess()).toEqual(subscriptionlinkingcompleteresponse1.getSuccess());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getLinkResultsList()).toEqual(subscriptionlinkingcompleteresponse1.getLinkResultsList());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     subscriptionlinkingcompleteresponseDeserialized = new SubscriptionLinkingCompleteResponse(subscriptionlinkingcompleteresponse1.toArray(false), false);
-    expect(subscriptionlinkingcompleteresponseDeserialized.toArray(false)).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.toArray(false));
+    expect(subscriptionlinkingcompleteresponseDeserialized.toArray(false)).toEqual(subscriptionlinkingcompleteresponse1.toArray(false));
 
     // Verify fields.
-    expect(subscriptionlinkingcompleteresponseDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getPublisherProvidedId());
-    expect(subscriptionlinkingcompleteresponseDeserialized.getSuccess()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getSuccess());
-    expect(subscriptionlinkingcompleteresponseDeserialized.getLinkResultsList()).to.deep.equal(
-        subscriptionlinkingcompleteresponse1.getLinkResultsList());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkingcompleteresponse1.getPublisherProvidedId());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getSuccess()).toEqual(subscriptionlinkingcompleteresponse1.getSuccess());
+    expect(subscriptionlinkingcompleteresponseDeserialized.getLinkResultsList()).toEqual(subscriptionlinkingcompleteresponse1.getLinkResultsList());
   });
 });
 
@@ -1969,45 +1550,33 @@ describe('SubscriptionLinkingLinkResult', () => {
     // Verify serialized arrays.
     subscriptionlinkinglinkresultDeserialized = deserialize(
         subscriptionlinkinglinkresult1.toArray(undefined));
-    expect(subscriptionlinkinglinkresultDeserialized.toArray(undefined)).to.deep.equal(
-        subscriptionlinkinglinkresult1.toArray(undefined));
+    expect(subscriptionlinkinglinkresultDeserialized.toArray(undefined)).toEqual(subscriptionlinkinglinkresult1.toArray(undefined));
 
     // Verify fields.
-    expect(subscriptionlinkinglinkresultDeserialized.getSuccess()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getSuccess());
-    expect(subscriptionlinkinglinkresultDeserialized.getSwgPublicationId()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getSwgPublicationId());
-    expect(subscriptionlinkinglinkresultDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getPublisherProvidedId());
+    expect(subscriptionlinkinglinkresultDeserialized.getSuccess()).toEqual(subscriptionlinkinglinkresult1.getSuccess());
+    expect(subscriptionlinkinglinkresultDeserialized.getSwgPublicationId()).toEqual(subscriptionlinkinglinkresult1.getSwgPublicationId());
+    expect(subscriptionlinkinglinkresultDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkinglinkresult1.getPublisherProvidedId());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     subscriptionlinkinglinkresultDeserialized = deserialize(
         subscriptionlinkinglinkresult1.toArray(true));
-    expect(subscriptionlinkinglinkresultDeserialized.toArray(true)).to.deep.equal(
-        subscriptionlinkinglinkresult1.toArray(true));
+    expect(subscriptionlinkinglinkresultDeserialized.toArray(true)).toEqual(subscriptionlinkinglinkresult1.toArray(true));
 
     // Verify fields.
-    expect(subscriptionlinkinglinkresultDeserialized.getSuccess()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getSuccess());
-    expect(subscriptionlinkinglinkresultDeserialized.getSwgPublicationId()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getSwgPublicationId());
-    expect(subscriptionlinkinglinkresultDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getPublisherProvidedId());
+    expect(subscriptionlinkinglinkresultDeserialized.getSuccess()).toEqual(subscriptionlinkinglinkresult1.getSuccess());
+    expect(subscriptionlinkinglinkresultDeserialized.getSwgPublicationId()).toEqual(subscriptionlinkinglinkresult1.getSwgPublicationId());
+    expect(subscriptionlinkinglinkresultDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkinglinkresult1.getPublisherProvidedId());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     subscriptionlinkinglinkresultDeserialized = new SubscriptionLinkingLinkResult(subscriptionlinkinglinkresult1.toArray(false), false);
-    expect(subscriptionlinkinglinkresultDeserialized.toArray(false)).to.deep.equal(
-        subscriptionlinkinglinkresult1.toArray(false));
+    expect(subscriptionlinkinglinkresultDeserialized.toArray(false)).toEqual(subscriptionlinkinglinkresult1.toArray(false));
 
     // Verify fields.
-    expect(subscriptionlinkinglinkresultDeserialized.getSuccess()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getSuccess());
-    expect(subscriptionlinkinglinkresultDeserialized.getSwgPublicationId()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getSwgPublicationId());
-    expect(subscriptionlinkinglinkresultDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkinglinkresult1.getPublisherProvidedId());
+    expect(subscriptionlinkinglinkresultDeserialized.getSuccess()).toEqual(subscriptionlinkinglinkresult1.getSuccess());
+    expect(subscriptionlinkinglinkresultDeserialized.getSwgPublicationId()).toEqual(subscriptionlinkinglinkresult1.getSwgPublicationId());
+    expect(subscriptionlinkinglinkresultDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkinglinkresult1.getPublisherProvidedId());
   });
 });
 
@@ -2022,33 +1591,27 @@ describe('SubscriptionLinkingResponse', () => {
     // Verify serialized arrays.
     subscriptionlinkingresponseDeserialized = deserialize(
         subscriptionlinkingresponse1.toArray(undefined));
-    expect(subscriptionlinkingresponseDeserialized.toArray(undefined)).to.deep.equal(
-        subscriptionlinkingresponse1.toArray(undefined));
+    expect(subscriptionlinkingresponseDeserialized.toArray(undefined)).toEqual(subscriptionlinkingresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(subscriptionlinkingresponseDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkingresponse1.getPublisherProvidedId());
+    expect(subscriptionlinkingresponseDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkingresponse1.getPublisherProvidedId());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     subscriptionlinkingresponseDeserialized = deserialize(
         subscriptionlinkingresponse1.toArray(true));
-    expect(subscriptionlinkingresponseDeserialized.toArray(true)).to.deep.equal(
-        subscriptionlinkingresponse1.toArray(true));
+    expect(subscriptionlinkingresponseDeserialized.toArray(true)).toEqual(subscriptionlinkingresponse1.toArray(true));
 
     // Verify fields.
-    expect(subscriptionlinkingresponseDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkingresponse1.getPublisherProvidedId());
+    expect(subscriptionlinkingresponseDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkingresponse1.getPublisherProvidedId());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     subscriptionlinkingresponseDeserialized = new SubscriptionLinkingResponse(subscriptionlinkingresponse1.toArray(false), false);
-    expect(subscriptionlinkingresponseDeserialized.toArray(false)).to.deep.equal(
-        subscriptionlinkingresponse1.toArray(false));
+    expect(subscriptionlinkingresponseDeserialized.toArray(false)).toEqual(subscriptionlinkingresponse1.toArray(false));
 
     // Verify fields.
-    expect(subscriptionlinkingresponseDeserialized.getPublisherProvidedId()).to.deep.equal(
-        subscriptionlinkingresponse1.getPublisherProvidedId());
+    expect(subscriptionlinkingresponseDeserialized.getPublisherProvidedId()).toEqual(subscriptionlinkingresponse1.getPublisherProvidedId());
   });
 });
 
@@ -2066,51 +1629,36 @@ describe('SurveyAnswer', () => {
     // Verify serialized arrays.
     surveyanswerDeserialized = deserialize(
         surveyanswer1.toArray(undefined));
-    expect(surveyanswerDeserialized.toArray(undefined)).to.deep.equal(
-        surveyanswer1.toArray(undefined));
+    expect(surveyanswerDeserialized.toArray(undefined)).toEqual(surveyanswer1.toArray(undefined));
 
     // Verify fields.
-    expect(surveyanswerDeserialized.getAnswerId()).to.deep.equal(
-        surveyanswer1.getAnswerId());
-    expect(surveyanswerDeserialized.getAnswerText()).to.deep.equal(
-        surveyanswer1.getAnswerText());
-    expect(surveyanswerDeserialized.getAnswerCategory()).to.deep.equal(
-        surveyanswer1.getAnswerCategory());
-    expect(surveyanswerDeserialized.getPpsValue()).to.deep.equal(
-        surveyanswer1.getPpsValue());
+    expect(surveyanswerDeserialized.getAnswerId()).toEqual(surveyanswer1.getAnswerId());
+    expect(surveyanswerDeserialized.getAnswerText()).toEqual(surveyanswer1.getAnswerText());
+    expect(surveyanswerDeserialized.getAnswerCategory()).toEqual(surveyanswer1.getAnswerCategory());
+    expect(surveyanswerDeserialized.getPpsValue()).toEqual(surveyanswer1.getPpsValue());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     surveyanswerDeserialized = deserialize(
         surveyanswer1.toArray(true));
-    expect(surveyanswerDeserialized.toArray(true)).to.deep.equal(
-        surveyanswer1.toArray(true));
+    expect(surveyanswerDeserialized.toArray(true)).toEqual(surveyanswer1.toArray(true));
 
     // Verify fields.
-    expect(surveyanswerDeserialized.getAnswerId()).to.deep.equal(
-        surveyanswer1.getAnswerId());
-    expect(surveyanswerDeserialized.getAnswerText()).to.deep.equal(
-        surveyanswer1.getAnswerText());
-    expect(surveyanswerDeserialized.getAnswerCategory()).to.deep.equal(
-        surveyanswer1.getAnswerCategory());
-    expect(surveyanswerDeserialized.getPpsValue()).to.deep.equal(
-        surveyanswer1.getPpsValue());
+    expect(surveyanswerDeserialized.getAnswerId()).toEqual(surveyanswer1.getAnswerId());
+    expect(surveyanswerDeserialized.getAnswerText()).toEqual(surveyanswer1.getAnswerText());
+    expect(surveyanswerDeserialized.getAnswerCategory()).toEqual(surveyanswer1.getAnswerCategory());
+    expect(surveyanswerDeserialized.getPpsValue()).toEqual(surveyanswer1.getPpsValue());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     surveyanswerDeserialized = new SurveyAnswer(surveyanswer1.toArray(false), false);
-    expect(surveyanswerDeserialized.toArray(false)).to.deep.equal(
-        surveyanswer1.toArray(false));
+    expect(surveyanswerDeserialized.toArray(false)).toEqual(surveyanswer1.toArray(false));
 
     // Verify fields.
-    expect(surveyanswerDeserialized.getAnswerId()).to.deep.equal(
-        surveyanswer1.getAnswerId());
-    expect(surveyanswerDeserialized.getAnswerText()).to.deep.equal(
-        surveyanswer1.getAnswerText());
-    expect(surveyanswerDeserialized.getAnswerCategory()).to.deep.equal(
-        surveyanswer1.getAnswerCategory());
-    expect(surveyanswerDeserialized.getPpsValue()).to.deep.equal(
-        surveyanswer1.getPpsValue());
+    expect(surveyanswerDeserialized.getAnswerId()).toEqual(surveyanswer1.getAnswerId());
+    expect(surveyanswerDeserialized.getAnswerText()).toEqual(surveyanswer1.getAnswerText());
+    expect(surveyanswerDeserialized.getAnswerCategory()).toEqual(surveyanswer1.getAnswerCategory());
+    expect(surveyanswerDeserialized.getPpsValue()).toEqual(surveyanswer1.getPpsValue());
   });
 });
 
@@ -2126,39 +1674,30 @@ describe('SurveyDataTransferRequest', () => {
     // Verify serialized arrays.
     surveydatatransferrequestDeserialized = deserialize(
         surveydatatransferrequest1.toArray(undefined));
-    expect(surveydatatransferrequestDeserialized.toArray(undefined)).to.deep.equal(
-        surveydatatransferrequest1.toArray(undefined));
+    expect(surveydatatransferrequestDeserialized.toArray(undefined)).toEqual(surveydatatransferrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(surveydatatransferrequestDeserialized.getSurveyQuestionsList()).to.deep.equal(
-        surveydatatransferrequest1.getSurveyQuestionsList());
-    expect(surveydatatransferrequestDeserialized.getStorePpsInLocalStorage()).to.deep.equal(
-        surveydatatransferrequest1.getStorePpsInLocalStorage());
+    expect(surveydatatransferrequestDeserialized.getSurveyQuestionsList()).toEqual(surveydatatransferrequest1.getSurveyQuestionsList());
+    expect(surveydatatransferrequestDeserialized.getStorePpsInLocalStorage()).toEqual(surveydatatransferrequest1.getStorePpsInLocalStorage());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     surveydatatransferrequestDeserialized = deserialize(
         surveydatatransferrequest1.toArray(true));
-    expect(surveydatatransferrequestDeserialized.toArray(true)).to.deep.equal(
-        surveydatatransferrequest1.toArray(true));
+    expect(surveydatatransferrequestDeserialized.toArray(true)).toEqual(surveydatatransferrequest1.toArray(true));
 
     // Verify fields.
-    expect(surveydatatransferrequestDeserialized.getSurveyQuestionsList()).to.deep.equal(
-        surveydatatransferrequest1.getSurveyQuestionsList());
-    expect(surveydatatransferrequestDeserialized.getStorePpsInLocalStorage()).to.deep.equal(
-        surveydatatransferrequest1.getStorePpsInLocalStorage());
+    expect(surveydatatransferrequestDeserialized.getSurveyQuestionsList()).toEqual(surveydatatransferrequest1.getSurveyQuestionsList());
+    expect(surveydatatransferrequestDeserialized.getStorePpsInLocalStorage()).toEqual(surveydatatransferrequest1.getStorePpsInLocalStorage());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     surveydatatransferrequestDeserialized = new SurveyDataTransferRequest(surveydatatransferrequest1.toArray(false), false);
-    expect(surveydatatransferrequestDeserialized.toArray(false)).to.deep.equal(
-        surveydatatransferrequest1.toArray(false));
+    expect(surveydatatransferrequestDeserialized.toArray(false)).toEqual(surveydatatransferrequest1.toArray(false));
 
     // Verify fields.
-    expect(surveydatatransferrequestDeserialized.getSurveyQuestionsList()).to.deep.equal(
-        surveydatatransferrequest1.getSurveyQuestionsList());
-    expect(surveydatatransferrequestDeserialized.getStorePpsInLocalStorage()).to.deep.equal(
-        surveydatatransferrequest1.getStorePpsInLocalStorage());
+    expect(surveydatatransferrequestDeserialized.getSurveyQuestionsList()).toEqual(surveydatatransferrequest1.getSurveyQuestionsList());
+    expect(surveydatatransferrequestDeserialized.getStorePpsInLocalStorage()).toEqual(surveydatatransferrequest1.getStorePpsInLocalStorage());
   });
 });
 
@@ -2173,33 +1712,27 @@ describe('SurveyDataTransferResponse', () => {
     // Verify serialized arrays.
     surveydatatransferresponseDeserialized = deserialize(
         surveydatatransferresponse1.toArray(undefined));
-    expect(surveydatatransferresponseDeserialized.toArray(undefined)).to.deep.equal(
-        surveydatatransferresponse1.toArray(undefined));
+    expect(surveydatatransferresponseDeserialized.toArray(undefined)).toEqual(surveydatatransferresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(surveydatatransferresponseDeserialized.getSuccess()).to.deep.equal(
-        surveydatatransferresponse1.getSuccess());
+    expect(surveydatatransferresponseDeserialized.getSuccess()).toEqual(surveydatatransferresponse1.getSuccess());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     surveydatatransferresponseDeserialized = deserialize(
         surveydatatransferresponse1.toArray(true));
-    expect(surveydatatransferresponseDeserialized.toArray(true)).to.deep.equal(
-        surveydatatransferresponse1.toArray(true));
+    expect(surveydatatransferresponseDeserialized.toArray(true)).toEqual(surveydatatransferresponse1.toArray(true));
 
     // Verify fields.
-    expect(surveydatatransferresponseDeserialized.getSuccess()).to.deep.equal(
-        surveydatatransferresponse1.getSuccess());
+    expect(surveydatatransferresponseDeserialized.getSuccess()).toEqual(surveydatatransferresponse1.getSuccess());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     surveydatatransferresponseDeserialized = new SurveyDataTransferResponse(surveydatatransferresponse1.toArray(false), false);
-    expect(surveydatatransferresponseDeserialized.toArray(false)).to.deep.equal(
-        surveydatatransferresponse1.toArray(false));
+    expect(surveydatatransferresponseDeserialized.toArray(false)).toEqual(surveydatatransferresponse1.toArray(false));
 
     // Verify fields.
-    expect(surveydatatransferresponseDeserialized.getSuccess()).to.deep.equal(
-        surveydatatransferresponse1.getSuccess());
+    expect(surveydatatransferresponseDeserialized.getSuccess()).toEqual(surveydatatransferresponse1.getSuccess());
   });
 });
 
@@ -2217,51 +1750,36 @@ describe('SurveyQuestion', () => {
     // Verify serialized arrays.
     surveyquestionDeserialized = deserialize(
         surveyquestion1.toArray(undefined));
-    expect(surveyquestionDeserialized.toArray(undefined)).to.deep.equal(
-        surveyquestion1.toArray(undefined));
+    expect(surveyquestionDeserialized.toArray(undefined)).toEqual(surveyquestion1.toArray(undefined));
 
     // Verify fields.
-    expect(surveyquestionDeserialized.getQuestionId()).to.deep.equal(
-        surveyquestion1.getQuestionId());
-    expect(surveyquestionDeserialized.getQuestionText()).to.deep.equal(
-        surveyquestion1.getQuestionText());
-    expect(surveyquestionDeserialized.getQuestionCategory()).to.deep.equal(
-        surveyquestion1.getQuestionCategory());
-    expect(surveyquestionDeserialized.getSurveyAnswersList()).to.deep.equal(
-        surveyquestion1.getSurveyAnswersList());
+    expect(surveyquestionDeserialized.getQuestionId()).toEqual(surveyquestion1.getQuestionId());
+    expect(surveyquestionDeserialized.getQuestionText()).toEqual(surveyquestion1.getQuestionText());
+    expect(surveyquestionDeserialized.getQuestionCategory()).toEqual(surveyquestion1.getQuestionCategory());
+    expect(surveyquestionDeserialized.getSurveyAnswersList()).toEqual(surveyquestion1.getSurveyAnswersList());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     surveyquestionDeserialized = deserialize(
         surveyquestion1.toArray(true));
-    expect(surveyquestionDeserialized.toArray(true)).to.deep.equal(
-        surveyquestion1.toArray(true));
+    expect(surveyquestionDeserialized.toArray(true)).toEqual(surveyquestion1.toArray(true));
 
     // Verify fields.
-    expect(surveyquestionDeserialized.getQuestionId()).to.deep.equal(
-        surveyquestion1.getQuestionId());
-    expect(surveyquestionDeserialized.getQuestionText()).to.deep.equal(
-        surveyquestion1.getQuestionText());
-    expect(surveyquestionDeserialized.getQuestionCategory()).to.deep.equal(
-        surveyquestion1.getQuestionCategory());
-    expect(surveyquestionDeserialized.getSurveyAnswersList()).to.deep.equal(
-        surveyquestion1.getSurveyAnswersList());
+    expect(surveyquestionDeserialized.getQuestionId()).toEqual(surveyquestion1.getQuestionId());
+    expect(surveyquestionDeserialized.getQuestionText()).toEqual(surveyquestion1.getQuestionText());
+    expect(surveyquestionDeserialized.getQuestionCategory()).toEqual(surveyquestion1.getQuestionCategory());
+    expect(surveyquestionDeserialized.getSurveyAnswersList()).toEqual(surveyquestion1.getSurveyAnswersList());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     surveyquestionDeserialized = new SurveyQuestion(surveyquestion1.toArray(false), false);
-    expect(surveyquestionDeserialized.toArray(false)).to.deep.equal(
-        surveyquestion1.toArray(false));
+    expect(surveyquestionDeserialized.toArray(false)).toEqual(surveyquestion1.toArray(false));
 
     // Verify fields.
-    expect(surveyquestionDeserialized.getQuestionId()).to.deep.equal(
-        surveyquestion1.getQuestionId());
-    expect(surveyquestionDeserialized.getQuestionText()).to.deep.equal(
-        surveyquestion1.getQuestionText());
-    expect(surveyquestionDeserialized.getQuestionCategory()).to.deep.equal(
-        surveyquestion1.getQuestionCategory());
-    expect(surveyquestionDeserialized.getSurveyAnswersList()).to.deep.equal(
-        surveyquestion1.getSurveyAnswersList());
+    expect(surveyquestionDeserialized.getQuestionId()).toEqual(surveyquestion1.getQuestionId());
+    expect(surveyquestionDeserialized.getQuestionText()).toEqual(surveyquestion1.getQuestionText());
+    expect(surveyquestionDeserialized.getQuestionCategory()).toEqual(surveyquestion1.getQuestionCategory());
+    expect(surveyquestionDeserialized.getSurveyAnswersList()).toEqual(surveyquestion1.getSurveyAnswersList());
   });
 });
 
@@ -2277,39 +1795,30 @@ describe('Timestamp', () => {
     // Verify serialized arrays.
     timestampDeserialized = deserialize(
         timestamp1.toArray(undefined));
-    expect(timestampDeserialized.toArray(undefined)).to.deep.equal(
-        timestamp1.toArray(undefined));
+    expect(timestampDeserialized.toArray(undefined)).toEqual(timestamp1.toArray(undefined));
 
     // Verify fields.
-    expect(timestampDeserialized.getSeconds()).to.deep.equal(
-        timestamp1.getSeconds());
-    expect(timestampDeserialized.getNanos()).to.deep.equal(
-        timestamp1.getNanos());
+    expect(timestampDeserialized.getSeconds()).toEqual(timestamp1.getSeconds());
+    expect(timestampDeserialized.getNanos()).toEqual(timestamp1.getNanos());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     timestampDeserialized = deserialize(
         timestamp1.toArray(true));
-    expect(timestampDeserialized.toArray(true)).to.deep.equal(
-        timestamp1.toArray(true));
+    expect(timestampDeserialized.toArray(true)).toEqual(timestamp1.toArray(true));
 
     // Verify fields.
-    expect(timestampDeserialized.getSeconds()).to.deep.equal(
-        timestamp1.getSeconds());
-    expect(timestampDeserialized.getNanos()).to.deep.equal(
-        timestamp1.getNanos());
+    expect(timestampDeserialized.getSeconds()).toEqual(timestamp1.getSeconds());
+    expect(timestampDeserialized.getNanos()).toEqual(timestamp1.getNanos());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     timestampDeserialized = new Timestamp(timestamp1.toArray(false), false);
-    expect(timestampDeserialized.toArray(false)).to.deep.equal(
-        timestamp1.toArray(false));
+    expect(timestampDeserialized.toArray(false)).toEqual(timestamp1.toArray(false));
 
     // Verify fields.
-    expect(timestampDeserialized.getSeconds()).to.deep.equal(
-        timestamp1.getSeconds());
-    expect(timestampDeserialized.getNanos()).to.deep.equal(
-        timestamp1.getNanos());
+    expect(timestampDeserialized.getSeconds()).toEqual(timestamp1.getSeconds());
+    expect(timestampDeserialized.getNanos()).toEqual(timestamp1.getNanos());
   });
 });
 
@@ -2324,33 +1833,27 @@ describe('ToastCloseRequest', () => {
     // Verify serialized arrays.
     toastcloserequestDeserialized = deserialize(
         toastcloserequest1.toArray(undefined));
-    expect(toastcloserequestDeserialized.toArray(undefined)).to.deep.equal(
-        toastcloserequest1.toArray(undefined));
+    expect(toastcloserequestDeserialized.toArray(undefined)).toEqual(toastcloserequest1.toArray(undefined));
 
     // Verify fields.
-    expect(toastcloserequestDeserialized.getClose()).to.deep.equal(
-        toastcloserequest1.getClose());
+    expect(toastcloserequestDeserialized.getClose()).toEqual(toastcloserequest1.getClose());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     toastcloserequestDeserialized = deserialize(
         toastcloserequest1.toArray(true));
-    expect(toastcloserequestDeserialized.toArray(true)).to.deep.equal(
-        toastcloserequest1.toArray(true));
+    expect(toastcloserequestDeserialized.toArray(true)).toEqual(toastcloserequest1.toArray(true));
 
     // Verify fields.
-    expect(toastcloserequestDeserialized.getClose()).to.deep.equal(
-        toastcloserequest1.getClose());
+    expect(toastcloserequestDeserialized.getClose()).toEqual(toastcloserequest1.getClose());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     toastcloserequestDeserialized = new ToastCloseRequest(toastcloserequest1.toArray(false), false);
-    expect(toastcloserequestDeserialized.toArray(false)).to.deep.equal(
-        toastcloserequest1.toArray(false));
+    expect(toastcloserequestDeserialized.toArray(false)).toEqual(toastcloserequest1.toArray(false));
 
     // Verify fields.
-    expect(toastcloserequestDeserialized.getClose()).to.deep.equal(
-        toastcloserequest1.getClose());
+    expect(toastcloserequestDeserialized.getClose()).toEqual(toastcloserequest1.getClose());
   });
 });
 
@@ -2365,33 +1868,27 @@ describe('UpdateAddPreferredSourceButtonRequest', () => {
     // Verify serialized arrays.
     updateaddpreferredsourcebuttonrequestDeserialized = deserialize(
         updateaddpreferredsourcebuttonrequest1.toArray(undefined));
-    expect(updateaddpreferredsourcebuttonrequestDeserialized.toArray(undefined)).to.deep.equal(
-        updateaddpreferredsourcebuttonrequest1.toArray(undefined));
+    expect(updateaddpreferredsourcebuttonrequestDeserialized.toArray(undefined)).toEqual(updateaddpreferredsourcebuttonrequest1.toArray(undefined));
 
     // Verify fields.
-    expect(updateaddpreferredsourcebuttonrequestDeserialized.getStatus()).to.deep.equal(
-        updateaddpreferredsourcebuttonrequest1.getStatus());
+    expect(updateaddpreferredsourcebuttonrequestDeserialized.getStatus()).toEqual(updateaddpreferredsourcebuttonrequest1.getStatus());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     updateaddpreferredsourcebuttonrequestDeserialized = deserialize(
         updateaddpreferredsourcebuttonrequest1.toArray(true));
-    expect(updateaddpreferredsourcebuttonrequestDeserialized.toArray(true)).to.deep.equal(
-        updateaddpreferredsourcebuttonrequest1.toArray(true));
+    expect(updateaddpreferredsourcebuttonrequestDeserialized.toArray(true)).toEqual(updateaddpreferredsourcebuttonrequest1.toArray(true));
 
     // Verify fields.
-    expect(updateaddpreferredsourcebuttonrequestDeserialized.getStatus()).to.deep.equal(
-        updateaddpreferredsourcebuttonrequest1.getStatus());
+    expect(updateaddpreferredsourcebuttonrequestDeserialized.getStatus()).toEqual(updateaddpreferredsourcebuttonrequest1.getStatus());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     updateaddpreferredsourcebuttonrequestDeserialized = new UpdateAddPreferredSourceButtonRequest(updateaddpreferredsourcebuttonrequest1.toArray(false), false);
-    expect(updateaddpreferredsourcebuttonrequestDeserialized.toArray(false)).to.deep.equal(
-        updateaddpreferredsourcebuttonrequest1.toArray(false));
+    expect(updateaddpreferredsourcebuttonrequestDeserialized.toArray(false)).toEqual(updateaddpreferredsourcebuttonrequest1.toArray(false));
 
     // Verify fields.
-    expect(updateaddpreferredsourcebuttonrequestDeserialized.getStatus()).to.deep.equal(
-        updateaddpreferredsourcebuttonrequest1.getStatus());
+    expect(updateaddpreferredsourcebuttonrequestDeserialized.getStatus()).toEqual(updateaddpreferredsourcebuttonrequest1.getStatus());
   });
 });
 
@@ -2406,32 +1903,26 @@ describe('ViewSubscriptionsResponse', () => {
     // Verify serialized arrays.
     viewsubscriptionsresponseDeserialized = deserialize(
         viewsubscriptionsresponse1.toArray(undefined));
-    expect(viewsubscriptionsresponseDeserialized.toArray(undefined)).to.deep.equal(
-        viewsubscriptionsresponse1.toArray(undefined));
+    expect(viewsubscriptionsresponseDeserialized.toArray(undefined)).toEqual(viewsubscriptionsresponse1.toArray(undefined));
 
     // Verify fields.
-    expect(viewsubscriptionsresponseDeserialized.getNative()).to.deep.equal(
-        viewsubscriptionsresponse1.getNative());
+    expect(viewsubscriptionsresponseDeserialized.getNative()).toEqual(viewsubscriptionsresponse1.getNative());
 
     // Verify includeLabel true
     // Verify serialized arrays.
     viewsubscriptionsresponseDeserialized = deserialize(
         viewsubscriptionsresponse1.toArray(true));
-    expect(viewsubscriptionsresponseDeserialized.toArray(true)).to.deep.equal(
-        viewsubscriptionsresponse1.toArray(true));
+    expect(viewsubscriptionsresponseDeserialized.toArray(true)).toEqual(viewsubscriptionsresponse1.toArray(true));
 
     // Verify fields.
-    expect(viewsubscriptionsresponseDeserialized.getNative()).to.deep.equal(
-        viewsubscriptionsresponse1.getNative());
+    expect(viewsubscriptionsresponseDeserialized.getNative()).toEqual(viewsubscriptionsresponse1.getNative());
 
     // Verify includeLabel false
     // Verify serialized arrays.
     viewsubscriptionsresponseDeserialized = new ViewSubscriptionsResponse(viewsubscriptionsresponse1.toArray(false), false);
-    expect(viewsubscriptionsresponseDeserialized.toArray(false)).to.deep.equal(
-        viewsubscriptionsresponse1.toArray(false));
+    expect(viewsubscriptionsresponseDeserialized.toArray(false)).toEqual(viewsubscriptionsresponse1.toArray(false));
 
     // Verify fields.
-    expect(viewsubscriptionsresponseDeserialized.getNative()).to.deep.equal(
-        viewsubscriptionsresponse1.getNative());
+    expect(viewsubscriptionsresponseDeserialized.getNative()).toEqual(viewsubscriptionsresponse1.getNative());
   });
 });

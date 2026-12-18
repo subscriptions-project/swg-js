@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import * as audienceActionFlow from './audience-action-flow';
+import * as ctaUtils from '../utils/cta-utils';
 import {ActivityPorts} from '../components/activities';
 import {
   AnalyticsContext,
@@ -51,19 +53,9 @@ import {base64UrlEncodeFromBytes, utf8EncodeSync} from '../utils/bytes';
 import {defaultConfig} from '../api/subscriptions';
 import {serializeProtoMessageForUrl} from '../utils/url';
 import {toTimestamp} from '../utils/date-utils';
-import {vi} from 'vitest';
 
-const audienceActionFlow = vi.hoisted(() => ({}));
-vi.mock('./audience-action-flow', async (importOriginal) => {
-  const {createStubbableModule} = await import('../../test/stubbable-module');
-  return createStubbableModule(await importOriginal(), audienceActionFlow);
-});
-
-const ctaUtils = vi.hoisted(() => ({}));
-vi.mock('../utils/cta-utils', async (importOriginal) => {
-  const {createStubbableModule} = await import('../../test/stubbable-module');
-  return createStubbableModule(await importOriginal(), ctaUtils);
-});
+vi.mock('./audience-action-flow', {spy: true});
+vi.mock('../utils/cta-utils', {spy: true});
 
 const ENTITLEMENTS_URL =
   'https://news.google.com/swg/_/api/v1/publication/pub1/article';
@@ -80,88 +72,94 @@ const SUBSCRIPTION_TIMESTAMP = toTimestamp(1665445119);
 describes.realWin('EntitlementsManager', (env) => {
   let win;
   let nowStub;
+  let consoleWarnSpy;
   let pageConfig;
   let manager;
   let fetcher;
-  let fetcherMock;
-  let jwtHelperMock;
+  let fetcherSpy;
   let callbacks;
-  let storageMock;
+  let storageValues;
+  let storageGetSpy;
+  let storageSetSpy;
+  let storageRemoveSpy;
   let config;
-  let activitiesMock;
-  let analyticsMock;
+  let setReadyToPaySpy;
   let deps;
   let encryptedDocumentKey;
   let dialogManager;
-  let dialogManagerMock;
   let eventManager;
-  let eventManagerMock;
   let defaultGoogleMeteringEncodedParams;
   let noClientTypeParams;
 
   beforeEach(() => {
-    // Work around `location.search` being non-configurable,
-    // which means Sinon can't stub it normally.
+    // Work around `location.search` being non-configurable.
     // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Cant_redefine_property
     win = Object.assign({}, env.win, {
       location: {
         search: '?gaa_at=at&gaa_n=token&gaa_sig=sig&gaa_ts=60389016',
       },
     });
-    sandbox.stub(win, 'matchMedia').returns({
+    vi.spyOn(win, 'matchMedia').mockReturnValue({
       'matches': true,
       'addListener': (callback) => callback,
     });
     win['addEventListener'] = () => {};
     pageConfig = new PageConfig('pub1:label1', true);
     fetcher = new XhrFetcher(win);
+    fetcherSpy = vi.spyOn(fetcher, 'fetch').mockResolvedValue();
     eventManager = new ClientEventManager(Promise.resolve());
-    eventManagerMock = sandbox.mock(eventManager);
-    fetcherMock = sandbox.mock(fetcher);
     config = defaultConfig();
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(win);
+    vi.spyOn(deps, 'win').mockReturnValue(win);
     const globalDoc = new GlobalDoc(win);
 
     globalDoc.getRootNode = () => ({
       querySelector: (unused) => ({href: CANONICAL_URL}),
     });
 
-    sandbox.stub(deps, 'doc').returns(globalDoc);
+    vi.spyOn(deps, 'doc').mockReturnValue(globalDoc);
     callbacks = new Callbacks();
-    sandbox.stub(deps, 'callbacks').returns(callbacks);
+    vi.spyOn(deps, 'callbacks').mockReturnValue(callbacks);
     const storage = new Storage(win);
-    storageMock = sandbox.mock(storage);
+    storageValues = {};
+    storageGetSpy = vi
+      .spyOn(storage, 'get')
+      .mockImplementation((key) =>
+        Promise.resolve(key in storageValues ? storageValues[key] : null)
+      );
+    storageSetSpy = vi.spyOn(storage, 'set').mockResolvedValue();
+    storageRemoveSpy = vi.spyOn(storage, 'remove').mockResolvedValue();
     dialogManager = new DialogManager(new GlobalDoc(win));
-    dialogManagerMock = sandbox.mock(dialogManager);
-    sandbox.stub(deps, 'storage').returns(storage);
-    sandbox.stub(deps, 'pageConfig').returns(pageConfig);
-    sandbox.stub(deps, 'config').returns(config);
-    sandbox.stub(deps, 'eventManager').returns(eventManager);
-    sandbox.stub(deps, 'dialogManager').returns(dialogManager);
-    sandbox.stub(deps, 'creationTimestamp').returns(0);
+    vi.spyOn(deps, 'storage').mockReturnValue(storage);
+    vi.spyOn(deps, 'pageConfig').mockReturnValue(pageConfig);
+    vi.spyOn(deps, 'config').mockReturnValue(config);
+    vi.spyOn(deps, 'eventManager').mockReturnValue(eventManager);
+    vi.spyOn(deps, 'dialogManager').mockReturnValue(dialogManager);
+    vi.spyOn(deps, 'creationTimestamp').mockReturnValue(0);
     const activityPorts = new ActivityPorts(deps);
-    activitiesMock = sandbox.mock(activityPorts);
-    sandbox.stub(deps, 'activities').returns(activityPorts);
+    vi.spyOn(deps, 'activities').mockReturnValue(activityPorts);
     const analyticsService = new AnalyticsService(deps);
-    analyticsMock = sandbox.mock(analyticsService);
-    sandbox
-      .stub(analyticsService, 'getContext')
-      .returns(new AnalyticsContext());
-    sandbox.stub(deps, 'analytics').returns(analyticsService);
+    setReadyToPaySpy = vi.spyOn(analyticsService, 'setReadyToPay');
+    vi.spyOn(analyticsService, 'getContext').mockReturnValue(
+      new AnalyticsContext()
+    );
+    vi.spyOn(deps, 'analytics').mockReturnValue(analyticsService);
     const clientConfigManager = new ClientConfigManager(deps);
-    sandbox.stub(deps, 'clientConfigManager').returns(clientConfigManager);
+    vi.spyOn(deps, 'clientConfigManager').mockReturnValue(clientConfigManager);
 
     manager = new EntitlementsManager(win, pageConfig, fetcher, deps);
-    jwtHelperMock = sandbox.mock(manager.jwtHelper_);
-    sandbox.stub(ctaUtils, 'getTimestamps').resolves({});
-    sandbox.stub(ctaUtils, 'getVisitFrequency').returns('VISIT_FREQUENCY_NEW');
+    vi.mocked(ctaUtils.getTimestamps).mockResolvedValue({});
+    vi.mocked(ctaUtils.getVisitFrequency).mockReturnValue(
+      'VISIT_FREQUENCY_NEW'
+    );
     encryptedDocumentKey =
       '{"accessRequirements": ' +
       '["norcal.com:premium"], "key":"aBcDef781-2-4/sjfdi"}';
 
-    sandbox.stub(self.console, 'warn');
-    nowStub = sandbox.stub(Date, 'now').returns(1600389016959);
+    consoleWarnSpy = vi
+      .spyOn(self.console, 'warn')
+      .mockImplementation(() => {});
+    nowStub = vi.spyOn(Date, 'now').mockReturnValue(1600389016959);
     defaultGoogleMeteringEncodedParams = base64UrlEncodeFromBytes(
       utf8EncodeSync(
         `{"metering":{"clientTypes":[2],"owner":"pub1","resource":{"hashedCanonicalUrl":"${HASHED_CANONICAL_URL}"}}}`
@@ -179,26 +177,17 @@ describes.realWin('EntitlementsManager', (env) => {
     if (manager.entitlementsPostPromise) {
       await manager.entitlementsPostPromise;
     }
-
-    storageMock.verify();
-    fetcherMock.verify();
-    jwtHelperMock.verify();
-    activitiesMock.verify();
-    analyticsMock.verify();
-    dialogManagerMock.verify();
-    eventManagerMock.verify();
-    self.console.warn.restore();
   });
 
-  function expectNoResponse() {
-    fetcherMock
-      .expects('fetch')
-      .returns(
-        Promise.resolve({
-          text: () => Promise.resolve('{}'),
-        })
-      )
-      .once();
+  function createFetchResponse(body = {}) {
+    const text = typeof body === 'string' ? body : JSON.stringify(body);
+    return {
+      text: () => Promise.resolve(text),
+    };
+  }
+
+  function stubNoResponse() {
+    fetcherSpy.mockResolvedValueOnce(createFetchResponse({}));
   }
 
   function entitlementsResponse(entitlements, options, isReadyToPay) {
@@ -225,7 +214,7 @@ describes.realWin('EntitlementsManager', (env) => {
     };
   }
 
-  function expectGoogleResponse(options, isReadyToPay, decryptedDocumentKey) {
+  function stubGoogleResponse(options, isReadyToPay) {
     const resp = entitlementsResponse(
       {
         source: 'google',
@@ -234,31 +223,13 @@ describes.realWin('EntitlementsManager', (env) => {
         subscriptionTimestamp: SUBSCRIPTION_TIMESTAMP,
       },
       options,
-      isReadyToPay,
-      decryptedDocumentKey
+      isReadyToPay
     );
-    fetcherMock
-      .expects('fetch')
-      .returns(
-        Promise.resolve({
-          text: () => Promise.resolve(JSON.stringify(resp)),
-        })
-      )
-      .once();
-    expectEntitlementPingback({
-      entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
-      entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
-      isUserRegistered: true,
-      subscriptionTimestamp: SUBSCRIPTION_TIMESTAMP,
-    });
+    fetcherSpy.mockResolvedValueOnce(createFetchResponse(resp));
     return resp;
   }
 
-  function expectNonGoogleResponse(
-    options,
-    isReadyToPay,
-    decryptedDocumentKey
-  ) {
+  function stubNonGoogleResponse(options, isReadyToPay) {
     const resp = entitlementsResponse(
       {
         source: 'pub1',
@@ -266,22 +237,9 @@ describes.realWin('EntitlementsManager', (env) => {
         subscriptionToken: 's2',
       },
       options,
-      isReadyToPay,
-      decryptedDocumentKey
+      isReadyToPay
     );
-    fetcherMock
-      .expects('fetch')
-      .returns(
-        Promise.resolve({
-          text: () => Promise.resolve(JSON.stringify(resp)),
-        })
-      )
-      .once();
-    expectEntitlementPingback({
-      entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
-      entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
-      isUserRegistered: true,
-    });
+    fetcherSpy.mockResolvedValueOnce(createFetchResponse(resp));
     return resp;
   }
 
@@ -292,34 +250,32 @@ describes.realWin('EntitlementsManager', (env) => {
     return params;
   }
 
-  function expectLog(event, isUserGenerated, eventParams = null) {
-    if (eventParams) {
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(event, isUserGenerated, eventParams)
-        .returns(null)
-        .once();
-    } else {
-      eventManagerMock
-        .expects('logSwgEvent')
-        .withExactArgs(event, isUserGenerated)
-        .returns(null)
-        .once();
+  async function flushPingback() {
+    if (eventManager.lastAction) {
+      await eventManager.lastAction;
+    }
+    if (manager.entitlementsPostPromise) {
+      await manager.entitlementsPostPromise;
     }
   }
 
+  function expectGet(url) {
+    expect(fetcherSpy).toHaveBeenCalledWith(url, {
+      method: 'GET',
+      headers: {'Accept': 'text/plain, application/json'},
+      credentials: 'include',
+    });
+  }
+
   function expectPost(url, message) {
-    fetcherMock
-      .expects('fetch')
-      .withExactArgs(url, {
-        body: 'f.req=' + serializeProtoMessageForUrl(message),
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-        },
-        method: 'POST',
-      })
-      .resolves();
+    expect(fetcherSpy).toHaveBeenCalledWith(url, {
+      body: 'f.req=' + serializeProtoMessageForUrl(message),
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+      },
+      method: 'POST',
+    });
   }
 
   function expectEntitlementPingback({
@@ -335,7 +291,6 @@ describes.realWin('EntitlementsManager', (env) => {
     userToken = null,
     subscriptionTimestamp = null,
   } = {}) {
-    expectGetSwgUserTokenToBeCalled(userToken);
     const encodedParams = base64UrlEncodeFromBytes(
       utf8EncodeSync(
         `{"metering":{"resource":{"hashedCanonicalUrl":"${HASHED_CANONICAL_URL}"}}}`
@@ -363,183 +318,143 @@ describes.realWin('EntitlementsManager', (env) => {
     expectPost(url, request);
   }
 
-  // Clear locally stored SwgUserToken.
-  function expectGetSwgUserTokenToBeCalled(userToken = null, times = 1) {
-    storageMock
-      .expects('get')
-      .withExactArgs(StorageKeys.USER_TOKEN, true)
-      .resolves(userToken)
-      .exactly(times);
+  function expectGoogleResponsePingback() {
+    expectEntitlementPingback({
+      entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
+      entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
+      isUserRegistered: true,
+      subscriptionTimestamp: SUBSCRIPTION_TIMESTAMP,
+    });
+  }
+
+  function expectNonGoogleResponsePingback() {
+    expectEntitlementPingback({
+      entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
+      entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
+      isUserRegistered: true,
+    });
+  }
+
+  function getExactCalls(spy, ...expectedArgs) {
+    return spy.mock.calls.filter(
+      (call) =>
+        call.length === expectedArgs.length &&
+        call.every((arg, i) => arg === expectedArgs[i])
+    );
+  }
+
+  function expectGetSwgUserTokenCalled(times = 1) {
+    expect(
+      getExactCalls(storageGetSpy, StorageKeys.USER_TOKEN, true)
+    ).toHaveLength(times);
   }
 
   describe('fetching', () => {
-    beforeEach(() => {
-      // Expect empty cache.
-      storageMock
-        .expects('get')
-        .withExactArgs('ents')
-        .resolves(null)
-        .atLeast(0);
-      storageMock
-        .expects('get')
-        .withExactArgs('toast')
-        .resolves(null)
-        .atLeast(0);
-      storageMock
-        .expects('get')
-        .withExactArgs('isreadytopay')
-        .resolves(null)
-        .atLeast(0);
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.READ_TIME, false)
-        .resolves(null)
-        .atLeast(0);
-    });
-
     it('should fetch empty response', async () => {
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
       const ents = await manager.getEntitlements();
-      expect(ents.service).to.equal('subscribe.google.com');
-      expect(ents.raw).to.equal('');
-      expect(ents.entitlements).to.deep.equal([]);
-      expect(ents.product_).to.equal('pub1:label1');
-      expect(ents.enablesThis()).to.be.false;
+      expect(ents.service).toBe('subscribe.google.com');
+      expect(ents.raw).toBe('');
+      expect(ents.entitlements).toEqual([]);
+      expect(ents.product_).toBe('pub1:label1');
+      expect(ents.enablesThis()).toBe(false);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('adds dev mode params to request when present on the URL', async () => {
       const scenario = 'TEST_SCENARIO';
       win.location.hash = `#swg.debug=1&swg.deventitlement=${scenario}`;
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?devEnt=' +
-            encodeURIComponent(scenario) +
-            '&crypt=' +
-            encodeURIComponent(encryptedDocumentKey) +
-            '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
 
       await manager.getEntitlements({
         encryption: {encryptedDocumentKey},
       });
+
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?devEnt=' +
+          encodeURIComponent(scenario) +
+          '&crypt=' +
+          encodeURIComponent(encryptedDocumentKey) +
+          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('adds pageReferrer param to request when document.referrer is present', async () => {
-      sandbox
-        .stub(win.document, 'referrer')
-        .value('https://www.google.com/search');
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?pageReferrer=google.com&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
-      expectGetSwgUserTokenToBeCalled();
+      vi.spyOn(win.document, 'referrer', 'get').mockReturnValue(
+        'https://www.google.com/search'
+      );
+      stubNoResponse();
 
       await manager.getEntitlements();
+
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?pageReferrer=google.com&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should accept encrypted document key', async () => {
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-            encodeURIComponent(encryptedDocumentKey) +
-            '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
-
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
       const ents = await manager.getEntitlements({
         encryption: {encryptedDocumentKey},
       });
-      expect(ents.service).to.equal('subscribe.google.com');
-      expect(ents.raw).to.equal('');
-      expect(ents.entitlements).to.deep.equal([]);
-      expect(ents.product_).to.equal('pub1:label1');
-      expect(ents.enablesThis()).to.be.false;
+      expect(ents.service).toBe('subscribe.google.com');
+      expect(ents.raw).toBe('');
+      expect(ents.entitlements).toEqual([]);
+      expect(ents.product_).toBe('pub1:label1');
+      expect(ents.enablesThis()).toBe(false);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
+          encodeURIComponent(encryptedDocumentKey) +
+          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should accept swgUserToken from local storage', async () => {
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-            encodeURIComponent(encryptedDocumentKey) +
-            '&sut=' +
-            encodeURIComponent('abc') +
-            '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
-
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-
-      // Check SwgUserToken from local storage.
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.USER_TOKEN, true)
-        .resolves('abc').once;
+      stubNoResponse();
+      storageValues[StorageKeys.USER_TOKEN] = 'abc';
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
       // getEntitlements params do not include swgUserToken
       const ents = await manager.getEntitlements({
@@ -549,264 +464,277 @@ describes.realWin('EntitlementsManager', (env) => {
             '["norcal.com:premium"], "key":"aBcDef781-2-4/sjfdi"}',
         },
       });
-      expect(ents.service).to.equal('subscribe.google.com');
-      expect(ents.raw).to.equal('');
-      expect(ents.entitlements).to.deep.equal([]);
-      expect(ents.product_).to.equal('pub1:label1');
-      expect(ents.enablesThis()).to.be.false;
+      expect(ents.service).toBe('subscribe.google.com');
+      expect(ents.raw).toBe('');
+      expect(ents.entitlements).toEqual([]);
+      expect(ents.product_).toBe('pub1:label1');
+      expect(ents.enablesThis()).toBe(false);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
+          encodeURIComponent(encryptedDocumentKey) +
+          '&sut=' +
+          encodeURIComponent('abc') +
+          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should handle present decrypted document key', async () => {
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('SIGNED_DATA')
-        .returns({
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockReturnValueOnce({
           entitlements: {
             products: ['pub1:label1'],
             subscriptionToken: 'token1',
           },
-        });
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .returns({
+        })
+        .mockReturnValueOnce({
           metering: {
             ownerId: 'scenic-2017.appspot.com',
             action: 'READ',
             clientUserAttribute: 'standard_registered_user',
           },
         });
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-            encodeURIComponent(encryptedDocumentKey) +
-            '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    signedEntitlements: 'SIGNED_DATA',
-                    decryptedDocumentKey: 'ddk1',
-                  },
-                })
-              ),
-          })
-        );
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            signedEntitlements: 'SIGNED_DATA',
+            decryptedDocumentKey: 'ddk1',
+          },
+        })
+      );
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(
+      const ents = await manager.getEntitlements(encryptedDocumentKey);
+      expect(ents.decryptedDocumentKey).toBe('ddk1');
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
+          encodeURIComponent(encryptedDocumentKey) +
+          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
         AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
         false,
         getEventParams(true)
       );
-      expectGetSwgUserTokenToBeCalled(/* token= */ null, /* times= */ 2);
-
-      const ents = await manager.getEntitlements(encryptedDocumentKey);
-      expect(ents.decryptedDocumentKey).to.equal('ddk1');
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should handle and store swgUserToken if it exists in the response with JWT entitlements', async () => {
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('SIGNED_DATA')
-        .returns({
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockReturnValueOnce({
           entitlements: {
             products: ['pub1:label1'],
             subscriptionToken: 'token1',
           },
-        });
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .returns({
+        })
+        .mockReturnValueOnce({
           metering: {
             ownerId: 'scenic-2017.appspot.com',
             action: 'READ',
             clientUserAttribute: 'standard_registered_user',
           },
         });
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-            encodeURIComponent(encryptedDocumentKey) +
-            '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    signedEntitlements: 'SIGNED_DATA',
-                    decryptedDocumentKey: 'ddk1',
-                    swgUserToken: 'abc',
-                  },
-                })
-              ),
-          })
-        );
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            signedEntitlements: 'SIGNED_DATA',
+            decryptedDocumentKey: 'ddk1',
+            swgUserToken: 'abc',
+          },
+        })
+      );
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(
+      const ents = await manager.getEntitlements(encryptedDocumentKey);
+      expect(ents.decryptedDocumentKey).toBe('ddk1');
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
+          encodeURIComponent(encryptedDocumentKey) +
+          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
         AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
         false,
         getEventParams(true)
       );
-      expectGetSwgUserTokenToBeCalled(/* token= */ null, /* times= */ 2);
-
-      storageMock
-        .expects('set')
-        .withExactArgs(StorageKeys.USER_TOKEN, 'abc', true);
-
-      storageMock.expects('set').withExactArgs('ents', 'SIGNED_DATA');
-
-      const ents = await manager.getEntitlements(encryptedDocumentKey);
-      expect(ents.decryptedDocumentKey).to.equal('ddk1');
+      expectGetSwgUserTokenCalled(2);
+      expect(storageSetSpy).toHaveBeenCalledTimes(2);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.USER_TOKEN,
+        'abc',
+        true
+      );
+      expect(storageSetSpy).toHaveBeenCalledWith('ents', 'SIGNED_DATA');
     });
 
     it('should handle and store swgUserToken if it exists in the response with plain entitlements', async () => {
-      fetcherMock.expects('fetch').returns(
-        Promise.resolve({
-          text: () =>
-            Promise.resolve(
-              JSON.stringify({
-                entitlements: {
-                  entitlements: {
-                    products: ['pub1:label1'],
-                    subscriptionToken: 's1',
-                  },
-                  swgUserToken: 'abc',
-                },
-              })
-            ),
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            entitlements: {
+              products: ['pub1:label1'],
+              subscriptionToken: 's1',
+            },
+            swgUserToken: 'abc',
+          },
         })
       );
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(
+      const entitlements = await manager.getEntitlements();
+      expect(entitlements.entitlements[0].subscriptionToken).toBe('s1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
         AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
         false,
         getEventParams(true)
       );
-      expectGetSwgUserTokenToBeCalled(/* token= */ null, /* times= */ 2);
-
-      storageMock
-        .expects('set')
-        .withExactArgs(StorageKeys.USER_TOKEN, 'abc', true);
-
-      const entitlements = await manager.getEntitlements();
-      expect(entitlements.entitlements[0].subscriptionToken).to.equal('s1');
+      expectGetSwgUserTokenCalled(2);
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.USER_TOKEN,
+        'abc',
+        true
+      );
     });
 
     it('should handle and store swgUserToken if no entitlements', async () => {
-      fetcherMock.expects('fetch').returns(
-        Promise.resolve({
-          text: () =>
-            Promise.resolve(
-              JSON.stringify({
-                entitlements: {
-                  swgUserToken: 'abc',
-                },
-              })
-            ),
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            swgUserToken: 'abc',
+          },
         })
       );
-
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-
-      expectGetSwgUserTokenToBeCalled();
-
-      storageMock
-        .expects('set')
-        .withExactArgs(StorageKeys.USER_TOKEN, 'abc', true);
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
       await manager.getEntitlements();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled();
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.USER_TOKEN,
+        'abc',
+        true
+      );
     });
 
     it('should handle missing decrypted document key', async () => {
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('SIGNED_DATA')
-        .returns({
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockReturnValueOnce({
           entitlements: {
             products: ['pub1:label1'],
             subscriptionToken: 'token1',
           },
-        });
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .returns({
+        })
+        .mockReturnValueOnce({
           metering: {
             ownerId: 'scenic-2017.appspot.com',
             action: 'READ',
             clientUserAttribute: 'standard_registered_user',
           },
         });
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-            encodeURIComponent(encryptedDocumentKey) +
-            '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    signedEntitlements: 'SIGNED_DATA',
-                  },
-                })
-              ),
-          })
-        );
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            signedEntitlements: 'SIGNED_DATA',
+          },
+        })
+      );
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
+
+      const ents = await manager.getEntitlements(encryptedDocumentKey);
+      expect(ents.decryptedDocumentKey).toBeNull();
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
+          encodeURIComponent(encryptedDocumentKey) +
+          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
         AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
         false,
         getEventParams(true)
       );
-      expectGetSwgUserTokenToBeCalled(/* token= */ null, /* times= */ 2);
-
-      const ents = await manager.getEntitlements(encryptedDocumentKey);
-      expect(ents.decryptedDocumentKey).to.be.null;
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should fetch non-empty response', async () => {
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('SIGNED_DATA')
-        .returns({
-          entitlements: {
-            products: ['pub1:label1'],
-            subscriptionToken: 'token1',
-            subscriptionTimestamp: SUBSCRIPTION_TIMESTAMP,
-            readerId: 'readerId',
-          },
-        });
       const testSubscriptionTokenContents = {
         metering: {
           ownerId: 'scenic-2017.appspot.com',
@@ -814,44 +742,32 @@ describes.realWin('EntitlementsManager', (env) => {
           clientUserAttribute: 'standard_registered_user',
         },
       };
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .returns(testSubscriptionTokenContents);
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    signedEntitlements: 'SIGNED_DATA',
-                  },
-                })
-              ),
-          })
-        );
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(
-        AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
-        false,
-        getEventParams(true, SUBSCRIPTION_TIMESTAMP)
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockReturnValueOnce({
+          entitlements: {
+            products: ['pub1:label1'],
+            subscriptionToken: 'token1',
+            subscriptionTimestamp: SUBSCRIPTION_TIMESTAMP,
+            readerId: 'readerId',
+          },
+        })
+        .mockReturnValueOnce(testSubscriptionTokenContents);
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            signedEntitlements: 'SIGNED_DATA',
+          },
+        })
       );
-      expectGetSwgUserTokenToBeCalled(/* token= */ null, /* times= */ 2);
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
       const ents = await manager.getEntitlements();
-      expect(ents.service).to.equal('subscribe.google.com');
-      expect(ents.raw).to.equal('SIGNED_DATA');
-      expect(ents.entitlements).to.deep.equal([
+      expect(ents.service).toBe('subscribe.google.com');
+      expect(ents.raw).toBe('SIGNED_DATA');
+      expect(ents.entitlements).toEqual([
         {
           source: '',
           products: ['pub1:label1'],
@@ -862,296 +778,325 @@ describes.realWin('EntitlementsManager', (env) => {
         },
       ]);
 
-      expect(ents.enablesThis()).to.be.true;
+      expect(ents.enablesThis()).toBe(true);
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
+        false,
+        getEventParams(true, SUBSCRIPTION_TIMESTAMP)
+      );
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('logs a special event when unlocking for crawlers', async () => {
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('SIGNED_DATA')
-        .returns({
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockReturnValueOnce({
           entitlements: {
             products: ['pub1:label1'],
             subscriptionToken: 'token1',
             source: PRIVILEGED_SOURCE,
           },
-        });
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .returns({
+        })
+        .mockReturnValueOnce({
           metering: {
             ownerId: 'scenic-2017.appspot.com',
             action: 'READ',
             clientUserAttribute: 'standard_registered_user',
           },
         });
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    signedEntitlements: 'SIGNED_DATA',
-                  },
-                })
-              ),
-          })
-        );
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            signedEntitlements: 'SIGNED_DATA',
+          },
+        })
+      );
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
+
+      await manager.getEntitlements();
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
         AnalyticsEvent.EVENT_UNLOCKED_FOR_CRAWLER,
         false,
         getEventParams(true)
       );
-      expectGetSwgUserTokenToBeCalled(/* token= */ null, /* times= */ 2);
-
-      await manager.getEntitlements();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should only fetch once', async () => {
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        )
-        .once();
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
       await manager.getEntitlements();
 
       await manager.getEntitlements();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should re-fetch after reset', async () => {
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        )
-        .twice();
-
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy
+        .mockResolvedValueOnce(createFetchResponse({}))
+        .mockResolvedValueOnce(createFetchResponse({}));
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
       await manager.getEntitlements();
-
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-      expectGetSwgUserTokenToBeCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled(1);
 
       manager.reset();
       await manager.getEntitlements();
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(4);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        3,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        4,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should reset with positive expectation', () => {
       manager.reset();
-      expect(manager.positiveRetries_).to.equal(0);
+      expect(manager.positiveRetries_).toBe(0);
       manager.reset(true);
-      expect(manager.positiveRetries_).to.equal(3);
+      expect(manager.positiveRetries_).toBe(3);
       manager.reset(true);
-      expect(manager.positiveRetries_).to.equal(3);
+      expect(manager.positiveRetries_).toBe(3);
       manager.reset();
-      expect(manager.positiveRetries_).to.equal(3);
+      expect(manager.positiveRetries_).toBe(3);
     });
 
     it('should fetch with positive expectation with one attempt', async () => {
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    entitlements: {
-                      products: ['pub1:label1'],
-                      subscriptionToken: 's1',
-                    },
-                  },
-                })
-              ),
-          })
-        )
-        .once();
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            entitlements: {
+              products: ['pub1:label1'],
+              subscriptionToken: 's1',
+            },
+          },
+        })
+      );
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
+      manager.reset(true);
+      expect(manager.positiveRetries_).toBe(3);
 
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(
+      const entitlements = await manager.getEntitlements();
+      expect(manager.positiveRetries_).toBe(0);
+      expect(entitlements.entitlements[0].subscriptionToken).toBe('s1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
         AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
         false,
         getEventParams(true)
       );
-      expectGetSwgUserTokenToBeCalled(/* token= */ null, /* times= */ 2);
-      manager.reset(true);
-      expect(manager.positiveRetries_).to.equal(3);
-
-      const entitlements = await manager.getEntitlements();
-      expect(manager.positiveRetries_).to.equal(0);
-      expect(entitlements.entitlements[0].subscriptionToken).to.equal('s1');
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should fetch with positive expectation with two attempts', async () => {
       let totalTime = 0;
-      sandbox.stub(win, 'setTimeout').callsFake((callback, timeout) => {
+      vi.spyOn(win, 'setTimeout').mockImplementation((callback, timeout) => {
         totalTime += timeout;
         callback();
       });
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    entitlements: {
-                      products: ['pub1:label2'],
-                      subscriptionToken: 's2',
-                    },
-                  },
-                })
-              ),
+      fetcherSpy
+        .mockResolvedValueOnce(
+          createFetchResponse({
+            entitlements: {
+              entitlements: {
+                products: ['pub1:label2'],
+                subscriptionToken: 's2',
+              },
+            },
           })
         )
-        .once();
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    entitlements: {
-                      products: ['pub1:label1'],
-                      subscriptionToken: 's1',
-                    },
-                  },
-                })
-              ),
+        .mockResolvedValueOnce(
+          createFetchResponse({
+            entitlements: {
+              entitlements: {
+                products: ['pub1:label1'],
+                subscriptionToken: 's1',
+              },
+            },
           })
-        )
-        .once();
+        );
+      manager.reset(true);
+      expect(manager.positiveRetries_).toBe(3);
+
+      const entitlements = await manager.getEntitlements();
+      await flushPingback();
+      expect(manager.positiveRetries_).toBe(0);
+      expect(entitlements.entitlements[0].subscriptionToken).toBe('s1');
+      expect(totalTime).toBeGreaterThan(499);
+      expect(fetcherSpy).toHaveBeenCalledTimes(3);
       expectEntitlementPingback({
         entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
         entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
         isUserRegistered: true,
       });
-      expectGetSwgUserTokenToBeCalled();
-      manager.reset(true);
-      expect(manager.positiveRetries_).to.equal(3);
-      expectGetSwgUserTokenToBeCalled(/* token= */ null, /* times= */ 2);
-
-      const entitlements = await manager.getEntitlements();
-      expect(manager.positiveRetries_).to.equal(0);
-      expect(entitlements.entitlements[0].subscriptionToken).to.equal('s1');
-      expect(totalTime).to.be.greaterThan(499);
+      expectGetSwgUserTokenCalled(4);
     });
 
     it('should fetch with positive expectation with max attempts', async () => {
       let totalTime = 0;
-      sandbox.stub(win, 'setTimeout').callsFake((callback, timeout) => {
+      vi.spyOn(win, 'setTimeout').mockImplementation((callback, timeout) => {
         totalTime += timeout;
         callback();
       });
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    entitlements: {
-                      products: ['pub1:label2'],
-                      subscriptionToken: 's2',
-                    },
-                  },
-                })
-              ),
-          })
-        )
-        .thrice();
-      expectGetSwgUserTokenToBeCalled();
+      const response = createFetchResponse({
+        entitlements: {
+          entitlements: {
+            products: ['pub1:label2'],
+            subscriptionToken: 's2',
+          },
+        },
+      });
+      fetcherSpy
+        .mockResolvedValueOnce(response)
+        .mockResolvedValueOnce(response)
+        .mockResolvedValueOnce(response);
       manager.reset(true);
-      expectGetSwgUserTokenToBeCalled();
-      expect(manager.positiveRetries_).to.equal(3);
-      expectGetSwgUserTokenToBeCalled();
+      expect(manager.positiveRetries_).toBe(3);
 
       const entitlements = await manager.getEntitlements();
-      expect(manager.positiveRetries_).to.equal(0);
-      expect(entitlements.entitlements).to.have.length(1);
-      expect(entitlements.entitlements[0].subscriptionToken).to.equal('s2');
-      expect(totalTime).to.be.greaterThan(999);
+      await flushPingback();
+      expect(manager.positiveRetries_).toBe(0);
+      expect(entitlements.entitlements).toHaveLength(1);
+      expect(entitlements.entitlements[0].subscriptionToken).toBe('s2');
+      expect(totalTime).toBeGreaterThan(999);
+      expect(fetcherSpy).toHaveBeenCalledTimes(3);
+      expectGetSwgUserTokenCalled(3);
     });
 
     it('should re-fetch after clear', async () => {
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        )
-        .twice();
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy
+        .mockResolvedValueOnce(createFetchResponse({}))
+        .mockResolvedValueOnce(createFetchResponse({}));
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
+
       await manager.getEntitlements();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled(1);
 
       manager.clear();
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_NO_ENTITLEMENTS, false);
-      expectGetSwgUserTokenToBeCalled();
-
       await manager.getEntitlements();
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(4);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        3,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        4,
+        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
+        false
+      );
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should clear all state and cache', () => {
       manager.reset(true);
       manager.blockNextNotification();
       manager.responsePromise_ = Promise.reject();
-      expect(manager.positiveRetries_).to.equal(3);
-      expect(manager.blockNextNotification_).to.be.true;
-
-      storageMock.expects('remove').withExactArgs('ents').once();
-      storageMock.expects('remove').withExactArgs('toast').once();
-      storageMock.expects('remove').withExactArgs('isreadytopay').once();
+      expect(manager.positiveRetries_).toBe(3);
+      expect(manager.blockNextNotification_).toBe(true);
+      storageRemoveSpy.mockClear();
 
       manager.clear();
-      expect(manager.positiveRetries_).to.equal(0);
-      expect(manager.blockNextNotification_).to.be.false;
-      expect(manager.responsePromise_).to.be.null;
+      expect(manager.positiveRetries_).toBe(0);
+      expect(manager.blockNextNotification_).toBe(false);
+      expect(manager.responsePromise_).toBeNull();
+      expect(storageRemoveSpy).toHaveBeenCalledTimes(3);
+      expect(storageRemoveSpy).toHaveBeenCalledWith('ents');
+      expect(storageRemoveSpy).toHaveBeenCalledWith('toast');
+      expect(storageRemoveSpy).toHaveBeenCalledWith('isreadytopay');
     });
 
     it('should fetch metering entitlements', async () => {
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('SIGNED_DATA')
-        .returns({
-          entitlements: {
-            products: ['pub1:label1'],
-            subscriptionToken: 'token1',
-            source: 'google:metering',
-          },
-        });
       const testSubscriptionTokenContents = {
         metering: {
           ownerId: 'scenic-2017.appspot.com',
@@ -1159,44 +1104,31 @@ describes.realWin('EntitlementsManager', (env) => {
           clientUserAttribute: 'standard_registered_user',
         },
       };
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .returns(testSubscriptionTokenContents);
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockReturnValueOnce({
+          entitlements: {
+            products: ['pub1:label1'],
+            subscriptionToken: 'token1',
+            source: 'google:metering',
+          },
+        })
+        .mockReturnValueOnce(testSubscriptionTokenContents);
       const encodedParams = base64UrlEncodeFromBytes(
         utf8EncodeSync(
           `{"metering":{"clientTypes":[1],"owner":"pub1","resource":{"hashedCanonicalUrl":"${HASHED_CANONICAL_URL}"},"state":{"id":"u1","attributes":[{"name":"standard_att1","timestamp":1234567},{"name":"custom_att2","timestamp":1234567}]},"token":"token"}}`
         )
       );
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  entitlements: {
-                    signedEntitlements: 'SIGNED_DATA',
-                  },
-                })
-              ),
-          })
-        );
-
-      // Toast shouldn't open.
-      storageMock.expects('get').withExactArgs('toast').never();
-      expectGetSwgUserTokenToBeCalled();
-
-      expectLog(AnalyticsEvent.ACTION_GET_ENTITLEMENTS, false);
-      expectLog(AnalyticsEvent.EVENT_HAS_METERING_ENTITLEMENTS, false);
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          entitlements: {
+            signedEntitlements: 'SIGNED_DATA',
+          },
+        })
+      );
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
       const ents = await manager.getEntitlements({
         metering: {
@@ -1207,9 +1139,9 @@ describes.realWin('EntitlementsManager', (env) => {
           },
         },
       });
-      expect(ents.service).to.equal('subscribe.google.com');
-      expect(ents.raw).to.equal('SIGNED_DATA');
-      expect(ents.entitlements).to.deep.equal([
+      expect(ents.service).toBe('subscribe.google.com');
+      expect(ents.raw).toBe('SIGNED_DATA');
+      expect(ents.entitlements).toEqual([
         {
           source: 'google:metering',
           products: ['pub1:label1'],
@@ -1219,7 +1151,28 @@ describes.realWin('EntitlementsManager', (env) => {
           readerId: undefined,
         },
       ]);
-      expect(ents.enablesThis()).to.be.true;
+      expect(ents.enablesThis()).toBe(true);
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`
+      );
+      // Toast shouldn't open.
+      expect(storageGetSpy).not.toHaveBeenCalledWith('toast');
+      expectGetSwgUserTokenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        1,
+        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
+        false
+      );
+      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
+        2,
+        AnalyticsEvent.EVENT_HAS_METERING_ENTITLEMENTS,
+        false
+      );
     });
 
     it('should warn about invalid attribute timestamps', async () => {
@@ -1233,13 +1186,12 @@ describes.realWin('EntitlementsManager', (env) => {
       ];
 
       for (const invalidTimestamp of invalidTimestamps) {
-        self.console.warn.reset();
+        consoleWarnSpy.mockClear();
+        fetcherSpy.mockClear();
+        storageGetSpy.mockClear();
         manager.clear();
 
-        fetcherMock
-          .expects('fetch')
-          .resolves({text: () => Promise.resolve('{}')});
-        expectGetSwgUserTokenToBeCalled();
+        stubNoResponse();
 
         await manager.getEntitlements({
           metering: {
@@ -1250,9 +1202,11 @@ describes.realWin('EntitlementsManager', (env) => {
           },
         });
 
-        expect(self.console.warn).to.have.been.calledWithExactly(
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
           `SwG Entitlements: Please specify a Unix timestamp, in seconds, for the "att1" standard attribute. The timestamp you passed (${invalidTimestamp}) looks invalid.`
         );
+        expect(fetcherSpy).toHaveBeenCalledTimes(1);
+        expectGetSwgUserTokenCalled();
       }
     });
 
@@ -1260,13 +1214,12 @@ describes.realWin('EntitlementsManager', (env) => {
       const invalidMeterStateIds = [undefined, null, false, {}, ''];
 
       for (const invalidMeterStateId of invalidMeterStateIds) {
-        self.console.warn.reset();
+        consoleWarnSpy.mockClear();
+        fetcherSpy.mockClear();
+        storageGetSpy.mockClear();
         manager.clear();
 
-        fetcherMock
-          .expects('fetch')
-          .resolves({text: () => Promise.resolve('{}')});
-        expectGetSwgUserTokenToBeCalled();
+        stubNoResponse();
 
         await manager.getEntitlements({
           metering: {
@@ -1276,16 +1229,16 @@ describes.realWin('EntitlementsManager', (env) => {
           },
         });
 
-        expect(self.console.warn).to.have.been.calledWithExactly(
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
           `SwG Entitlements: Please specify a metering state ID string, ideally a hash to avoid PII.`
         );
+        expect(fetcherSpy).toHaveBeenCalledTimes(1);
+        expectGetSwgUserTokenCalled();
       }
     });
 
-    it('calls onCloseDialog callback if available', () => {
-      sandbox.stub(fetcher, 'fetch').resolves();
-      dialogManagerMock.expects('openDialog').never();
-      expectGetSwgUserTokenToBeCalled();
+    it('calls onCloseDialog callback if available', async () => {
+      const openDialogSpy = vi.spyOn(dialogManager, 'openDialog');
 
       const ents = new Entitlements(
         'service1',
@@ -1307,15 +1260,16 @@ describes.realWin('EntitlementsManager', (env) => {
         'product1'
       );
 
-      const onCloseDialogMock = sandbox.mock();
+      const onCloseDialogMock = vi.fn();
       manager.consume_(ents, onCloseDialogMock);
-      expect(onCloseDialogMock).to.be.calledOnce;
+      await flushPingback();
+      expect(onCloseDialogMock).toHaveBeenCalledTimes(1);
+      expect(openDialogSpy).not.toHaveBeenCalled();
+      expectGetSwgUserTokenCalled();
     });
 
-    it('should not open metering dialog when metering entitlements are consumed and showToast is not provided', () => {
-      sandbox.stub(fetcher, 'fetch').resolves();
-      dialogManagerMock.expects('openDialog').never();
-      expectGetSwgUserTokenToBeCalled();
+    it('should not open metering dialog when metering entitlements are consumed and showToast is not provided', async () => {
+      const openDialogSpy = vi.spyOn(dialogManager, 'openDialog');
 
       const ents = new Entitlements(
         'service1',
@@ -1338,15 +1292,18 @@ describes.realWin('EntitlementsManager', (env) => {
       );
 
       manager.consume_(ents);
+      await flushPingback();
+      expect(openDialogSpy).not.toHaveBeenCalled();
+      expectGetSwgUserTokenCalled();
     });
 
     it('should not open metering dialog when metering entitlements are consumed and signJwt throws', () => {
-      sandbox.stub(fetcher, 'fetch').resolves();
-      dialogManagerMock.expects('openDialog').never();
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .throws(new Error('parsing failed'));
+      const openDialogSpy = vi.spyOn(dialogManager, 'openDialog');
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockImplementation(() => {
+          throw new Error('parsing failed');
+        });
 
       const ents = manager.createEntitlements_('RaW', [
         new Entitlement(
@@ -1357,19 +1314,19 @@ describes.realWin('EntitlementsManager', (env) => {
       ]);
 
       manager.consume_(ents);
+      expect(openDialogSpy).not.toHaveBeenCalled();
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(1);
+      expect(jwtDecodeSpy).toHaveBeenCalledWith('token1');
     });
 
     it('should open metering dialog when metering entitlements are consumed and showToast is true', async () => {
-      dialogManagerMock
-        .expects('openDialog')
-        .once()
-        .returns(
-          Promise.resolve({
-            'openView': () => {
-              return Promise.resolve({});
-            },
-          })
-        );
+      const openDialogSpy = vi
+        .spyOn(dialogManager, 'openDialog')
+        .mockResolvedValue({
+          'openView': () => {
+            return Promise.resolve({});
+          },
+        });
       const element = {
         'style': {
           'setProperty': () => {},
@@ -1387,7 +1344,9 @@ describes.realWin('EntitlementsManager', (env) => {
           };
         },
       };
-      dialogManagerMock.expects('getDialog').atLeast(1).returns(dialog);
+      const getDialogSpy = vi
+        .spyOn(dialogManager, 'getDialog')
+        .mockReturnValue(dialog);
 
       const ents = new Entitlements(
         'service1',
@@ -1411,12 +1370,12 @@ describes.realWin('EntitlementsManager', (env) => {
       );
 
       await manager.consume_(ents);
+      expect(openDialogSpy).toHaveBeenCalledTimes(1);
+      expect(getDialogSpy).toHaveBeenCalled();
     });
 
-    it('should not open metering dialog when metering entitlements are consumed and showToast is false', () => {
-      dialogManagerMock.expects('openDialog').never();
-      sandbox.stub(fetcher, 'fetch').resolves();
-      expectGetSwgUserTokenToBeCalled();
+    it('should not open metering dialog when metering entitlements are consumed and showToast is false', async () => {
+      const openDialogSpy = vi.spyOn(dialogManager, 'openDialog');
       const ents = new Entitlements(
         'service1',
         'RaW',
@@ -1439,12 +1398,13 @@ describes.realWin('EntitlementsManager', (env) => {
       );
 
       manager.consume_(ents);
+      await flushPingback();
+      expect(openDialogSpy).not.toHaveBeenCalled();
+      expectGetSwgUserTokenCalled();
     });
 
-    it('does not open metering dialog when subscription token contents are missing', () => {
-      dialogManagerMock.expects('openDialog').never();
-      sandbox.stub(fetcher, 'fetch').resolves();
-      expectGetSwgUserTokenToBeCalled();
+    it('does not open metering dialog when subscription token contents are missing', async () => {
+      const openDialogSpy = vi.spyOn(dialogManager, 'openDialog');
       const entitlement = new Entitlement(
         GOOGLE_METERING_SOURCE,
         ['product1', 'product2'],
@@ -1458,10 +1418,14 @@ describes.realWin('EntitlementsManager', (env) => {
       );
 
       manager.consume_(ents);
+      await flushPingback();
+      expect(openDialogSpy).not.toHaveBeenCalled();
+      expectGetSwgUserTokenCalled();
     });
 
     it('should not open metering dialog when non-metering entitlements are consumed', () => {
-      dialogManagerMock.expects('openView').never();
+      const openViewSpy = vi.spyOn(dialogManager, 'openView');
+      const logSwgEventSpy = vi.spyOn(eventManager, 'logSwgEvent');
 
       const ents = new Entitlements(
         'service1',
@@ -1470,8 +1434,9 @@ describes.realWin('EntitlementsManager', (env) => {
         'product1'
       );
 
-      eventManagerMock.expects('logSwgEvent').never();
       manager.consume_(ents);
+      expect(openViewSpy).not.toHaveBeenCalled();
+      expect(logSwgEventSpy).not.toHaveBeenCalled();
     });
 
     it('should send pingback with metering entitlements', async () => {
@@ -1487,7 +1452,14 @@ describes.realWin('EntitlementsManager', (env) => {
           },
         }
       );
+      storageValues[StorageKeys.USER_TOKEN] = 'abc';
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
+      await manager.consumeMeter_(ent);
+      await flushPingback();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource: EntitlementSource.GOOGLE_SHOWCASE_METERING_SERVICE,
         entitlementResult: EntitlementResult.UNLOCKED_METER,
@@ -1496,9 +1468,12 @@ describes.realWin('EntitlementsManager', (env) => {
         pingbackUrl: `${ENTITLEMENTS_URL}?sut=abc&encodedEntitlementsParams=${noClientTypeParams}`,
         userToken: 'abc',
       });
-      expectLog(AnalyticsEvent.EVENT_UNLOCKED_BY_METER, false);
-
-      await manager.consumeMeter_(ent);
+      expectGetSwgUserTokenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_UNLOCKED_BY_METER,
+        false
+      );
     });
 
     it('when MeterClientType is METERED_BY_GOOGLE, pingback should have EntitlementSource.SUBSCRIBE_WITH_GOOGLE_METERING_SERVICE', async () => {
@@ -1515,7 +1490,15 @@ describes.realWin('EntitlementsManager', (env) => {
           },
         }
       );
+      storageValues[StorageKeys.USER_TOKEN] = 'abc';
+      manager.encodedParams_ = '3ncod3dM3t3ringParams';
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
+      await manager.consumeMeter_(ent);
+      await flushPingback();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource:
           EntitlementSource.SUBSCRIBE_WITH_GOOGLE_METERING_SERVICE,
@@ -1526,9 +1509,12 @@ describes.realWin('EntitlementsManager', (env) => {
         gaaToken: '',
         userToken: 'abc',
       });
-      manager.encodedParams_ = '3ncod3dM3t3ringParams';
-      expectLog(AnalyticsEvent.EVENT_UNLOCKED_BY_METER, false);
-      await manager.consumeMeter_(ent);
+      expectGetSwgUserTokenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_UNLOCKED_BY_METER,
+        false
+      );
     });
 
     it('should send pingback with metering entitlements and meter params', async () => {
@@ -1545,7 +1531,14 @@ describes.realWin('EntitlementsManager', (env) => {
           },
         }
       );
+      manager.encodedParams_ = '3ncod3dM3t3ringParams';
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
 
+      await manager.consumeMeter_(ent);
+      await flushPingback();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource: EntitlementSource.GOOGLE_SHOWCASE_METERING_SERVICE,
         entitlementResult: EntitlementResult.UNLOCKED_METER,
@@ -1554,9 +1547,12 @@ describes.realWin('EntitlementsManager', (env) => {
         pingbackUrl:
           ENTITLEMENTS_URL + '?encodedEntitlementsParams=3ncod3dM3t3ringParams',
       });
-      manager.encodedParams_ = '3ncod3dM3t3ringParams';
-      expectLog(AnalyticsEvent.EVENT_UNLOCKED_BY_METER, false);
-      await manager.consumeMeter_(ent);
+      expectGetSwgUserTokenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_UNLOCKED_BY_METER,
+        false
+      );
     });
 
     it('sends pingback with dev mode params from URL', async () => {
@@ -1574,6 +1570,13 @@ describes.realWin('EntitlementsManager', (env) => {
       );
       const scenario = 'TEST_SCENARIO';
       win.location.hash = `#swg.debug=1&swg.deventitlement=${scenario}`;
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
+
+      await manager.consumeMeter_(ent);
+      await flushPingback();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource: EntitlementSource.GOOGLE_SHOWCASE_METERING_SERVICE,
         entitlementResult: EntitlementResult.UNLOCKED_METER,
@@ -1584,40 +1587,47 @@ describes.realWin('EntitlementsManager', (env) => {
           `?devEnt=${scenario}&encodedEntitlementsParams=${noClientTypeParams}`,
         devModeParams: scenario,
       });
-      expectLog(AnalyticsEvent.EVENT_UNLOCKED_BY_METER, false);
-
-      await manager.consumeMeter_(ent);
+      expectGetSwgUserTokenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_UNLOCKED_BY_METER,
+        false
+      );
     });
 
     it('should not send pingback with non-metering entitlements', async () => {
-      fetcherMock.expects('fetch').never();
+      const logSwgEventSpy = vi.spyOn(eventManager, 'logSwgEvent');
 
       const ent = new Entitlement(
         'source1',
         ['product1', 'product2'],
         'token1'
       );
-      eventManagerMock.expects('logSwgEvent').never();
       await manager.consumeMeter_(ent);
+      await flushPingback();
+      expect(fetcherSpy).not.toHaveBeenCalled();
+      expect(logSwgEventSpy).not.toHaveBeenCalled();
     });
 
     it('should not send pingback with invalid GAA params for showcase without JWT', async () => {
       // Stub out Date.now() to some time past the URL timestamp expiration.
-      nowStub.returns(3600389016959);
-      fetcherMock.expects('fetch').never();
+      nowStub.mockReturnValue(3600389016959);
+      const logSwgEventSpy = vi.spyOn(eventManager, 'logSwgEvent');
 
       const ent = new Entitlement(GOOGLE_METERING_SOURCE, [
         'product1',
         'product2',
       ]);
-      eventManagerMock.expects('logSwgEvent').never();
       await manager.consumeMeter_(ent);
+      await flushPingback();
+      expect(fetcherSpy).not.toHaveBeenCalled();
+      expect(logSwgEventSpy).not.toHaveBeenCalled();
     });
 
     it('should not send pingback with invalid GAA params for showcase with JWT', async () => {
       // Stub out Date.now() to some time past the URL timestamp expiration.
-      nowStub.returns(3600389016959);
-      fetcherMock.expects('fetch').never();
+      nowStub.mockReturnValue(3600389016959);
+      const logSwgEventSpy = vi.spyOn(eventManager, 'logSwgEvent');
 
       const ent = new Entitlement(
         GOOGLE_METERING_SOURCE,
@@ -1636,8 +1646,10 @@ describes.realWin('EntitlementsManager', (env) => {
           clientType: MeterClientTypes.LICENSED_BY_GOOGLE.valueOf(),
         },
       };
-      eventManagerMock.expects('logSwgEvent').never();
       await manager.consumeMeter_(ent, jwtContents);
+      await flushPingback();
+      expect(fetcherSpy).not.toHaveBeenCalled();
+      expect(logSwgEventSpy).not.toHaveBeenCalled();
     });
 
     it('should pingback for metering without GAA params for METERED_BY_GOOGLE ', async () => {
@@ -1654,6 +1666,15 @@ describes.realWin('EntitlementsManager', (env) => {
           },
         }
       );
+      storageValues[StorageKeys.USER_TOKEN] = 'abc';
+      manager.encodedParams_ = '3ncod3dM3t3ringParams';
+      const logSwgEventSpy = vi
+        .spyOn(eventManager, 'logSwgEvent')
+        .mockReturnValue(null);
+
+      await manager.consumeMeter_(ent);
+      await flushPingback();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource:
           EntitlementSource.SUBSCRIBE_WITH_GOOGLE_METERING_SERVICE,
@@ -1664,60 +1685,42 @@ describes.realWin('EntitlementsManager', (env) => {
         gaaToken: '',
         userToken: 'abc',
       });
-      expectLog(AnalyticsEvent.EVENT_UNLOCKED_BY_METER, false);
-      manager.encodedParams_ = '3ncod3dM3t3ringParams';
-      await manager.consumeMeter_(ent);
+      expectGetSwgUserTokenCalled();
+      expect(logSwgEventSpy).toHaveBeenCalledTimes(1);
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.EVENT_UNLOCKED_BY_METER,
+        false
+      );
     });
 
     it('should log error messages from entitlements server', async () => {
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () =>
-              Promise.resolve(
-                JSON.stringify({
-                  errorMessages: ['Something went wrong'],
-                })
-              ),
-          })
-        );
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy.mockResolvedValueOnce(
+        createFetchResponse({
+          errorMessages: ['Something went wrong'],
+        })
+      );
       await manager.getEntitlements();
-      expect(self.console.warn).to.have.been.calledWithExactly(
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
         'SwG Entitlements: Something went wrong'
       );
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should warn users about deprecated param', async () => {
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=deprecated&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
       await manager.getEntitlements('deprecated');
-      expect(self.console.warn).to.have.been.calledWithExactly(
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
         '[swg.js:getEntitlements]: If present, the first param of getEntitlements() should be an object of type GetEntitlementsParamsExternalDef.'
       );
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=deprecated&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should be able to fetch experiment flags in the article endpoint if specified', async () => {
@@ -1727,10 +1730,10 @@ describes.realWin('EntitlementsManager', (env) => {
           experimentFlags: ['flag1', 'flag2'],
         },
       };
-      sandbox.stub(manager, 'getArticle').resolves(article);
+      vi.spyOn(manager, 'getArticle').mockResolvedValue(article);
       const expFlags = await manager.getExperimentConfigFlags();
-      expect(expFlags[0]).to.equal('flag1');
-      expect(expFlags[1]).to.equal('flag2');
+      expect(expFlags[0]).toBe('flag1');
+      expect(expFlags[1]).toBe('flag2');
     });
 
     it('should fetch empty experiment list if no experiment flags specified in article endpoint', async () => {
@@ -1738,32 +1741,21 @@ describes.realWin('EntitlementsManager', (env) => {
       const article = {
         experimentConfig: {},
       };
-      sandbox.stub(manager, 'getArticle').resolves(article);
+      vi.spyOn(manager, 'getArticle').mockResolvedValue(article);
       const expFlags = await manager.getExperimentConfigFlags();
-      expect(expFlags).to.be.empty;
+      expect(expFlags).toHaveLength(0);
     });
 
     it('should fetch empty experiment list if no experiment config specified in article endpoint', async () => {
       manager = new EntitlementsManager(win, pageConfig, fetcher, deps);
       const article = {};
-      sandbox.stub(manager, 'getArticle').resolves(article);
+      vi.spyOn(manager, 'getArticle').mockResolvedValue(article);
       const expFlags = await manager.getExperimentConfigFlags();
-      expect(expFlags).to.be.empty;
+      expect(expFlags).toHaveLength(0);
     });
 
     it('should use the article endpoint and correct parameters if configured', async () => {
       manager = new EntitlementsManager(win, pageConfig, fetcher, deps);
-      jwtHelperMock = sandbox.mock(manager.jwtHelper_);
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('SIGNED_DATA')
-        .returns({
-          entitlements: {
-            products: ['pub1:label1'],
-            subscriptionToken: 'token1',
-            source: 'google:metering',
-          },
-        });
       const testSubscriptionTokenContents = {
         metering: {
           ownerId: 'scenic-2017.appspot.com',
@@ -1771,10 +1763,16 @@ describes.realWin('EntitlementsManager', (env) => {
           clientUserAttribute: 'standard_registered_user',
         },
       };
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .returns(testSubscriptionTokenContents);
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockReturnValueOnce({
+          entitlements: {
+            products: ['pub1:label1'],
+            subscriptionToken: 'token1',
+            source: 'google:metering',
+          },
+        })
+        .mockReturnValueOnce(testSubscriptionTokenContents);
       const article = {
         entitlements: {
           signedEntitlements: 'SIGNED_DATA',
@@ -1788,22 +1786,7 @@ describes.realWin('EntitlementsManager', (env) => {
           `{"metering":{"clientTypes":[1],"owner":"pub1","resource":{"hashedCanonicalUrl":"${HASHED_CANONICAL_URL}"},"state":{"id":"u1","attributes":[]},"token":"token"}}`
         )
       );
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve(JSON.stringify(article)),
-          })
-        );
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy.mockResolvedValueOnce(createFetchResponse(article));
 
       const ents = await manager.getEntitlements({
         metering: {
@@ -1813,7 +1796,7 @@ describes.realWin('EntitlementsManager', (env) => {
         },
       });
 
-      expect(ents.entitlements).to.deep.equal([
+      expect(ents.entitlements).toEqual([
         {
           source: 'google:metering',
           products: ['pub1:label1'],
@@ -1823,27 +1806,24 @@ describes.realWin('EntitlementsManager', (env) => {
           readerId: undefined,
         },
       ]);
-      expect(ents.raw).to.equal('SIGNED_DATA');
-      expect(await manager.getArticle()).to.deep.equal(
-        article,
+      expect(ents.raw).toBe('SIGNED_DATA');
+      expect(
+        await manager.getArticle(),
         'getArticle should return the article endpoint response'
+      ).toEqual(article);
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`
       );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should pass OPEN contentType for unlocked content to the article endpoint', async () => {
       pageConfig = new PageConfig('pub1:label1', false);
       manager = new EntitlementsManager(win, pageConfig, fetcher, deps);
-      jwtHelperMock = sandbox.mock(manager.jwtHelper_);
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('SIGNED_DATA')
-        .returns({
-          entitlements: {
-            products: ['pub1:label1'],
-            subscriptionToken: 'token1',
-            source: 'google:metering',
-          },
-        });
       const testSubscriptionTokenContents = {
         metering: {
           ownerId: 'scenic-2017.appspot.com',
@@ -1851,10 +1831,16 @@ describes.realWin('EntitlementsManager', (env) => {
           clientUserAttribute: 'standard_registered_user',
         },
       };
-      jwtHelperMock
-        .expects('decode')
-        .withExactArgs('token1')
-        .returns(testSubscriptionTokenContents);
+      const jwtDecodeSpy = vi
+        .spyOn(manager.jwtHelper_, 'decode')
+        .mockReturnValueOnce({
+          entitlements: {
+            products: ['pub1:label1'],
+            subscriptionToken: 'token1',
+            source: 'google:metering',
+          },
+        })
+        .mockReturnValueOnce(testSubscriptionTokenContents);
       const article = {
         entitlements: {
           signedEntitlements: 'SIGNED_DATA',
@@ -1868,22 +1854,7 @@ describes.realWin('EntitlementsManager', (env) => {
           `{"metering":{"clientTypes":[1],"owner":"pub1","resource":{"hashedCanonicalUrl":"${HASHED_CANONICAL_URL}"},"state":{"id":"u1","attributes":[]},"token":"token"}}`
         )
       );
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=false&contentType=OPEN&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve(JSON.stringify(article)),
-          })
-        );
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy.mockResolvedValueOnce(createFetchResponse(article));
 
       await manager.getEntitlements({
         metering: {
@@ -1893,6 +1864,14 @@ describes.realWin('EntitlementsManager', (env) => {
         },
       });
       await manager.getArticle();
+      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=false&contentType=OPEN&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should use the article endpoint with preview config id param', async () => {
@@ -1911,22 +1890,7 @@ describes.realWin('EntitlementsManager', (env) => {
       );
       const configId = 'test_id';
       win.location.hash = `#swg.debug=1&rrmPromptRequested=${configId}`;
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?previewConfigId=${configId}&locked=true&contentType=CLOSED&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve(JSON.stringify(article)),
-          })
-        );
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy.mockResolvedValueOnce(createFetchResponse(article));
 
       const ents = await manager.getEntitlements({
         metering: {
@@ -1936,11 +1900,16 @@ describes.realWin('EntitlementsManager', (env) => {
         },
       });
 
-      expect(ents.entitlements).to.deep.equal([]);
-      expect(await manager.getArticle()).to.deep.equal(
-        article,
+      expect(ents.entitlements).toEqual([]);
+      expect(
+        await manager.getArticle(),
         'getArticle should return the article endpoint response'
+      ).toEqual(article);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        `https://news.google.com/swg/_/api/v1/publication/pub1/article?previewConfigId=${configId}&locked=true&contentType=CLOSED&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`
       );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should use the article endpoint with preview key param', async () => {
@@ -1960,22 +1929,7 @@ describes.realWin('EntitlementsManager', (env) => {
       const configId = 'test_id';
       const previewKey = 'test_key';
       win.location.hash = `#swg.debug=1&rrmPromptRequested=${configId}&rrmPreviewKey=${previewKey}`;
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?previewConfigId=${configId}&previewKey=${previewKey}&locked=true&contentType=CLOSED&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve(JSON.stringify(article)),
-          })
-        );
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy.mockResolvedValueOnce(createFetchResponse(article));
 
       const ents = await manager.getEntitlements({
         metering: {
@@ -1985,187 +1939,111 @@ describes.realWin('EntitlementsManager', (env) => {
         },
       });
 
-      expect(ents.entitlements).to.deep.equal([]);
-      expect(await manager.getArticle()).to.deep.equal(
-        article,
+      expect(ents.entitlements).toEqual([]);
+      expect(
+        await manager.getArticle(),
         'getArticle should return the article endpoint response'
+      ).toEqual(article);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        `https://news.google.com/swg/_/api/v1/publication/pub1/article?previewConfigId=${configId}&previewKey=${previewKey}&locked=true&contentType=CLOSED&encodedEntitlementsParams=${encodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`
       );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should only include METERED_BY_GOOGLE client type if explicitly enabled', async () => {
-      expectGetSwgUserTokenToBeCalled();
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&encodedEntitlementsParams=${defaultGoogleMeteringEncodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
+      stubNoResponse();
       manager.enableMeteredByGoogle();
 
       await manager.getEntitlements();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&encodedEntitlementsParams=${defaultGoogleMeteringEncodedParams}&visitFrequency=VISIT_FREQUENCY_NEW`
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should add the publisherProvidedId param from the config', async () => {
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?sut=' +
-            encodeURIComponent('abc') +
-            '&ppid=' +
-            encodeURIComponent('publisherProvidedId') +
-            '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
-
+      stubNoResponse();
       config.publisherProvidedId = 'publisherProvidedId';
-
-      // Check SwgUserToken from local storage.
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.USER_TOKEN, true)
-        .resolves('abc').once;
+      storageValues[StorageKeys.USER_TOKEN] = 'abc';
 
       await manager.getEntitlements();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?sut=' +
+          encodeURIComponent('abc') +
+          '&ppid=' +
+          encodeURIComponent('publisherProvidedId') +
+          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should add the publisherProvidedId param from the getEntitlements params', async () => {
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          'https://news.google.com/swg/_/api/v1/publication/pub1/article?sut=' +
-            encodeURIComponent('abc') +
-            '&ppid=' +
-            encodeURIComponent('publisherProvidedId') +
-            '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        );
-
-      // Check SwgUserToken from local storage.
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.USER_TOKEN, true)
-        .resolves('abc').once;
+      stubNoResponse();
+      storageValues[StorageKeys.USER_TOKEN] = 'abc';
 
       await manager.getEntitlements({
         publisherProvidedId: 'publisherProvidedId',
       });
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?sut=' +
+          encodeURIComponent('abc') +
+          '&ppid=' +
+          encodeURIComponent('publisherProvidedId') +
+          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expectGetSwgUserTokenCalled();
     });
 
     it('should send interaction_age with readTime', async () => {
       const CURRENT_TIME = 1615416442000;
       const LAST_TIME_STRING = '1615416440000';
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.READ_TIME, false)
-        .resolves(LAST_TIME_STRING)
-        .atLeast(1);
-      sandbox.useFakeTimers(CURRENT_TIME);
-      expectGetSwgUserTokenToBeCalled();
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?interaction_age=2&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        )
-        .once();
+      storageValues[StorageKeys.READ_TIME] = LAST_TIME_STRING;
+      nowStub.mockReturnValue(CURRENT_TIME);
+      stubNoResponse();
 
       await manager.getEntitlements();
+      expect(storageGetSpy).toHaveBeenCalledWith(StorageKeys.READ_TIME, false);
+      expectGetSwgUserTokenCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?interaction_age=2&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
     });
 
     it('should not send interaction_age with future readTime', async () => {
       const CURRENT_TIME = 1615416442000;
       const LAST_TIME_STRING = '1615416444000';
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.READ_TIME, false)
-        .resolves(LAST_TIME_STRING)
-        .atLeast(1);
-      sandbox.useFakeTimers(CURRENT_TIME);
-      expectGetSwgUserTokenToBeCalled();
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        )
-        .once();
+      storageValues[StorageKeys.READ_TIME] = LAST_TIME_STRING;
+      nowStub.mockReturnValue(CURRENT_TIME);
+      stubNoResponse();
 
       await manager.getEntitlements();
+      expect(storageGetSpy).toHaveBeenCalledWith(StorageKeys.READ_TIME, false);
+      expectGetSwgUserTokenCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
     });
 
     it('should not send interaction_age with unparseable readTime', async () => {
       const CURRENT_TIME = 1615416442000;
       const LAST_TIME_STRING = 'unparseable number';
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.READ_TIME, false)
-        .resolves(LAST_TIME_STRING)
-        .atLeast(1);
-      sandbox.useFakeTimers(CURRENT_TIME);
-      expectGetSwgUserTokenToBeCalled();
-      fetcherMock
-        .expects('fetch')
-        .withExactArgs(
-          `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW`,
-          {
-            method: 'GET',
-            headers: {'Accept': 'text/plain, application/json'},
-            credentials: 'include',
-          }
-        )
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve('{}'),
-          })
-        )
-        .once();
+      storageValues[StorageKeys.READ_TIME] = LAST_TIME_STRING;
+      nowStub.mockReturnValue(CURRENT_TIME);
+      stubNoResponse();
 
       await manager.getEntitlements();
+      expect(storageGetSpy).toHaveBeenCalledWith(StorageKeys.READ_TIME, false);
+      expectGetSwgUserTokenCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
     });
 
     it('should return correct AvailableInterventions', async () => {
@@ -2181,20 +2059,20 @@ describes.realWin('EntitlementsManager', (env) => {
           ],
         },
       };
-      sandbox.stub(manager, 'getArticle').resolves(article);
-      expect(await manager.getAvailableInterventions()).to.deep.equal(
-        [
-          new AvailableIntervention(
-            {
-              type: 'TYPE_NEWSLETTER_SIGNUP',
-              configurationId: 'TEST_CONFIGURATION_ID',
-              preference: 'PREFERENCE_GOOGLE_PROVIDED_PROMPT',
-            },
-            deps
-          ),
-        ],
+      vi.spyOn(manager, 'getArticle').mockResolvedValue(article);
+      expect(
+        await manager.getAvailableInterventions(),
         'getAvailableInterventions should return correct action'
-      );
+      ).toEqual([
+        new AvailableIntervention(
+          {
+            type: 'TYPE_NEWSLETTER_SIGNUP',
+            configurationId: 'TEST_CONFIGURATION_ID',
+            preference: 'PREFERENCE_GOOGLE_PROVIDED_PROMPT',
+          },
+          deps
+        ),
+      ]);
     });
 
     it('should return correct AvailableInterventions without prompt preference', async () => {
@@ -2209,19 +2087,19 @@ describes.realWin('EntitlementsManager', (env) => {
           ],
         },
       };
-      sandbox.stub(manager, 'getArticle').resolves(article);
-      expect(await manager.getAvailableInterventions()).to.deep.equal(
-        [
-          new AvailableIntervention(
-            {
-              type: 'TYPE_NEWSLETTER_SIGNUP',
-              configurationId: 'TEST_CONFIGURATION_ID',
-            },
-            deps
-          ),
-        ],
+      vi.spyOn(manager, 'getArticle').mockResolvedValue(article);
+      expect(
+        await manager.getAvailableInterventions(),
         'getAvailableInterventions should return correct action'
-      );
+      ).toEqual([
+        new AvailableIntervention(
+          {
+            type: 'TYPE_NEWSLETTER_SIGNUP',
+            configurationId: 'TEST_CONFIGURATION_ID',
+          },
+          deps
+        ),
+      ]);
     });
 
     it('should filter intervention not enabled', async () => {
@@ -2237,12 +2115,12 @@ describes.realWin('EntitlementsManager', (env) => {
           ],
         },
       };
-      sandbox.stub(manager, 'getArticle').resolves(article);
+      vi.spyOn(manager, 'getArticle').mockResolvedValue(article);
 
-      expect(await manager.getAvailableInterventions()).to.deep.equal(
-        [],
+      expect(
+        await manager.getAvailableInterventions(),
         'getAvailableInterventions should return correct action'
-      );
+      ).toEqual([]);
     });
 
     describe('visitFrequency parameter', () => {
@@ -2257,18 +2135,7 @@ describes.realWin('EntitlementsManager', (env) => {
             id: 'foo',
           },
         };
-        sandbox.stub(eventManager, 'logSwgEvent');
-        jwtHelperMock
-          .expects('decode')
-          .withExactArgs('SIGNED_DATA')
-          .returns({
-            entitlements: {
-              products: ['pub1:label1'],
-              subscriptionToken: 'token1',
-              source: 'google:metering',
-            },
-          })
-          .atLeast(0);
+        vi.spyOn(eventManager, 'logSwgEvent').mockImplementation(() => {});
         const testSubscriptionTokenContents = {
           metering: {
             ownerId: 'scenic-2017.appspot.com',
@@ -2276,39 +2143,39 @@ describes.realWin('EntitlementsManager', (env) => {
             clientUserAttribute: 'standard_registered_user',
           },
         };
-        jwtHelperMock
-          .expects('decode')
-          .withExactArgs('token1')
-          .returns(testSubscriptionTokenContents)
-          .atLeast(0);
+        vi.spyOn(manager.jwtHelper_, 'decode').mockImplementation((token) => {
+          if (token === 'SIGNED_DATA') {
+            return {
+              entitlements: {
+                products: ['pub1:label1'],
+                subscriptionToken: 'token1',
+                source: 'google:metering',
+              },
+            };
+          }
+          if (token === 'token1') {
+            return testSubscriptionTokenContents;
+          }
+          return null;
+        });
       });
 
       it('should append visitFrequency parameter returned by getVisitFrequency helper to the article URL', async () => {
         // Given the getVisitFrequency helper returns 'MOCK_FREQUENCY_VALUE'
-        expectGetSwgUserTokenToBeCalled();
-        ctaUtils.getVisitFrequency.returns('MOCK_FREQUENCY_VALUE');
-
-        fetcherMock
-          .expects('fetch')
-          .withExactArgs(
-            `https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=MOCK_FREQUENCY_VALUE`,
-            {
-              method: 'GET',
-              headers: {'Accept': 'text/plain, application/json'},
-              credentials: 'include',
-            }
-          )
-          .returns(
-            Promise.resolve({
-              text: () => Promise.resolve(JSON.stringify(article)),
-            })
-          );
+        vi.mocked(ctaUtils.getVisitFrequency).mockReturnValue(
+          'MOCK_FREQUENCY_VALUE'
+        );
+        fetcherSpy.mockResolvedValueOnce(createFetchResponse(article));
 
         // When the entitlements are retrieved
         await manager.getEntitlements();
 
         // Then the visitFrequency parameter is appended to the article fetch URL
-        fetcherMock.verify();
+        expect(fetcherSpy).toHaveBeenCalledTimes(1);
+        expectGet(
+          'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=MOCK_FREQUENCY_VALUE'
+        );
+        expectGetSwgUserTokenCalled();
       });
     });
   });
@@ -2316,27 +2183,37 @@ describes.realWin('EntitlementsManager', (env) => {
   describe('event listening', () => {
     const GOOGLE_SOURCE = EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT;
 
-    function expectNoPingback(
+    async function expectNoPingback(
       event,
       originator,
       params = getEventParams(null)
     ) {
-      fetcherMock.expects('fetch').never();
+      fetcherSpy.mockClear();
       eventManager.logEvent({
         eventType: event,
         eventOriginator: originator,
         additionalParameters: params,
       });
-      return eventManager.lastAction;
+      await eventManager.lastAction;
+      await flushPingback();
+      expect(fetcherSpy).not.toHaveBeenCalled();
     }
 
-    function expectPingback(
+    async function expectPingback(
       event,
       originator,
       expectedSource,
       params = getEventParams(null)
     ) {
       const result = analyticsEventToEntitlementResult(event);
+      eventManager.logEvent({
+        eventType: event,
+        eventOriginator: originator,
+        additionalParameters: params,
+      });
+      await eventManager.lastAction;
+      await flushPingback();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource: expectedSource,
         entitlementResult: result,
@@ -2345,12 +2222,7 @@ describes.realWin('EntitlementsManager', (env) => {
           ENTITLEMENTS_URL + `?encodedEntitlementsParams=${noClientTypeParams}`,
         subscriptionTimestamp: params.getSubscriptionTimestamp(),
       });
-      eventManager.logEvent({
-        eventType: event,
-        eventOriginator: originator,
-        additionalParameters: params,
-      });
-      return eventManager.lastAction;
+      expectGetSwgUserTokenCalled();
     }
 
     const PINGBACK_EVENTS = {
@@ -2440,12 +2312,11 @@ describes.realWin('EntitlementsManager', (env) => {
 
       it('should NOT pingback on invalid GAA params', async () => {
         // Stub out Date.now() to some time past the URL timestamp expiration.
-        nowStub.returns(3600389016959);
+        nowStub.mockReturnValue(3600389016959);
         await expectNoPingback(
           AnalyticsEvent.IMPRESSION_PAYWALL,
           EventOriginator.SWG_CLIENT
         );
-        await fetcherMock.verify();
       });
 
       it('should NOT pingback other events', async () => {
@@ -2455,7 +2326,6 @@ describes.realWin('EntitlementsManager', (env) => {
             continue;
           }
           await expectNoPingback(event, EventOriginator.SWG_CLIENT);
-          await fetcherMock.verify();
         }
       });
     });
@@ -2515,12 +2385,11 @@ describes.realWin('EntitlementsManager', (env) => {
 
       it('should NOT pingback on invalid GAA params', async () => {
         // Stub out Date.now() to some time past the URL timestamp expiration.
-        nowStub.returns(3600389016959);
+        nowStub.mockReturnValue(3600389016959);
         await expectNoPingback(
           AnalyticsEvent.IMPRESSION_PAYWALL,
           EventOriginator.SHOWCASE_CLIENT
         );
-        await fetcherMock.verify();
       });
 
       it('should NOT pingback other events', async () => {
@@ -2530,7 +2399,6 @@ describes.realWin('EntitlementsManager', (env) => {
             continue;
           }
           await expectNoPingback(event, EventOriginator.SHOWCASE_CLIENT);
-          await fetcherMock.verify();
         }
       });
     });
@@ -2557,11 +2425,9 @@ describes.realWin('EntitlementsManager', (env) => {
           if (eventKey == 'UNKNOWN') {
             continue;
           }
-          expectNoPingback(AnalyticsEvent[eventKey], origin);
-          fetcherMock.verify();
+          await expectNoPingback(AnalyticsEvent[eventKey], origin);
         }
       }
-      return eventManager.lastAction;
     });
   });
 
@@ -2570,184 +2436,214 @@ describes.realWin('EntitlementsManager', (env) => {
     let toast;
 
     beforeEach(() => {
-      toastOpenStub = sandbox
-        .stub(Toast.prototype, 'open')
-        .callsFake(function () {
+      toastOpenStub = vi
+        .spyOn(Toast.prototype, 'open')
+        .mockImplementation(function () {
           toast = this;
         });
-      storageMock
-        .expects('get')
-        .withExactArgs('ents')
-        .resolves(null)
-        .atLeast(0);
-      storageMock.expects('set').withArgs('ents').resolves().atLeast(0);
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.READ_TIME, false)
-        .resolves(null)
-        .atLeast(0);
     });
 
-    function expectToastShown(value) {
-      // Emulate promsie.
-      storageMock
-        .expects('get')
-        .withExactArgs('toast')
-        .returns({
-          then: (callback) => {
-            callback(value);
-          },
-        });
+    function expectGetToastCalled(times = 1) {
+      expect(getExactCalls(storageGetSpy, 'toast')).toHaveLength(times);
     }
 
-    function expectGetIsReadyToPayToBeCalled(value) {
-      storageMock
-        .expects('get')
-        .withExactArgs('isreadytopay')
-        .resolves(value)
-        .once();
+    function expectGetIsReadyToPayCalled(times = 1) {
+      expect(getExactCalls(storageGetSpy, 'isreadytopay')).toHaveLength(times);
     }
 
     it('should set toast flag', () => {
-      storageMock.expects('set').withExactArgs('toast', '1').once();
       manager.setToastShown(true);
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith('toast', '1');
     });
 
     it('should unset toast flag', () => {
-      storageMock.expects('set').withExactArgs('toast', '0').once();
       manager.setToastShown(false);
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith('toast', '0');
     });
 
     it('should trigger entitlements event for empty response', async () => {
-      storageMock.expects('get').withExactArgs('toast').never();
-      storageMock.expects('set').withArgs('toast').never();
-      expectGetIsReadyToPayToBeCalled(null);
-      expectNoResponse();
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
 
       const entitlements1 = await manager.getEntitlements();
-      expect(entitlements1.enablesAny()).to.be.false;
-      expect(callbacks.hasEntitlementsResponsePending()).to.be.true;
+      expect(entitlements1.enablesAny()).toBe(false);
+      expect(callbacks.hasEntitlementsResponsePending()).toBe(true);
 
       const entitlements2 = await new Promise((resolve) => {
         callbacks.setOnEntitlementsResponse(resolve);
       });
-      expect(entitlements2.enablesAny()).to.be.false;
-      expect(toastOpenStub).to.not.be.called;
+      expect(entitlements2.enablesAny()).toBe(false);
+      expect(toastOpenStub).not.toHaveBeenCalled();
+      expectGetToastCalled(0);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'toast')
+      ).toHaveLength(0);
+      expectGetIsReadyToPayCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGetSwgUserTokenCalled();
     });
 
     it('should trigger entitlements event for Google response', async () => {
-      expectToastShown('0');
-      storageMock.expects('set').withArgs('toast').never();
-      expectGetIsReadyToPayToBeCalled(null);
-      expectGoogleResponse();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['toast'] = '0';
+      stubGoogleResponse();
 
       const entitlements1 = await manager.getEntitlements();
-      expect(entitlements1.enablesAny()).to.be.true;
-      expect(entitlements1.enablesThis()).to.be.true;
-      expect(entitlements1.getEntitlementForThis().source).to.equal('google');
-      expect(callbacks.hasEntitlementsResponsePending()).to.be.true;
+      expect(entitlements1.enablesAny()).toBe(true);
+      expect(entitlements1.enablesThis()).toBe(true);
+      expect(entitlements1.getEntitlementForThis().source).toBe('google');
+      expect(callbacks.hasEntitlementsResponsePending()).toBe(true);
 
       const entitlements2 = await new Promise((resolve) => {
         callbacks.setOnEntitlementsResponse(resolve);
       });
-      expect(entitlements2.getEntitlementForThis().source).to.equal('google');
-      expect(toastOpenStub).to.be.calledOnce;
-      expect(toast.args_.source).to.equal('google');
+      await flushPingback();
+      expect(entitlements2.getEntitlementForThis().source).toBe('google');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      expect(toast.args_.source).toBe('google');
+      expectGetToastCalled();
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'toast')
+      ).toHaveLength(0);
+      expectGetIsReadyToPayCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should trigger entitlements event with readyToPay true', async () => {
-      expectToastShown('0');
-      storageMock.expects('set').withArgs('isreadytopay', 'true').once();
-      expectGetIsReadyToPayToBeCalled('true');
-      expectGoogleResponse(/* options */ undefined, /* isReadyToPay */ true);
-      analyticsMock.expects('setReadyToPay').withExactArgs(true).once();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['toast'] = '0';
+      storageValues['isreadytopay'] = 'true';
+      stubGoogleResponse(/* options */ undefined, /* isReadyToPay */ true);
+
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.isReadyToPay).to.be.true;
+      await flushPingback();
+      expect(entitlements.isReadyToPay).toBe(true);
+      expectGetToastCalled();
+      expect(getExactCalls(storageSetSpy, 'isreadytopay', 'true')).toHaveLength(
+        1
+      );
+      expectGetIsReadyToPayCalled();
+      expect(setReadyToPaySpy).toHaveBeenCalledTimes(1);
+      expect(setReadyToPaySpy).toHaveBeenCalledWith(true);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should trigger entitlements event with readyToPay false', async () => {
-      expectToastShown('0');
-      storageMock.expects('set').withArgs('isreadytopay', 'false').once();
-      expectGetIsReadyToPayToBeCalled('false');
-      expectGoogleResponse(/* options */ undefined, /* isReadyToPay */ false);
-      analyticsMock.expects('setReadyToPay').withExactArgs(false).once();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['toast'] = '0';
+      storageValues['isreadytopay'] = 'false';
+      stubGoogleResponse(/* options */ undefined, /* isReadyToPay */ false);
+
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.isReadyToPay).to.be.false;
+      await flushPingback();
+      expect(entitlements.isReadyToPay).toBe(false);
+      expectGetToastCalled();
+      expect(
+        getExactCalls(storageSetSpy, 'isreadytopay', 'false')
+      ).toHaveLength(1);
+      expectGetIsReadyToPayCalled();
+      expect(setReadyToPaySpy).toHaveBeenCalledTimes(1);
+      expect(setReadyToPaySpy).toHaveBeenCalledWith(false);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should trigger entitlements with default readyToPay', async () => {
-      expectToastShown('0');
-      expectGetIsReadyToPayToBeCalled(null);
-      expectGoogleResponse();
-      analyticsMock.expects('setReadyToPay').withExactArgs(false).once();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['toast'] = '0';
+      stubGoogleResponse();
+
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.isReadyToPay).to.be.false;
+      await flushPingback();
+      expect(entitlements.isReadyToPay).toBe(false);
+      expectGetToastCalled();
+      expectGetIsReadyToPayCalled();
+      expect(setReadyToPaySpy).toHaveBeenCalledTimes(1);
+      expect(setReadyToPaySpy).toHaveBeenCalledWith(false);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should tolerate expired response from server', async () => {
-      expectToastShown('0');
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('set').withArgs('toast').never();
-      expectGoogleResponse({
+      storageValues['toast'] = '0';
+      stubGoogleResponse({
         exp: Date.now() / 1000 - 10000, // Far back.
       });
-      expectGetSwgUserTokenToBeCalled();
 
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.enablesAny()).to.be.true;
-      expect(entitlements.enablesThis()).to.be.true;
-      expect(entitlements.getEntitlementForThis().source).to.equal('google');
+      await flushPingback();
+      expect(entitlements.enablesAny()).toBe(true);
+      expect(entitlements.enablesThis()).toBe(true);
+      expect(entitlements.getEntitlementForThis().source).toBe('google');
+      expectGetToastCalled();
+      expectGetIsReadyToPayCalled();
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'toast')
+      ).toHaveLength(0);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should acknowledge and update the toast bit', async () => {
-      expectToastShown('0');
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('set').withExactArgs('toast', '1').once();
-      expectGoogleResponse();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['toast'] = '0';
+      stubGoogleResponse();
 
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.enablesThis()).to.be.true;
+      expect(entitlements.enablesThis()).toBe(true);
       entitlements.ack();
+      await flushPingback();
+      expectGetToastCalled();
+      expectGetIsReadyToPayCalled();
+      expect(getExactCalls(storageSetSpy, 'toast', '1')).toHaveLength(1);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should acknowledge and NOT update the toast bit', async () => {
-      storageMock.expects('set').withArgs('toast').never();
-      expectGetIsReadyToPayToBeCalled(null);
-      expectNoResponse();
-      analyticsMock.expects('setReadyToPay').withExactArgs(false);
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
 
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.enablesThis()).to.be.false;
+      expect(entitlements.enablesThis()).toBe(false);
       entitlements.ack();
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'toast')
+      ).toHaveLength(0);
+      expectGetIsReadyToPayCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expect(setReadyToPaySpy).toHaveBeenCalledTimes(1);
+      expect(setReadyToPaySpy).toHaveBeenCalledWith(false);
+      expectGetSwgUserTokenCalled();
     });
 
     it('should trigger entitlements event for non-Google response', async () => {
-      expectToastShown('0');
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('set').withExactArgs('toast', '1').once();
-      expectNonGoogleResponse();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['toast'] = '0';
+      stubNonGoogleResponse();
 
       const entitlements1 = await manager.getEntitlements();
-      expect(entitlements1.enablesAny()).to.be.true;
-      expect(entitlements1.enablesThis()).to.be.true;
-      expect(entitlements1.getEntitlementForThis().source).to.equal('pub1');
-      expect(callbacks.hasEntitlementsResponsePending()).to.be.true;
+      expect(entitlements1.enablesAny()).toBe(true);
+      expect(entitlements1.enablesThis()).toBe(true);
+      expect(entitlements1.getEntitlementForThis().source).toBe('pub1');
+      expect(callbacks.hasEntitlementsResponsePending()).toBe(true);
 
       const entitlements2 = await new Promise((resolve) => {
         callbacks.setOnEntitlementsResponse(resolve);
       });
       entitlements2.ack();
-      expect(entitlements2.getEntitlementForThis().source).to.equal('pub1');
-      expect(toastOpenStub).to.be.calledOnce;
-      expect(toast.args_.source).to.equal('pub1');
+      await flushPingback();
+      expect(entitlements2.getEntitlementForThis().source).toBe('pub1');
+      expect(toastOpenStub).toHaveBeenCalledTimes(1);
+      expect(toast.args_.source).toBe('pub1');
+      expectGetToastCalled();
+      expectGetIsReadyToPayCalled();
+      expect(getExactCalls(storageSetSpy, 'toast', '1')).toHaveLength(1);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectNonGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should NOT trigger entitlements when notification is blocked', async () => {
@@ -2756,23 +2652,18 @@ describes.realWin('EntitlementsManager', (env) => {
         products: ['pub1:label1'],
         subscriptionToken: 's1',
       });
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve(JSON.stringify(resp)),
-          })
-        )
-        .once();
-      expectGetIsReadyToPayToBeCalled(null);
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy.mockResolvedValueOnce(createFetchResponse(resp));
       manager.blockNextNotification();
 
       const entitlements = await manager.getEntitlements();
-      expect(manager.blockNextNotification_).to.be.false; // Reset.
-      expect(entitlements.enablesThis()).to.be.true;
-      expect(callbacks.hasEntitlementsResponsePending()).to.be.false;
-      expect(toastOpenStub).to.not.be.called;
+      await flushPingback();
+      expect(manager.blockNextNotification_).toBe(false); // Reset.
+      expect(entitlements.enablesThis()).toBe(true);
+      expect(callbacks.hasEntitlementsResponsePending()).toBe(false);
+      expect(toastOpenStub).not.toHaveBeenCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGetIsReadyToPayCalled();
+      expectGetSwgUserTokenCalled();
     });
 
     it('should NOT trigger toast when toast is blocked', async () => {
@@ -2781,60 +2672,57 @@ describes.realWin('EntitlementsManager', (env) => {
         products: ['pub1:label1'],
         subscriptionToken: 's1',
       });
-      fetcherMock
-        .expects('fetch')
-        .returns(
-          Promise.resolve({
-            text: () => Promise.resolve(JSON.stringify(resp)),
-          })
-        )
-        .once();
-      expectGetIsReadyToPayToBeCalled(null);
-      expectGetSwgUserTokenToBeCalled();
+      fetcherSpy.mockResolvedValueOnce(createFetchResponse(resp));
       manager.blockNextToast();
 
       const entitlements = await manager.getEntitlements();
-      expect(manager.blockNextToast_).to.be.false; // Reset.
-      expect(entitlements.enablesThis()).to.be.true;
-      expect(callbacks.hasEntitlementsResponsePending()).to.be.true;
-      expect(toastOpenStub).to.not.be.called;
+      await flushPingback();
+      expect(manager.blockNextToast_).toBe(false); // Reset.
+      expect(entitlements.enablesThis()).toBe(true);
+      expect(callbacks.hasEntitlementsResponsePending()).toBe(true);
+      expect(toastOpenStub).not.toHaveBeenCalled();
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGetIsReadyToPayCalled();
+      expectGetSwgUserTokenCalled();
     });
 
     it('should reset blocked state', () => {
       manager.blockNextNotification();
-      expect(manager.blockNextNotification_).to.be.true;
+      expect(manager.blockNextNotification_).toBe(true);
       manager.unblockNextNotification();
-      expect(manager.blockNextNotification_).to.be.false; // Reset.
+      expect(manager.blockNextNotification_).toBe(false); // Reset.
     });
 
     it('should NOT show toast if already shown', async () => {
-      expectToastShown('1');
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('set').withArgs('toast').never();
-      expectGoogleResponse();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['toast'] = '1';
+      stubGoogleResponse();
 
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.getEntitlementForThis().source).to.equal('google');
-      expect(toastOpenStub).to.not.be.called;
+      await flushPingback();
+      expect(entitlements.getEntitlementForThis().source).toBe('google');
+      expect(toastOpenStub).not.toHaveBeenCalled();
+      expectGetToastCalled();
+      expectGetIsReadyToPayCalled();
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'toast')
+      ).toHaveLength(0);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     describe('enableDefaultMeteringHandler', () => {
-      function expectSignedEntitlementsReturnsGoogleMeter() {
-        jwtHelperMock
-          .expects('decode')
-          .withExactArgs('SIGNED_DATA')
-          .returns({
+      function stubSignedEntitlementsReturnsGoogleMeter() {
+        const jwtDecodeSpy = vi
+          .spyOn(manager.jwtHelper_, 'decode')
+          .mockReturnValueOnce({
             entitlements: {
               source: GOOGLE_METERING_SOURCE,
               products: ['pub1:label1'],
               subscriptionToken: 'token1',
             },
-          });
-        jwtHelperMock
-          .expects('decode')
-          .withExactArgs('token1')
-          .returns({
+          })
+          .mockReturnValueOnce({
             metering: {
               ownerId: 'scenic-2017.appspot.com',
               action: 'READ',
@@ -2842,116 +2730,92 @@ describes.realWin('EntitlementsManager', (env) => {
               clientType: MeterClientTypes.METERED_BY_GOOGLE.valueOf(),
             },
           });
-        fetcherMock
-          .expects('fetch')
-          .withExactArgs(
-            'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW',
-            {
-              method: 'GET',
-              headers: {'Accept': 'text/plain, application/json'},
-              credentials: 'include',
-            }
-          )
-          .returns(
-            Promise.resolve({
-              text: () =>
-                Promise.resolve(
-                  JSON.stringify({
-                    entitlements: {
-                      signedEntitlements: 'SIGNED_DATA',
-                    },
-                  })
-                ),
-            })
-          );
+        fetcherSpy.mockResolvedValueOnce(
+          createFetchResponse({
+            entitlements: {
+              signedEntitlements: 'SIGNED_DATA',
+            },
+          })
+        );
+        return jwtDecodeSpy;
       }
 
       it('should NOT consume a Google meter entitlement by default', async () => {
         manager = new EntitlementsManager(win, pageConfig, fetcher, deps);
-        jwtHelperMock = sandbox.mock(manager.jwtHelper_);
-        expectGetIsReadyToPayToBeCalled(null);
-        expectGetSwgUserTokenToBeCalled();
-        expectSignedEntitlementsReturnsGoogleMeter();
-        fetcherMock
-          .expects('fetch')
-          .withArgs(
-            'https://news.google.com/swg/_/api/v1/publication/pub1/article',
-            sinon.match({
-              method: 'POST',
-            })
-          )
-          .never();
+        const jwtDecodeSpy = stubSignedEntitlementsReturnsGoogleMeter();
 
         const entitlements = await manager.getEntitlements();
-        await manager.entitlementsPostPromise;
+        await flushPingback();
 
         // Verify that the entitlement created should trigger the handler.
-        expect(entitlements.enablesThisWithGoogleMetering()).to.be.true;
-        fetcherMock.verify();
-        jwtHelperMock.verify();
-        storageMock.verify();
+        expect(entitlements.enablesThisWithGoogleMetering()).toBe(true);
+        expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
+        expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
+        expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
+        expect(fetcherSpy).toHaveBeenCalledTimes(1);
+        expectGet(
+          'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+        );
+        expect(fetcherSpy).not.toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({
+            method: 'POST',
+          })
+        );
+        expectGetIsReadyToPayCalled();
+        expectGetSwgUserTokenCalled();
       });
     });
   });
 
   describe('flow with cache', () => {
     beforeEach(() => {
-      sandbox.stub(Toast.prototype, 'open');
-      storageMock.expects('get').withArgs('toast').resolves(null).atLeast(0);
-      storageMock.expects('set').withArgs('toast').resolves(null).atLeast(0);
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.READ_TIME, false)
-        .resolves(null)
-        .atLeast(0);
+      vi.spyOn(Toast.prototype, 'open').mockImplementation(() => {});
     });
 
-    function expectGetIsReadyToPayToBeCalled(value) {
-      storageMock
-        .expects('get')
-        .withExactArgs('isreadytopay')
-        .resolves(value)
-        .atLeast(0);
-    }
-
     it('should not store empty response', async () => {
-      expectNoResponse();
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('get').withExactArgs('ents').resolves(null).once();
-      storageMock.expects('set').withExactArgs('ents').never();
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
 
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.enablesAny()).to.be.false;
+      expect(entitlements.enablesAny()).toBe(false);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(0);
+      expectGetSwgUserTokenCalled();
     });
 
     it('should store non-empty Google response', async () => {
-      const raw = expectGoogleResponse()['entitlements']['signedEntitlements'];
-      expect(raw).to.match(/e30\.eyJpc3MiOiJnb/);
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('get').withExactArgs('ents').resolves(null).once();
-      storageMock.expects('set').withExactArgs('ents', raw).resolves().once();
-      expectGetSwgUserTokenToBeCalled();
+      const raw = stubGoogleResponse()['entitlements']['signedEntitlements'];
+      expect(raw).toMatch(/e30\.eyJpc3MiOiJnb/);
 
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.enablesAny()).to.be.true;
-      expect(entitlements.enablesThis()).to.be.true;
-      expect(entitlements.getEntitlementForThis().source).to.equal('google');
+      await flushPingback();
+      expect(entitlements.enablesAny()).toBe(true);
+      expect(entitlements.enablesThis()).toBe(true);
+      expect(entitlements.getEntitlementForThis().source).toBe('google');
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(getExactCalls(storageSetSpy, 'ents', raw)).toHaveLength(1);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should store non-empty non-Google response', async () => {
-      const raw =
-        expectNonGoogleResponse()['entitlements']['signedEntitlements'];
-      expect(raw).to.match(/e30\.eyJpc3MiOiJnb/);
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('get').withExactArgs('ents').resolves(null).once();
-      storageMock.expects('set').withExactArgs('ents', raw).resolves().once();
-      expectGetSwgUserTokenToBeCalled();
+      const raw = stubNonGoogleResponse()['entitlements']['signedEntitlements'];
+      expect(raw).toMatch(/e30\.eyJpc3MiOiJnb/);
 
       const entitlements = await manager.getEntitlements();
-      expect(entitlements.enablesAny()).to.be.true;
-      expect(entitlements.enablesThis()).to.be.true;
-      expect(entitlements.getEntitlementForThis().source).to.equal('pub1');
+      await flushPingback();
+      expect(entitlements.enablesAny()).toBe(true);
+      expect(entitlements.enablesThis()).toBe(true);
+      expect(entitlements.getEntitlementForThis().source).toBe('pub1');
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(getExactCalls(storageSetSpy, 'ents', raw)).toHaveLength(1);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectNonGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should retrieve a Google response from cache, rtp default', async () => {
@@ -2960,9 +2824,21 @@ describes.realWin('EntitlementsManager', (env) => {
         products: ['pub1:label1'],
         subscriptionToken: 's1',
       })['entitlements']['signedEntitlements'];
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('get').withExactArgs('ents').resolves(raw).once();
-      storageMock.expects('set').withArgs('ents').never();
+      storageValues['ents'] = raw;
+      manager.reset(true);
+
+      const entitlements = await manager.getEntitlements();
+      await flushPingback();
+      expect(manager.positiveRetries_).toBe(0); // Retries are reset.
+      expect(entitlements.enablesAny()).toBe(true);
+      expect(entitlements.enablesThis()).toBe(true);
+      expect(entitlements.getEntitlementForThis().source).toBe('google');
+      expect(entitlements.isReadyToPay).toBe(false);
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(0);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
         entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
@@ -2970,14 +2846,7 @@ describes.realWin('EntitlementsManager', (env) => {
         pingbackUrl:
           ENTITLEMENTS_URL + `?encodedEntitlementsParams=${noClientTypeParams}`,
       });
-      manager.reset(true);
-
-      const entitlements = await manager.getEntitlements();
-      expect(manager.positiveRetries_).to.equal(0); // Retries are reset.
-      expect(entitlements.enablesAny()).to.be.true;
-      expect(entitlements.enablesThis()).to.be.true;
-      expect(entitlements.getEntitlementForThis().source).to.equal('google');
-      expect(entitlements.isReadyToPay).to.be.false;
+      expectGetSwgUserTokenCalled();
     });
 
     it('should retrieve a Google response from cache, rtp true', async () => {
@@ -2986,9 +2855,20 @@ describes.realWin('EntitlementsManager', (env) => {
         products: ['pub1:label1'],
         subscriptionToken: 's1',
       })['entitlements']['signedEntitlements'];
-      expectGetIsReadyToPayToBeCalled('true');
-      storageMock.expects('get').withExactArgs('ents').resolves(raw).once();
-      storageMock.expects('set').withArgs('ents').never();
+      storageValues['isreadytopay'] = 'true';
+      storageValues['ents'] = raw;
+      manager.reset(true);
+
+      const entitlements = await manager.getEntitlements();
+      await flushPingback();
+      expect(entitlements.isReadyToPay).toBe(true);
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(0);
+      expect(setReadyToPaySpy).toHaveBeenCalledTimes(1);
+      expect(setReadyToPaySpy).toHaveBeenCalledWith(true);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
         entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
@@ -2996,11 +2876,7 @@ describes.realWin('EntitlementsManager', (env) => {
         pingbackUrl:
           ENTITLEMENTS_URL + `?encodedEntitlementsParams=${noClientTypeParams}`,
       });
-      manager.reset(true);
-      analyticsMock.expects('setReadyToPay').withExactArgs(true);
-
-      const entitlements = await manager.getEntitlements();
-      expect(entitlements.isReadyToPay).to.be.true;
+      expectGetSwgUserTokenCalled();
     });
 
     it('should retrieve a Google response from cache, rtp false', async () => {
@@ -3009,9 +2885,20 @@ describes.realWin('EntitlementsManager', (env) => {
         products: ['pub1:label1'],
         subscriptionToken: 's1',
       })['entitlements']['signedEntitlements'];
-      expectGetIsReadyToPayToBeCalled('false');
-      storageMock.expects('get').withExactArgs('ents').resolves(raw).once();
-      storageMock.expects('set').withArgs('ents').never();
+      storageValues['isreadytopay'] = 'false';
+      storageValues['ents'] = raw;
+      manager.reset(true);
+
+      const entitlements = await manager.getEntitlements();
+      await flushPingback();
+      expect(entitlements.isReadyToPay).toBe(false);
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(0);
+      expect(setReadyToPaySpy).toHaveBeenCalledTimes(1);
+      expect(setReadyToPaySpy).toHaveBeenCalledWith(false);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
         entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
@@ -3019,11 +2906,7 @@ describes.realWin('EntitlementsManager', (env) => {
         pingbackUrl:
           ENTITLEMENTS_URL + `?encodedEntitlementsParams=${noClientTypeParams}`,
       });
-      manager.reset(true);
-      analyticsMock.expects('setReadyToPay').withExactArgs(false);
-
-      const entitlements = await manager.getEntitlements();
-      expect(entitlements.isReadyToPay).to.be.false;
+      expectGetSwgUserTokenCalled();
     });
 
     it('should retrieve a non-Google response from cache', async () => {
@@ -3032,9 +2915,21 @@ describes.realWin('EntitlementsManager', (env) => {
         products: ['pub1:label1'],
         subscriptionToken: 's2',
       })['entitlements']['signedEntitlements'];
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('get').withExactArgs('ents').resolves(raw).once();
-      storageMock.expects('set').withArgs('ents').never();
+      storageValues['ents'] = raw;
+      manager.reset(true);
+
+      const entitlements = await manager.getEntitlements();
+      await flushPingback();
+      expect(manager.positiveRetries_).toBe(0); // Retries are reset.
+      expect(entitlements.enablesAny()).toBe(true);
+      expect(entitlements.enablesThis()).toBe(true);
+      expect(entitlements.getEntitlementForThis().source).toBe('pub1');
+      expect(entitlements.isReadyToPay).toBe(false);
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(0);
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectEntitlementPingback({
         entitlementSource: EntitlementSource.GOOGLE_SUBSCRIBER_ENTITLEMENT,
         entitlementResult: EntitlementResult.UNLOCKED_SUBSCRIBER,
@@ -3042,14 +2937,7 @@ describes.realWin('EntitlementsManager', (env) => {
         pingbackUrl:
           ENTITLEMENTS_URL + `?encodedEntitlementsParams=${noClientTypeParams}`,
       });
-      manager.reset(true);
-
-      const entitlements = await manager.getEntitlements();
-      expect(manager.positiveRetries_).to.equal(0); // Retries are reset.
-      expect(entitlements.enablesAny()).to.be.true;
-      expect(entitlements.enablesThis()).to.be.true;
-      expect(entitlements.getEntitlementForThis().source).to.equal('pub1');
-      expect(entitlements.isReadyToPay).to.be.false;
+      expectGetSwgUserTokenCalled();
     });
 
     it('should not accept expired response in cache', async () => {
@@ -3063,15 +2951,20 @@ describes.realWin('EntitlementsManager', (env) => {
           exp: Date.now() / 1000 - 100000, // Far back.
         }
       )['entitlements']['signedEntitlements'];
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('get').withExactArgs('ents').resolves(raw).once();
-      storageMock.expects('set').withArgs('ents').once();
-      expectNonGoogleResponse();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['ents'] = raw;
+      stubNonGoogleResponse();
 
       const entitlements = await manager.getEntitlements();
+      await flushPingback();
       // Cached response is from Google, but refresh response is from "pub1".
-      expect(entitlements.getEntitlementForThis().source).to.equal('pub1');
+      expect(entitlements.getEntitlementForThis().source).toBe('pub1');
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(1);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectNonGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should not accept response in cache for a different product', async () => {
@@ -3080,54 +2973,66 @@ describes.realWin('EntitlementsManager', (env) => {
         products: ['pub1:other'],
         subscriptionToken: 's1',
       })['entitlements']['signedEntitlements'];
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('get').withExactArgs('ents').resolves(raw).once();
-      storageMock.expects('set').withArgs('ents').once();
-      expectNonGoogleResponse();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['ents'] = raw;
+      stubNonGoogleResponse();
 
       const entitlements = await manager.getEntitlements();
+      await flushPingback();
       // Cached response is from Google, but refresh response is from "pub1".
-      expect(entitlements.getEntitlementForThis().source).to.equal('pub1');
+      expect(entitlements.getEntitlementForThis().source).toBe('pub1');
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(1);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectNonGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should not accept empty response in cache', async () => {
       const raw = entitlementsResponse({})['entitlements'][
         'signedEntitlements'
       ];
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock.expects('get').withExactArgs('ents').resolves(raw).once();
-      storageMock.expects('set').withArgs('ents').once();
-      expectNonGoogleResponse();
-      expectGetSwgUserTokenToBeCalled();
+      storageValues['ents'] = raw;
+      stubNonGoogleResponse();
 
       const entitlements = await manager.getEntitlements();
+      await flushPingback();
       // Cached response is from Google, but refresh response is from "pub1".
-      expect(entitlements.getEntitlementForThis().source).to.equal('pub1');
+      expect(entitlements.getEntitlementForThis().source).toBe('pub1');
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(1);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectNonGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should tolerate malformed cache', async () => {
       // Handle async error caused by invalid token.
-      sandbox.stub(win, 'setTimeout').callsFake((callback) => {
-        expect(callback).to.throw('Invalid token: "VeRy BroKen"');
-      });
-
-      expectGetIsReadyToPayToBeCalled(null);
-      storageMock
-        .expects('get')
-        .withExactArgs('ents')
-        .resolves('VeRy BroKen')
-        .once();
-      storageMock.expects('set').withArgs('ents').once();
-      expectNonGoogleResponse();
-      expectGetSwgUserTokenToBeCalled();
+      const setTimeoutSpy = vi
+        .spyOn(win, 'setTimeout')
+        .mockImplementation((callback) => {
+          expect(callback).toThrow('Invalid token: "VeRy BroKen"');
+        });
+      storageValues['ents'] = 'VeRy BroKen';
+      stubNonGoogleResponse();
 
       const entitlements = await manager.getEntitlements();
+      await flushPingback();
       // Cached response is from Google, but refresh response is from "pub1".
-      expect(entitlements.getEntitlementForThis().source).to.equal('pub1');
+      expect(entitlements.getEntitlementForThis().source).toBe('pub1');
 
       // Expect async error.
-      expect(win.setTimeout).to.be.calledOnce;
+      expect(setTimeoutSpy).toHaveBeenCalledTimes(1);
+      expect(getExactCalls(storageGetSpy, 'ents')).toHaveLength(1);
+      expect(
+        storageSetSpy.mock.calls.filter(([key]) => key === 'ents')
+      ).toHaveLength(1);
+      expect(fetcherSpy).toHaveBeenCalledTimes(2);
+      expectNonGoogleResponsePingback();
+      expectGetSwgUserTokenCalled(2);
     });
 
     it('should push entitlements', () => {
@@ -3136,9 +3041,10 @@ describes.realWin('EntitlementsManager', (env) => {
         products: ['pub1:label1'],
         subscriptionToken: 's1',
       })['entitlements']['signedEntitlements'];
-      storageMock.expects('set').withExactArgs('ents', raw).resolves().once();
       const res = manager.pushNextEntitlements(raw);
-      expect(res).to.be.true;
+      expect(res).toBe(true);
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith('ents', raw);
       manager.reset(true);
     });
 
@@ -3153,9 +3059,9 @@ describes.realWin('EntitlementsManager', (env) => {
           exp: Date.now() / 1000 - 10000, // Far back.
         }
       )['entitlements']['signedEntitlements'];
-      storageMock.expects('set').withArgs('ents').never();
       const res = manager.pushNextEntitlements(raw);
-      expect(res).to.be.false;
+      expect(res).toBe(false);
+      expect(storageSetSpy).not.toHaveBeenCalled();
     });
 
     it('should ignore unrelated pushed entitlements', () => {
@@ -3167,48 +3073,54 @@ describes.realWin('EntitlementsManager', (env) => {
         },
         {}
       )['entitlements']['signedEntitlements'];
-      storageMock.expects('set').withArgs('ents').never();
       const res = manager.pushNextEntitlements(raw);
-      expect(res).to.be.false;
+      expect(res).toBe(false);
+      expect(storageSetSpy).not.toHaveBeenCalled();
     });
 
     it('should ignore malformed pushed entitlements', () => {
-      storageMock.expects('set').withArgs('ents').never();
-      sandbox.stub(win, 'setTimeout').returns(1);
+      vi.spyOn(win, 'setTimeout').mockReturnValue(1);
       const res = manager.pushNextEntitlements('VeRy BroKen');
-      expect(res).to.be.false;
+      expect(res).toBe(false);
+      expect(storageSetSpy).not.toHaveBeenCalled();
     });
 
     it('should reset w/o clearing cache', () => {
-      storageMock.expects('remove').never();
       manager.reset();
+      expect(storageRemoveSpy).not.toHaveBeenCalled();
     });
 
     it('should reset and clearing cache', () => {
-      storageMock.expects('remove').withExactArgs('ents').once();
-      storageMock.expects('remove').withExactArgs('isreadytopay').once();
       manager.reset(true);
+      expect(storageRemoveSpy).toHaveBeenCalledTimes(2);
+      expect(storageRemoveSpy).toHaveBeenCalledWith('ents');
+      expect(storageRemoveSpy).toHaveBeenCalledWith('isreadytopay');
     });
 
     it('should update entitlements', async () => {
-      storageMock.expects('remove').withExactArgs('ents').once();
-      storageMock.expects('remove').withExactArgs('toast').once();
-      storageMock.expects('remove').withExactArgs('isreadytopay').atLeast(1);
-      storageMock.expects('get').withArgs('ents').resolves(null);
-      storageMock.expects('get').withArgs('isreadytopay').resolves(null);
-      storageMock
-        .expects('set')
-        .withExactArgs(StorageKeys.USER_TOKEN, 'test-token', true)
-        .once();
-      storageMock
-        .expects('set')
-        .withArgs(StorageKeys.READ_TIME, '1600389016959', false)
-        .once();
-
-      expectNoResponse();
-      expectGetSwgUserTokenToBeCalled();
+      stubNoResponse();
 
       await manager.updateEntitlements('test-token');
+      expect(getExactCalls(storageRemoveSpy, 'ents')).toHaveLength(1);
+      expect(getExactCalls(storageRemoveSpy, 'toast')).toHaveLength(1);
+      expect(
+        getExactCalls(storageRemoveSpy, 'isreadytopay').length
+      ).toBeGreaterThanOrEqual(1);
+      expect(storageGetSpy).toHaveBeenCalledWith('ents');
+      expect(storageGetSpy).toHaveBeenCalledWith('isreadytopay');
+      expect(storageSetSpy).toHaveBeenCalledTimes(2);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.USER_TOKEN,
+        'test-token',
+        true
+      );
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.READ_TIME,
+        '1600389016959',
+        false
+      );
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGetSwgUserTokenCalled();
     });
   });
 
@@ -3223,11 +3135,10 @@ describes.realWin('EntitlementsManager', (env) => {
         deps
       );
 
-      const actionFlowSpy = sandbox.spy(
-        audienceActionFlow,
-        'AudienceActionIframeFlow'
+      const actionFlowSpy = vi.mocked(
+        audienceActionFlow.AudienceActionIframeFlow
       );
-      const startSpy = sandbox.spy(
+      const startSpy = vi.spyOn(
         audienceActionFlow.AudienceActionIframeFlow.prototype,
         'start'
       );
@@ -3237,7 +3148,7 @@ describes.realWin('EntitlementsManager', (env) => {
         suppressToast: true,
       });
 
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         isClosable: true,
         action: 'TYPE_NEWSLETTER_SIGNUP',
         configurationId: 'TEST_CONFIGURATION_ID',
@@ -3248,7 +3159,7 @@ describes.realWin('EntitlementsManager', (env) => {
         onSignIn: undefined,
         preference: 'TEST_PREFERENCE',
       });
-      expect(startSpy).to.have.been.calledOnce;
+      expect(startSpy).toHaveBeenCalledTimes(1);
     });
   });
 });

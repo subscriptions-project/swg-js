@@ -32,7 +32,6 @@ const {e2e} = require('./build-system/tasks/e2e');
 const {lint} = require('./build-system/tasks/lint');
 const {publish} = require('./build-system/tasks/publish');
 const {serve} = require('./build-system/tasks/serve');
-const {unit} = require('./build-system/tasks/unit');
 
 // Gulp tasks.
 gulp.task('assets', assets);
@@ -41,7 +40,6 @@ gulp.task('changelog', changelog);
 gulp.task('publish', publish);
 gulp.task('lint', lint);
 gulp.task('check-rules', checkRules);
-gulp.task('unit', unit);
 gulp.task('watch', watch);
 gulp.task('serve', serve);
 gulp.task('clean', clean);
@@ -52,7 +50,3 @@ gulp.task('default', gulp.series(['watch', 'serve']));
 const check = gulp.series('lint', 'check-rules');
 check.description = 'Run through all checks';
 gulp.task('check', check);
-
-const presubmit = gulp.series('check', 'unit');
-presubmit.description = 'Run through all checks and tests';
-gulp.task('presubmit', presubmit);

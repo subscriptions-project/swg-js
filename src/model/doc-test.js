@@ -27,23 +27,23 @@ describes.realWin('Doc', (env) => {
   describe('constructor', () => {
     it('should create based on a window', async () => {
       const gd = new GlobalDoc(win);
-      expect(gd.getWin()).to.equal(win);
-      expect(gd.getRootNode()).to.equal(doc);
-      expect(gd.getRootElement()).to.equal(doc.documentElement);
-      expect(gd.getHead()).to.equal(doc.head);
-      expect(gd.getBody()).to.equal(doc.body);
-      expect(gd.isReady()).to.be.true;
+      expect(gd.getWin()).toBe(win);
+      expect(gd.getRootNode()).toBe(doc);
+      expect(gd.getRootElement()).toBe(doc.documentElement);
+      expect(gd.getHead()).toBe(doc.head);
+      expect(gd.getBody()).toBe(doc.body);
+      expect(gd.isReady()).toBe(true);
       await gd.whenReady();
     });
 
     it('should create based on a document', async () => {
       const gd = new GlobalDoc(doc);
-      expect(gd.getWin()).to.equal(win);
-      expect(gd.getRootNode()).to.equal(doc);
-      expect(gd.getRootElement()).to.equal(doc.documentElement);
-      expect(gd.getHead()).to.equal(doc.head);
-      expect(gd.getBody()).to.equal(doc.body);
-      expect(gd.isReady()).to.be.true;
+      expect(gd.getWin()).toBe(win);
+      expect(gd.getRootNode()).toBe(doc);
+      expect(gd.getRootElement()).toBe(doc.documentElement);
+      expect(gd.getHead()).toBe(doc.head);
+      expect(gd.getBody()).toBe(doc.body);
+      expect(gd.isReady()).toBe(true);
       await gd.whenReady();
     });
 
@@ -59,38 +59,38 @@ describes.realWin('Doc', (env) => {
         }
       };
       const gd = new GlobalDoc(doc);
-      expect(gd.getRootNode()).to.equal(doc);
-      expect(gd.getHead()).to.be.null;
-      expect(gd.getBody()).to.be.null;
-      expect(gd.isReady()).to.be.false;
+      expect(gd.getRootNode()).toBe(doc);
+      expect(gd.getHead()).toBeNull();
+      expect(gd.getBody()).toBeNull();
+      expect(gd.isReady()).toBe(false);
 
       const readyPromise = gd.whenReady();
-      expect(eventHandlers['readystatechange']).to.exist;
+      expect(eventHandlers['readystatechange']).toBeTruthy();
 
       doc.readyState = 'interactive';
       eventHandlers['readystatechange']();
       await readyPromise;
-      expect(gd.isReady()).to.be.true;
-      expect(eventHandlers['readystatechange']).to.not.exist;
+      expect(gd.isReady()).toBe(true);
+      expect(eventHandlers['readystatechange']).toBeFalsy();
     });
   });
 
   describe('resolveDoc', () => {
     it('should resolve doc from a window', () => {
       const gd = resolveDoc(win);
-      expect(gd.getWin()).to.equal(win);
-      expect(gd.getRootNode()).to.equal(doc);
+      expect(gd.getWin()).toBe(win);
+      expect(gd.getRootNode()).toBe(doc);
     });
 
     it('should resolve doc from a document', () => {
       const gd = resolveDoc(doc);
-      expect(gd.getWin()).to.equal(win);
-      expect(gd.getRootNode()).to.equal(doc);
+      expect(gd.getWin()).toBe(win);
+      expect(gd.getRootNode()).toBe(doc);
     });
 
     it('should resolve doc from a doc', () => {
       const base = new GlobalDoc(doc);
-      expect(resolveDoc(base)).to.equal(base);
+      expect(resolveDoc(base)).toBe(base);
     });
   });
 });

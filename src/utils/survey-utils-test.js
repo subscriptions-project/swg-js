@@ -162,10 +162,11 @@ TEST_SURVEYDATATRANSFERREQUEST_WITHPPS_NOVALUES.setStorePpsInLocalStorage(true);
 describes.realWin('Survey utils', (env) => {
   let deps;
   let win;
-  let eventManagerMock;
-  let storageMock;
+  let logEventSpy;
+  let storageGetSpy;
+  let storageSetSpy;
   let activityIframeView;
-  let activityIframeViewMock;
+  let activityIframeViewExecuteSpy;
   beforeEach(() => {
     deps = new MockDeps();
     win = Object.assign(
@@ -177,15 +178,18 @@ describes.realWin('Survey utils', (env) => {
       },
       {}
     );
-    sandbox.stub(deps, 'win').returns(win);
+    vi.spyOn(deps, 'win').mockReturnValue(win);
     const eventManager = new ClientEventManager(Promise.resolve());
-    eventManagerMock = sandbox.mock(eventManager);
-    sandbox.stub(deps, 'eventManager').returns(eventManager);
+    logEventSpy = vi
+      .spyOn(eventManager, 'logEvent')
+      .mockImplementation(() => {});
+    vi.spyOn(deps, 'eventManager').mockReturnValue(eventManager);
     const pageConfig = new PageConfig(productId);
     const storage = new Storage(win, pageConfig);
-    storageMock = sandbox.mock(storage);
-    sandbox.stub(deps, 'storage').returns(storage);
-    sandbox.stub(self.console, 'warn');
+    storageGetSpy = vi.spyOn(storage, 'get').mockResolvedValue(null);
+    storageSetSpy = vi.spyOn(storage, 'set').mockResolvedValue();
+    vi.spyOn(deps, 'storage').mockReturnValue(storage);
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
 
     activityIframeView = new ActivityIframeView(
       win,
@@ -193,90 +197,96 @@ describes.realWin('Survey utils', (env) => {
       '',
       {}
     );
-    activityIframeViewMock = sandbox.mock(activityIframeView);
-  });
-
-  afterEach(() => {
-    eventManagerMock.verify();
-    self.console.warn.reset();
+    activityIframeViewExecuteSpy = vi
+      .spyOn(activityIframeView, 'execute')
+      .mockImplementation(() => {});
   });
 
   describe('handleSurveyDataTransferRequest', () => {
     it(`with successful Google Analytics logging`, async () => {
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+      const successSurveyDataTransferResponse =
+        new SurveyDataTransferResponse();
+      successSurveyDataTransferResponse.setSuccess(true);
+
+      handleSurveyDataTransferRequest(
+        TEST_SURVEYDATATRANSFERREQUEST,
+        deps,
+        activityIframeView,
+        'configId',
+        CtaMode.CTA_MODE_POPUP
+      );
+      await tick(10);
+
+      expect(logEventSpy).toHaveBeenCalledTimes(4);
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        1,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        },
+        {
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_1,
+            'event_label': TEST_ANSWER_TEXT_1,
+            'survey_question': TEST_QUESTION_TEXT_1,
+            'survey_question_category': TEST_QUESTION_CATEGORY_1,
+            'survey_answer': TEST_ANSWER_TEXT_1,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_1,
+            'content_id': TEST_QUESTION_CATEGORY_1,
+            'content_group': TEST_QUESTION_TEXT_1,
+            'content_type': TEST_ANSWER_TEXT_1,
           },
-          {
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_1,
-              'event_label': TEST_ANSWER_TEXT_1,
-              'survey_question': TEST_QUESTION_TEXT_1,
-              'survey_question_category': TEST_QUESTION_CATEGORY_1,
-              'survey_answer': TEST_ANSWER_TEXT_1,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_1,
-              'content_id': TEST_QUESTION_CATEGORY_1,
-              'content_group': TEST_QUESTION_TEXT_1,
-              'content_type': TEST_ANSWER_TEXT_1,
-            },
-          }
-        )
-        .once();
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        2,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        },
+        {
+          // Rendering response for more than first survey answer choice
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_1,
+            'event_label': TEST_ANSWER_TEXT_2,
+            'survey_question': TEST_QUESTION_TEXT_1,
+            'survey_question_category': TEST_QUESTION_CATEGORY_1,
+            'survey_answer': TEST_ANSWER_TEXT_2,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_2,
+            'content_id': TEST_QUESTION_CATEGORY_1,
+            'content_group': TEST_QUESTION_TEXT_1,
+            'content_type': TEST_ANSWER_TEXT_2,
           },
-          {
-            // Rendering response for more than first survey answer choice
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_1,
-              'event_label': TEST_ANSWER_TEXT_2,
-              'survey_question': TEST_QUESTION_TEXT_1,
-              'survey_question_category': TEST_QUESTION_CATEGORY_1,
-              'survey_answer': TEST_ANSWER_TEXT_2,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_2,
-              'content_id': TEST_QUESTION_CATEGORY_1,
-              'content_group': TEST_QUESTION_TEXT_1,
-              'content_type': TEST_ANSWER_TEXT_2,
-            },
-          }
-        )
-        .once();
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        3,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        },
+        {
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_2,
+            'event_label': TEST_ANSWER_TEXT_2,
+            'survey_question': TEST_QUESTION_TEXT_2,
+            'survey_question_category': TEST_QUESTION_CATEGORY_2,
+            'survey_answer': TEST_ANSWER_TEXT_2,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_2,
+            'content_id': TEST_QUESTION_CATEGORY_2,
+            'content_group': TEST_QUESTION_TEXT_2,
+            'content_type': TEST_ANSWER_TEXT_2,
           },
-          {
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_2,
-              'event_label': TEST_ANSWER_TEXT_2,
-              'survey_question': TEST_QUESTION_TEXT_2,
-              'survey_question_category': TEST_QUESTION_CATEGORY_2,
-              'survey_answer': TEST_ANSWER_TEXT_2,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_2,
-              'content_id': TEST_QUESTION_CATEGORY_2,
-              'content_group': TEST_QUESTION_TEXT_2,
-              'content_type': TEST_ANSWER_TEXT_2,
-            },
-          }
-        )
-        .once();
-      eventManagerMock.expects('logEvent').withExactArgs(
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        4,
         {
           eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_COMPLETE,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -290,101 +300,96 @@ describes.realWin('Survey utils', (env) => {
         undefined,
         undefined
       );
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        successSurveyDataTransferResponse
+      );
+    });
+
+    it(`with successful Google Analytics logging for inline`, async () => {
       const successSurveyDataTransferResponse =
         new SurveyDataTransferResponse();
       successSurveyDataTransferResponse.setSuccess(true);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(successSurveyDataTransferResponse)
-        .once();
 
       handleSurveyDataTransferRequest(
         TEST_SURVEYDATATRANSFERREQUEST,
         deps,
         activityIframeView,
         'configId',
-        CtaMode.CTA_MODE_POPUP
+        CtaMode.CTA_MODE_INLINE
       );
       await tick(10);
 
-      activityIframeViewMock.verify();
-    });
-
-    it(`with successful Google Analytics logging for inline`, async () => {
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_INLINE},
+      expect(logEventSpy).toHaveBeenCalledTimes(4);
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        1,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_INLINE},
+        },
+        {
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_1,
+            'event_label': TEST_ANSWER_TEXT_1,
+            'survey_question': TEST_QUESTION_TEXT_1,
+            'survey_question_category': TEST_QUESTION_CATEGORY_1,
+            'survey_answer': TEST_ANSWER_TEXT_1,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_1,
+            'content_id': TEST_QUESTION_CATEGORY_1,
+            'content_group': TEST_QUESTION_TEXT_1,
+            'content_type': TEST_ANSWER_TEXT_1,
           },
-          {
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_1,
-              'event_label': TEST_ANSWER_TEXT_1,
-              'survey_question': TEST_QUESTION_TEXT_1,
-              'survey_question_category': TEST_QUESTION_CATEGORY_1,
-              'survey_answer': TEST_ANSWER_TEXT_1,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_1,
-              'content_id': TEST_QUESTION_CATEGORY_1,
-              'content_group': TEST_QUESTION_TEXT_1,
-              'content_type': TEST_ANSWER_TEXT_1,
-            },
-          }
-        )
-        .once();
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_INLINE},
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        2,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_INLINE},
+        },
+        {
+          // Rendering response for more than first survey answer choice
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_1,
+            'event_label': TEST_ANSWER_TEXT_2,
+            'survey_question': TEST_QUESTION_TEXT_1,
+            'survey_question_category': TEST_QUESTION_CATEGORY_1,
+            'survey_answer': TEST_ANSWER_TEXT_2,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_2,
+            'content_id': TEST_QUESTION_CATEGORY_1,
+            'content_group': TEST_QUESTION_TEXT_1,
+            'content_type': TEST_ANSWER_TEXT_2,
           },
-          {
-            // Rendering response for more than first survey answer choice
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_1,
-              'event_label': TEST_ANSWER_TEXT_2,
-              'survey_question': TEST_QUESTION_TEXT_1,
-              'survey_question_category': TEST_QUESTION_CATEGORY_1,
-              'survey_answer': TEST_ANSWER_TEXT_2,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_2,
-              'content_id': TEST_QUESTION_CATEGORY_1,
-              'content_group': TEST_QUESTION_TEXT_1,
-              'content_type': TEST_ANSWER_TEXT_2,
-            },
-          }
-        )
-        .once();
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_INLINE},
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        3,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_INLINE},
+        },
+        {
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_2,
+            'event_label': TEST_ANSWER_TEXT_2,
+            'survey_question': TEST_QUESTION_TEXT_2,
+            'survey_question_category': TEST_QUESTION_CATEGORY_2,
+            'survey_answer': TEST_ANSWER_TEXT_2,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_2,
+            'content_id': TEST_QUESTION_CATEGORY_2,
+            'content_group': TEST_QUESTION_TEXT_2,
+            'content_type': TEST_ANSWER_TEXT_2,
           },
-          {
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_2,
-              'event_label': TEST_ANSWER_TEXT_2,
-              'survey_question': TEST_QUESTION_TEXT_2,
-              'survey_question_category': TEST_QUESTION_CATEGORY_2,
-              'survey_answer': TEST_ANSWER_TEXT_2,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_2,
-              'content_id': TEST_QUESTION_CATEGORY_2,
-              'content_group': TEST_QUESTION_TEXT_2,
-              'content_type': TEST_ANSWER_TEXT_2,
-            },
-          }
-        )
-        .once();
-      eventManagerMock.expects('logEvent').withExactArgs(
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        4,
         {
           eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_COMPLETE,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -398,55 +403,19 @@ describes.realWin('Survey utils', (env) => {
         undefined,
         undefined
       );
-      const successSurveyDataTransferResponse =
-        new SurveyDataTransferResponse();
-      successSurveyDataTransferResponse.setSuccess(true);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(successSurveyDataTransferResponse)
-        .once();
-
-      handleSurveyDataTransferRequest(
-        TEST_SURVEYDATATRANSFERREQUEST,
-        deps,
-        activityIframeView,
-        'configId',
-        CtaMode.CTA_MODE_INLINE
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        successSurveyDataTransferResponse
       );
-      await tick(10);
-
-      activityIframeViewMock.verify();
     });
 
     it(`with failed Google Analytics logging`, async () => {
       const winWithNoGtag = Object.assign({}, win);
       delete winWithNoGtag.gtag;
-      deps.win.restore();
-      sandbox.stub(deps, 'win').returns(winWithNoGtag);
+      vi.spyOn(deps, 'win').mockReturnValue(winWithNoGtag);
       const successSurveyDataTransferResponse =
         new SurveyDataTransferResponse();
       successSurveyDataTransferResponse.setSuccess(false);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(successSurveyDataTransferResponse)
-        .once();
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: false,
-            // Called through logSwgEvent(), therefore need to create new EventParams
-            additionalParameters: createCtaModeEventParams(
-              CtaMode.CTA_MODE_POPUP
-            ),
-            configurationId: null,
-          },
-          undefined,
-          undefined
-        )
-        .once();
 
       handleSurveyDataTransferRequest(
         TEST_SURVEYDATATRANSFERREQUEST,
@@ -457,38 +426,34 @@ describes.realWin('Survey utils', (env) => {
       );
       await tick(10);
 
-      activityIframeViewMock.verify();
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        successSurveyDataTransferResponse
+      );
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          // Called through logSwgEvent(), therefore need to create new EventParams
+          additionalParameters: createCtaModeEventParams(
+            CtaMode.CTA_MODE_POPUP
+          ),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
     });
 
     it(`with failed logging for inline CTA`, async () => {
       const winWithNoGtag = Object.assign({}, win);
       delete winWithNoGtag.gtag;
-      deps.win.restore();
-      sandbox.stub(deps, 'win').returns(winWithNoGtag);
+      vi.spyOn(deps, 'win').mockReturnValue(winWithNoGtag);
       const successSurveyDataTransferResponse =
         new SurveyDataTransferResponse();
       successSurveyDataTransferResponse.setSuccess(false);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(successSurveyDataTransferResponse)
-        .once();
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: false,
-            // Called through logSwgEvent(), therefore need to create new EventParams
-            additionalParameters: createCtaModeEventParams(
-              CtaMode.CTA_MODE_INLINE
-            ),
-            configurationId: null,
-          },
-          undefined,
-          undefined
-        )
-        .once();
 
       handleSurveyDataTransferRequest(
         TEST_SURVEYDATATRANSFERREQUEST,
@@ -499,7 +464,25 @@ describes.realWin('Survey utils', (env) => {
       );
       await tick(10);
 
-      activityIframeViewMock.verify();
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        successSurveyDataTransferResponse
+      );
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          // Called through logSwgEvent(), therefore need to create new EventParams
+          additionalParameters: createCtaModeEventParams(
+            CtaMode.CTA_MODE_INLINE
+          ),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
     });
 
     it(`with successful gtm logging`, async () => {
@@ -508,82 +491,90 @@ describes.realWin('Survey utils', (env) => {
       winWithDataLayer.dataLayer = {
         push: () => {},
       };
-      deps.win.restore();
-      sandbox.stub(deps, 'win').returns(winWithDataLayer);
+      vi.spyOn(deps, 'win').mockReturnValue(winWithDataLayer);
 
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+      const successSurveyDataTransferResponse =
+        new SurveyDataTransferResponse();
+      successSurveyDataTransferResponse.setSuccess(true);
+
+      handleSurveyDataTransferRequest(
+        TEST_SURVEYDATATRANSFERREQUEST,
+        deps,
+        activityIframeView,
+        'configId',
+        CtaMode.CTA_MODE_POPUP
+      );
+      await tick(10);
+
+      expect(logEventSpy).toHaveBeenCalledTimes(4);
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        1,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        },
+        {
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_1,
+            'event_label': TEST_ANSWER_TEXT_1,
+            'survey_question': TEST_QUESTION_TEXT_1,
+            'survey_question_category': TEST_QUESTION_CATEGORY_1,
+            'survey_answer': TEST_ANSWER_TEXT_1,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_1,
+            'content_id': TEST_QUESTION_CATEGORY_1,
+            'content_group': TEST_QUESTION_TEXT_1,
+            'content_type': TEST_ANSWER_TEXT_1,
           },
-          {
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_1,
-              'event_label': TEST_ANSWER_TEXT_1,
-              'survey_question': TEST_QUESTION_TEXT_1,
-              'survey_question_category': TEST_QUESTION_CATEGORY_1,
-              'survey_answer': TEST_ANSWER_TEXT_1,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_1,
-              'content_id': TEST_QUESTION_CATEGORY_1,
-              'content_group': TEST_QUESTION_TEXT_1,
-              'content_type': TEST_ANSWER_TEXT_1,
-            },
-          }
-        )
-        .once();
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        2,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        },
+        {
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_1,
+            'event_label': TEST_ANSWER_TEXT_2,
+            'survey_question': TEST_QUESTION_TEXT_1,
+            'survey_question_category': TEST_QUESTION_CATEGORY_1,
+            'survey_answer': TEST_ANSWER_TEXT_2,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_2,
+            'content_id': TEST_QUESTION_CATEGORY_1,
+            'content_group': TEST_QUESTION_TEXT_1,
+            'content_type': TEST_ANSWER_TEXT_2,
           },
-          {
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_1,
-              'event_label': TEST_ANSWER_TEXT_2,
-              'survey_question': TEST_QUESTION_TEXT_1,
-              'survey_question_category': TEST_QUESTION_CATEGORY_1,
-              'survey_answer': TEST_ANSWER_TEXT_2,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_2,
-              'content_id': TEST_QUESTION_CATEGORY_1,
-              'content_group': TEST_QUESTION_TEXT_1,
-              'content_type': TEST_ANSWER_TEXT_2,
-            },
-          }
-        )
-        .once();
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        3,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        },
+        {
+          googleAnalyticsParameters: {
+            'event_category': TEST_QUESTION_CATEGORY_2,
+            'event_label': TEST_ANSWER_TEXT_2,
+            'survey_question': TEST_QUESTION_TEXT_2,
+            'survey_question_category': TEST_QUESTION_CATEGORY_2,
+            'survey_answer': TEST_ANSWER_TEXT_2,
+            'survey_answer_category': TEST_ANSWER_CATEGORY_2,
+            'content_id': TEST_QUESTION_CATEGORY_2,
+            'content_group': TEST_QUESTION_TEXT_2,
+            'content_type': TEST_ANSWER_TEXT_2,
           },
-          {
-            googleAnalyticsParameters: {
-              'event_category': TEST_QUESTION_CATEGORY_2,
-              'event_label': TEST_ANSWER_TEXT_2,
-              'survey_question': TEST_QUESTION_TEXT_2,
-              'survey_question_category': TEST_QUESTION_CATEGORY_2,
-              'survey_answer': TEST_ANSWER_TEXT_2,
-              'survey_answer_category': TEST_ANSWER_CATEGORY_2,
-              'content_id': TEST_QUESTION_CATEGORY_2,
-              'content_group': TEST_QUESTION_TEXT_2,
-              'content_type': TEST_ANSWER_TEXT_2,
-            },
-          }
-        )
-        .once();
-      eventManagerMock.expects('logEvent').withExactArgs(
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        4,
         {
           eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_COMPLETE,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -597,54 +588,30 @@ describes.realWin('Survey utils', (env) => {
         undefined,
         undefined
       );
-
-      const successSurveyDataTransferResponse =
-        new SurveyDataTransferResponse();
-      successSurveyDataTransferResponse.setSuccess(true);
-      activityIframeViewMock
-        .expects('execute')
-        .withExactArgs(successSurveyDataTransferResponse)
-        .once();
-
-      handleSurveyDataTransferRequest(
-        TEST_SURVEYDATATRANSFERREQUEST,
-        deps,
-        activityIframeView,
-        'configId',
-        CtaMode.CTA_MODE_POPUP
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        successSurveyDataTransferResponse
       );
-      await tick(10);
-
-      activityIframeViewMock.verify();
     });
 
     describe('onResult', () => {
-      let onResultMock;
-
       beforeEach(() => {
         const winWithNoGtag = Object.assign({}, win);
         delete winWithNoGtag.gtag;
-        deps.win.restore();
-        sandbox.stub(deps, 'win').returns(winWithNoGtag);
-      });
-
-      afterEach(async () => {
-        await tick(10);
-
-        activityIframeViewMock.verify();
-        onResultMock.verify();
+        vi.spyOn(deps, 'win').mockReturnValue(winWithNoGtag);
       });
 
       describe('successful', () => {
-        beforeEach(() => {
+        function expectSuccessfulTransfer() {
           const successSurveyDataTransferResponse =
             new SurveyDataTransferResponse();
           successSurveyDataTransferResponse.setSuccess(true);
-          activityIframeViewMock
-            .expects('execute')
-            .withExactArgs(successSurveyDataTransferResponse)
-            .once();
-          eventManagerMock.expects('logEvent').withExactArgs(
+          expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+          expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+            successSurveyDataTransferResponse
+          );
+          expect(logEventSpy).toHaveBeenCalledTimes(1);
+          expect(logEventSpy).toHaveBeenCalledWith(
             {
               eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_COMPLETE,
               eventOriginator: EventOriginator.SWG_CLIENT,
@@ -658,14 +625,10 @@ describes.realWin('Survey utils', (env) => {
             undefined,
             undefined
           );
-        });
+        }
 
         it(`with result`, async () => {
-          onResultMock = sandbox
-            .mock()
-            .withExactArgs(TEST_SURVEYONRESULTRESPONSE)
-            .resolves(true)
-            .once();
+          const onResult = vi.fn().mockResolvedValue(true);
 
           handleSurveyDataTransferRequest(
             TEST_SURVEYDATATRANSFERREQUEST,
@@ -673,23 +636,17 @@ describes.realWin('Survey utils', (env) => {
             activityIframeView,
             TEST_SURVEYONRESULTCONFIGID,
             CtaMode.CTA_MODE_UNSPECIFIED,
-            onResultMock
+            onResult
           );
+          await tick(10);
+
+          expect(onResult).toHaveBeenCalledTimes(1);
+          expect(onResult).toHaveBeenCalledWith(TEST_SURVEYONRESULTRESPONSE);
+          expectSuccessfulTransfer();
         });
 
         it(`with empty questions`, async () => {
-          onResultMock = sandbox
-            .mock()
-            .withExactArgs({
-              configurationId: TEST_SURVEYONRESULTCONFIGID,
-              data: {
-                he: null,
-                ae: [],
-                answers: [],
-              },
-            })
-            .resolves(true)
-            .once();
+          const onResult = vi.fn().mockResolvedValue(true);
 
           const request = new SurveyDataTransferRequest();
           request.setSurveyQuestionsList(null);
@@ -700,36 +657,24 @@ describes.realWin('Survey utils', (env) => {
             activityIframeView,
             TEST_SURVEYONRESULTCONFIGID,
             CtaMode.CTA_MODE_UNSPECIFIED,
-            onResultMock
+            onResult
           );
+          await tick(10);
+
+          expect(onResult).toHaveBeenCalledTimes(1);
+          expect(onResult).toHaveBeenCalledWith({
+            configurationId: TEST_SURVEYONRESULTCONFIGID,
+            data: {
+              he: null,
+              ae: [],
+              answers: [],
+            },
+          });
+          expectSuccessfulTransfer();
         });
 
         it(`with empty answers`, async () => {
-          onResultMock = sandbox
-            .mock()
-            .withExactArgs({
-              configurationId: TEST_SURVEYONRESULTCONFIGID,
-              data: {
-                he: null,
-                ae: [
-                  {
-                    le: 1,
-                    ue: 'Question Text',
-                    ce: 'Question Category',
-                    ge: [],
-                  },
-                ],
-                answers: [
-                  {
-                    questionText: 'Question Text',
-                    questionCategory: 'Question Category',
-                    surveyAnswers: [],
-                  },
-                ],
-              },
-            })
-            .resolves(true)
-            .once();
+          const onResult = vi.fn().mockResolvedValue(true);
 
           const question = new SurveyQuestion();
           question.setQuestionId(1);
@@ -746,42 +691,40 @@ describes.realWin('Survey utils', (env) => {
             activityIframeView,
             TEST_SURVEYONRESULTCONFIGID,
             CtaMode.CTA_MODE_UNSPECIFIED,
-            onResultMock
+            onResult
           );
+          await tick(10);
+
+          expect(onResult).toHaveBeenCalledTimes(1);
+          expect(onResult).toHaveBeenCalledWith({
+            configurationId: TEST_SURVEYONRESULTCONFIGID,
+            data: {
+              he: null,
+              ae: [
+                {
+                  le: 1,
+                  ue: 'Question Text',
+                  ce: 'Question Category',
+                  ge: [],
+                },
+              ],
+              answers: [
+                {
+                  questionText: 'Question Text',
+                  questionCategory: 'Question Category',
+                  surveyAnswers: [],
+                },
+              ],
+            },
+          });
+          expectSuccessfulTransfer();
         });
       });
 
       it(`with failed logging`, async () => {
-        onResultMock = sandbox
-          .mock()
-          .withExactArgs(TEST_SURVEYONRESULTRESPONSE)
-          .resolves(false)
-          .once();
-
-        eventManagerMock
-          .expects('logEvent')
-          .withExactArgs(
-            {
-              eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
-              eventOriginator: EventOriginator.SWG_CLIENT,
-              isFromUserAction: false,
-              // Called through logSwgEvent(), therefore need to create new EventParams
-              additionalParameters: createCtaModeEventParams(
-                CtaMode.CTA_MODE_UNSPECIFIED
-              ),
-              configurationId: null,
-            },
-            undefined,
-            undefined
-          )
-          .once();
-
+        const onResult = vi.fn().mockResolvedValue(false);
         const failSurveyDataTransferResponse = new SurveyDataTransferResponse();
         failSurveyDataTransferResponse.setSuccess(false);
-        activityIframeViewMock
-          .expects('execute')
-          .withExactArgs(failSurveyDataTransferResponse)
-          .once();
 
         handleSurveyDataTransferRequest(
           TEST_SURVEYDATATRANSFERREQUEST,
@@ -789,40 +732,39 @@ describes.realWin('Survey utils', (env) => {
           activityIframeView,
           TEST_SURVEYONRESULTCONFIGID,
           CtaMode.CTA_MODE_UNSPECIFIED,
-          onResultMock
+          onResult
+        );
+        await tick(10);
+
+        expect(onResult).toHaveBeenCalledTimes(1);
+        expect(onResult).toHaveBeenCalledWith(TEST_SURVEYONRESULTRESPONSE);
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            // Called through logSwgEvent(), therefore need to create new EventParams
+            additionalParameters: createCtaModeEventParams(
+              CtaMode.CTA_MODE_UNSPECIFIED
+            ),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+        expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+          failSurveyDataTransferResponse
         );
       });
 
       it(`with logging exception`, async () => {
-        onResultMock = sandbox
-          .mock()
-          .withExactArgs(TEST_SURVEYONRESULTRESPONSE)
-          .throws(new Error('Test Callback Exception'))
-          .once();
-        eventManagerMock
-          .expects('logEvent')
-          .withExactArgs(
-            {
-              eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
-              eventOriginator: EventOriginator.SWG_CLIENT,
-              isFromUserAction: false,
-              // Called through logSwgEvent(), therefore need to create new EventParams
-              additionalParameters: createCtaModeEventParams(
-                CtaMode.CTA_MODE_POPUP
-              ),
-              configurationId: null,
-            },
-            undefined,
-            undefined
-          )
-          .once();
-
+        const onResult = vi.fn(() => {
+          throw new Error('Test Callback Exception');
+        });
         const failSurveyDataTransferResponse = new SurveyDataTransferResponse();
         failSurveyDataTransferResponse.setSuccess(false);
-        activityIframeViewMock
-          .expects('execute')
-          .withExactArgs(failSurveyDataTransferResponse)
-          .once();
 
         handleSurveyDataTransferRequest(
           TEST_SURVEYDATATRANSFERREQUEST,
@@ -830,47 +772,42 @@ describes.realWin('Survey utils', (env) => {
           activityIframeView,
           TEST_SURVEYONRESULTCONFIGID,
           CtaMode.CTA_MODE_POPUP,
-          onResultMock
+          onResult
         );
-
         await tick(10);
 
-        expect(self.console.warn).to.have.been.calledWithExactly(
+        expect(onResult).toHaveBeenCalledTimes(1);
+        expect(onResult).toHaveBeenCalledWith(TEST_SURVEYONRESULTRESPONSE);
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            // Called through logSwgEvent(), therefore need to create new EventParams
+            additionalParameters: createCtaModeEventParams(
+              CtaMode.CTA_MODE_POPUP
+            ),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+        expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+          failSurveyDataTransferResponse
+        );
+        expect(self.console.warn).toHaveBeenCalledWith(
           '[swg.js] Exception in publisher provided logging callback: Error: Test Callback Exception'
         );
       });
 
       it(`with logging rejection`, async () => {
-        onResultMock = sandbox
-          .mock()
-          .withExactArgs(TEST_SURVEYONRESULTRESPONSE)
-          .rejects(new Error('Test Callback Exception'))
-          .once();
-
-        eventManagerMock
-          .expects('logEvent')
-          .withExactArgs(
-            {
-              eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
-              eventOriginator: EventOriginator.SWG_CLIENT,
-              isFromUserAction: false,
-              // Called through logSwgEvent(), therefore need to create new EventParams
-              additionalParameters: createCtaModeEventParams(
-                CtaMode.CTA_MODE_POPUP
-              ),
-              configurationId: null,
-            },
-            undefined,
-            undefined
-          )
-          .once();
-
+        const onResult = vi
+          .fn()
+          .mockRejectedValue(new Error('Test Callback Exception'));
         const failSurveyDataTransferResponse = new SurveyDataTransferResponse();
         failSurveyDataTransferResponse.setSuccess(false);
-        activityIframeViewMock
-          .expects('execute')
-          .withExactArgs(failSurveyDataTransferResponse)
-          .once();
 
         handleSurveyDataTransferRequest(
           TEST_SURVEYDATATRANSFERREQUEST,
@@ -878,43 +815,76 @@ describes.realWin('Survey utils', (env) => {
           activityIframeView,
           TEST_SURVEYONRESULTCONFIGID,
           CtaMode.CTA_MODE_POPUP,
-          onResultMock
+          onResult
         );
-
         await tick(10);
 
-        expect(self.console.warn).to.have.been.calledWithExactly(
+        expect(onResult).toHaveBeenCalledTimes(1);
+        expect(onResult).toHaveBeenCalledWith(TEST_SURVEYONRESULTRESPONSE);
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_FAILED,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            // Called through logSwgEvent(), therefore need to create new EventParams
+            additionalParameters: createCtaModeEventParams(
+              CtaMode.CTA_MODE_POPUP
+            ),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+        expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+          failSurveyDataTransferResponse
+        );
+        expect(self.console.warn).toHaveBeenCalledWith(
           '[swg.js] Exception in publisher provided logging callback: Error: Test Callback Exception'
         );
       });
     });
 
     it(`empty SurveyDataTransferRequest without onResult logging`, async () => {
-      eventManagerMock
-        .expects('logEvent')
-        .withExactArgs(
-          {
-            eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
-            eventOriginator: EventOriginator.SWG_CLIENT,
-            isFromUserAction: true,
-            additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+      const successSurveyDataTransferResponse =
+        new SurveyDataTransferResponse();
+      successSurveyDataTransferResponse.setSuccess(true);
+
+      handleSurveyDataTransferRequest(
+        TEST_EMPTY_SURVEYDATATRANSFERREQUEST,
+        deps,
+        activityIframeView,
+        'configId',
+        CtaMode.CTA_MODE_POPUP
+      );
+      await tick(10);
+
+      expect(logEventSpy).toHaveBeenCalledTimes(2);
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        1,
+        {
+          eventType: AnalyticsEvent.ACTION_SURVEY_DATA_TRANSFER,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: true,
+          additionalParameters: {ctaMode: CtaMode.CTA_MODE_POPUP},
+        },
+        {
+          googleAnalyticsParameters: {
+            'event_category': '',
+            'event_label': '',
+            'survey_question': '',
+            'survey_question_category': '',
+            'survey_answer': '',
+            'survey_answer_category': '',
+            'content_id': '',
+            'content_group': '',
+            'content_type': '',
           },
-          {
-            googleAnalyticsParameters: {
-              'event_category': '',
-              'event_label': '',
-              'survey_question': '',
-              'survey_question_category': '',
-              'survey_answer': '',
-              'survey_answer_category': '',
-              'content_id': '',
-              'content_group': '',
-              'content_type': '',
-            },
-          }
-        )
-        .once();
-      eventManagerMock.expects('logEvent').withExactArgs(
+        }
+      );
+      expect(logEventSpy).toHaveBeenNthCalledWith(
+        2,
         {
           eventType: AnalyticsEvent.EVENT_SURVEY_DATA_TRANSFER_COMPLETE,
           eventOriginator: EventOriginator.SWG_CLIENT,
@@ -928,29 +898,16 @@ describes.realWin('Survey utils', (env) => {
         undefined,
         undefined
       );
-      const successSurveyDataTransferResponse =
-        new SurveyDataTransferResponse();
-      successSurveyDataTransferResponse.setSuccess(true);
-
-      handleSurveyDataTransferRequest(
-        TEST_EMPTY_SURVEYDATATRANSFERREQUEST,
-        deps,
-        activityIframeView,
-        'configId',
-        CtaMode.CTA_MODE_POPUP
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledWith(
+        successSurveyDataTransferResponse
       );
-      await tick(10);
     });
 
     it(`with successful PPS storage in empty localStorage`, async () => {
       const newIabTaxonomyMap = {
         [Constants.PPS_AUDIENCE_TAXONOMY_KEY]: {values: ['1', '2']},
       };
-      storageMock
-        .expects('set')
-        .withExactArgs('ppstaxonomies', JSON.stringify(newIabTaxonomyMap), true)
-        .once();
-      activityIframeViewMock.expects('execute').once();
 
       handleSurveyDataTransferRequest(
         TEST_SURVEYDATATRANSFERREQUEST_WITHPPS,
@@ -961,8 +918,13 @@ describes.realWin('Survey utils', (env) => {
       );
       await tick(10);
 
-      storageMock.verify();
-      activityIframeViewMock.verify();
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        'ppstaxonomies',
+        JSON.stringify(newIabTaxonomyMap),
+        true
+      );
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
     });
 
     it(`with successful PPS storage in populated localStorage`, async () => {
@@ -974,16 +936,7 @@ describes.realWin('Survey utils', (env) => {
           values: ['1', '2', '3', '4'],
         },
       };
-      storageMock
-        .expects('get')
-        .withExactArgs('ppstaxonomies', true)
-        .resolves(JSON.stringify(existingIabTaxonomyMap))
-        .once();
-      storageMock
-        .expects('set')
-        .withExactArgs('ppstaxonomies', JSON.stringify(newIabTaxonomyMap), true)
-        .once();
-      activityIframeViewMock.expects('execute').once();
+      storageGetSpy.mockResolvedValue(JSON.stringify(existingIabTaxonomyMap));
 
       handleSurveyDataTransferRequest(
         TEST_SURVEYDATATRANSFERREQUEST_WITHPPS,
@@ -994,8 +947,15 @@ describes.realWin('Survey utils', (env) => {
       );
       await tick(10);
 
-      storageMock.verify();
-      activityIframeViewMock.verify();
+      expect(storageGetSpy).toHaveBeenCalledTimes(1);
+      expect(storageGetSpy).toHaveBeenCalledWith('ppstaxonomies', true);
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        'ppstaxonomies',
+        JSON.stringify(newIabTaxonomyMap),
+        true
+      );
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
     });
 
     it(`with successful PPS storage with no PPS ppstaxonomies but flag enabled`, async () => {
@@ -1009,7 +969,13 @@ describes.realWin('Survey utils', (env) => {
 
       await tick(10);
 
-      activityIframeViewMock.verify();
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        'ppstaxonomies',
+        JSON.stringify({[Constants.PPS_AUDIENCE_TAXONOMY_KEY]: {values: []}}),
+        true
+      );
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
     });
 
     it(`with improper existing PPS`, async () => {
@@ -1019,18 +985,9 @@ describes.realWin('Survey utils', (env) => {
       const newIabTaxonomyMap = {
         [Constants.PPS_AUDIENCE_TAXONOMY_KEY]: {values: ['1', '2']},
       };
-
-      storageMock
-        .expects('get')
-        .withExactArgs('ppstaxonomies', true)
-        .resolves(JSON.stringify(existingIabTaxonomyMapBadFormat))
-        .once();
-
-      storageMock
-        .expects('set')
-        .withExactArgs('ppstaxonomies', JSON.stringify(newIabTaxonomyMap), true)
-        .once();
-      activityIframeViewMock.expects('execute').once();
+      storageGetSpy.mockResolvedValue(
+        JSON.stringify(existingIabTaxonomyMapBadFormat)
+      );
 
       handleSurveyDataTransferRequest(
         TEST_SURVEYDATATRANSFERREQUEST_WITHPPS,
@@ -1041,8 +998,15 @@ describes.realWin('Survey utils', (env) => {
       );
       await tick(10);
 
-      storageMock.verify();
-      activityIframeViewMock.verify();
+      expect(storageGetSpy).toHaveBeenCalledTimes(1);
+      expect(storageGetSpy).toHaveBeenCalledWith('ppstaxonomies', true);
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        'ppstaxonomies',
+        JSON.stringify(newIabTaxonomyMap),
+        true
+      );
+      expect(activityIframeViewExecuteSpy).toHaveBeenCalledTimes(1);
     });
   });
 });

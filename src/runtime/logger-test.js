@@ -39,10 +39,10 @@ describes.realWin('Logger', (env) => {
     fetcher = new XhrFetcher(win);
 
     // We aren't testing event manager - this suppresses the promises.
-    sandbox
-      .stub(eventManager, 'registerEventListener')
-      .callsFake((listener) => (propensityServerListener = listener));
-    sandbox.stub(eventManager, 'logEvent').callsFake((event) => {
+    vi.spyOn(eventManager, 'registerEventListener').mockImplementation(
+      (listener) => (propensityServerListener = listener)
+    );
+    vi.spyOn(eventManager, 'logEvent').mockImplementation((event) => {
       propensityServerListener(event);
     });
 
@@ -66,9 +66,10 @@ describes.realWin('Logger', (env) => {
       let receivedEvent;
 
       beforeEach(() => {
-        sandbox
-          .stub(PropensityServer.prototype, 'sendSubscriptionState')
-          .callsFake(() => {});
+        vi.spyOn(
+          PropensityServer.prototype,
+          'sendSubscriptionState'
+        ).mockImplementation(() => {});
 
         receivedEvent = null;
         propensityServerListener = (event) => (receivedEvent = event);
@@ -77,11 +78,11 @@ describes.realWin('Logger', (env) => {
       it('subscription state is validated', () => {
         expect(() => {
           logger.sendSubscriptionState('past');
-        }).to.throw('Invalid subscription state provided');
+        }).toThrow('Invalid subscription state provided');
 
         expect(() => {
           logger.sendSubscriptionState(SubscriptionState.UNKNOWN);
-        }).to.not.throw();
+        }).not.toThrow();
       });
 
       it('productsOrSkus are required for subscribed users', () => {
@@ -92,7 +93,7 @@ describes.realWin('Logger', (env) => {
         for (const subscriptionState of subscriptionStates) {
           expect(() => {
             logger.sendSubscriptionState(subscriptionState);
-          }).to.throw(
+          }).toThrow(
             'Entitlements must be provided for users with' +
               ' active or expired subscriptions'
           );
@@ -106,7 +107,7 @@ describes.realWin('Logger', (env) => {
             SubscriptionState.SUBSCRIBER,
             productsOrSkus
           );
-        }).to.throw(/Entitlements must be an Object/);
+        }).toThrow(/Entitlements must be an Object/);
       });
 
       it('productsOrSkus for subscribed users', () => {
@@ -116,7 +117,7 @@ describes.realWin('Logger', (env) => {
         ];
         for (const subscriptionState of subscriptionStates) {
           logger.sendSubscriptionState(subscriptionState, productsOrSkus);
-          expect(receivedEvent.additionalParameters.state).to.equal(
+          expect(receivedEvent.additionalParameters.state).toBe(
             subscriptionState
           );
         }
@@ -125,28 +126,31 @@ describes.realWin('Logger', (env) => {
 
     it('should send subscription state', async () => {
       let subscriptionState = null;
-      sandbox
-        .stub(PropensityServer.prototype, 'sendSubscriptionState')
-        .callsFake((state) => (subscriptionState = state));
+      vi.spyOn(
+        PropensityServer.prototype,
+        'sendSubscriptionState'
+      ).mockImplementation((state) => (subscriptionState = state));
       logger.sendSubscriptionState(SubscriptionState.UNKNOWN);
       await logger.eventManagerPromise_;
-      expect(subscriptionState).to.equal(SubscriptionState.UNKNOWN);
+      expect(subscriptionState).toBe(SubscriptionState.UNKNOWN);
     });
 
     it('should report server errors', async () => {
       const SENT_ERR = new Error('publisher not allowlisted');
       //note that actual event manager will cause the error to be logged to the
       //console instead of being immediately thrown.
-      sandbox.stub(fetcher, 'fetch').throws(SENT_ERR);
-      eventManager.logEvent.restore();
-      sandbox.stub(eventManager, 'logEvent').callsFake((event) => {
+      vi.spyOn(fetcher, 'fetch').mockImplementation(() => {
+        throw SENT_ERR;
+      });
+      eventManager.logEvent.mockRestore();
+      vi.spyOn(eventManager, 'logEvent').mockImplementation((event) => {
         expect(() => {
           propensityServerListener(event);
-        }).to.throw(SENT_ERR);
+        }).toThrow(SENT_ERR);
       });
       logger.sendSubscriptionState(SubscriptionState.UNKNOWN);
       await logger.eventManagerPromise_;
-      expect(eventManager.logEvent).to.be.calledOnce;
+      expect(eventManager.logEvent).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -163,7 +167,7 @@ describes.realWin('Logger', (env) => {
         name: Event.IMPRESSION_PAYWALL,
       });
       await logger.eventManagerPromise_;
-      expect(receivedEvent).to.deep.equal({
+      expect(receivedEvent).toEqual({
         eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
         eventOriginator: EventOriginator.PUBLISHER_CLIENT,
         isFromUserAction: undefined,
@@ -178,7 +182,7 @@ describes.realWin('Logger', (env) => {
             logger.sendEvent({
               name: 'invalid name',
             })
-          ).to.throw('Invalid user event provided(invalid name)');
+          ).toThrow('Invalid user event provided(invalid name)');
         });
 
         it('should allow valid values', async () => {
@@ -187,7 +191,7 @@ describes.realWin('Logger', (env) => {
           logger.sendEvent({
             name: Event.IMPRESSION_PAYWALL,
           });
-          expect(receivedEvent).to.deep.equal({
+          expect(receivedEvent).toEqual({
             eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
             eventOriginator: EventOriginator.PUBLISHER_CLIENT,
             isFromUserAction: undefined,
@@ -202,7 +206,7 @@ describes.realWin('Logger', (env) => {
           logger.sendEvent({
             name: Event.IMPRESSION_OFFERS,
           });
-          expect(receivedEvent).to.deep.equal({
+          expect(receivedEvent).toEqual({
             eventType: AnalyticsEvent.IMPRESSION_OFFERS,
             eventOriginator: EventOriginator.PUBLISHER_CLIENT,
             isFromUserAction: undefined,
@@ -217,7 +221,7 @@ describes.realWin('Logger', (env) => {
               name: Event.IMPRESSION_OFFERS,
               active,
             });
-            expect(receivedEvent).to.deep.equal({
+            expect(receivedEvent).toEqual({
               eventType: AnalyticsEvent.IMPRESSION_OFFERS,
               eventOriginator: EventOriginator.PUBLISHER_CLIENT,
               isFromUserAction: active,
@@ -235,7 +239,7 @@ describes.realWin('Logger', (env) => {
                 name: Event.IMPRESSION_OFFERS,
                 active,
               })
-            ).to.throw('Event active must be a boolean');
+            ).toThrow('Event active must be a boolean');
           }
         });
 
@@ -247,7 +251,7 @@ describes.realWin('Logger', (env) => {
             data,
             active,
           });
-          expect(receivedEvent).to.deep.equal({
+          expect(receivedEvent).toEqual({
             eventType: AnalyticsEvent.IMPRESSION_OFFERS,
             eventOriginator: EventOriginator.PUBLISHER_CLIENT,
             isFromUserAction: true,
@@ -264,7 +268,7 @@ describes.realWin('Logger', (env) => {
               name: Event.IMPRESSION_OFFERS,
               data,
             })
-          ).to.throw('Event data must be an Object(all_offers)');
+          ).toThrow('Event data must be an Object(all_offers)');
         });
 
         it('should allow valid values', async () => {
@@ -273,7 +277,7 @@ describes.realWin('Logger', (env) => {
             name: Event.IMPRESSION_OFFERS,
             data,
           });
-          expect(receivedEvent).to.deep.equal({
+          expect(receivedEvent).toEqual({
             eventType: AnalyticsEvent.IMPRESSION_OFFERS,
             eventOriginator: EventOriginator.PUBLISHER_CLIENT,
             isFromUserAction: undefined,
@@ -285,7 +289,7 @@ describes.realWin('Logger', (env) => {
           logger.sendEvent({
             name: Event.IMPRESSION_OFFERS,
           });
-          expect(receivedEvent).to.deep.equal({
+          expect(receivedEvent).toEqual({
             eventType: AnalyticsEvent.IMPRESSION_OFFERS,
             eventOriginator: EventOriginator.PUBLISHER_CLIENT,
             isFromUserAction: undefined,

@@ -25,16 +25,15 @@ describes.realWin('Entitlements', () => {
   beforeEach(() => {
     entitlement = Entitlement.parseFromJson(null);
     entitlements = new Entitlements('service1', 'RaW', [], null, null);
-    sandbox.stub(self.console, 'warn');
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    self.console.warn.restore();
   });
 
   describe('enables', () => {
     it('handles falsy `product` param', () => {
-      expect(entitlement.enables(null)).to.be.false;
+      expect(entitlement.enables(null)).toBe(false);
     });
   });
 
@@ -51,28 +50,28 @@ describes.realWin('Entitlements', () => {
   describe('enablesThisWithCacheableEntitlements', () => {
     it('returns false when no entitlement is found for current product', () => {
       entitlements = createEntitlements([]);
-      expect(entitlements.enablesThisWithCacheableEntitlements()).to.be.false;
+      expect(entitlements.enablesThisWithCacheableEntitlements()).toBe(false);
     });
 
     it('returns false for entitlement with a metering source', () => {
       entitlements = createEntitlements([
         new Entitlement('google:metering', [CURRENT_PRODUCT], 'token'),
       ]);
-      expect(entitlements.enablesThisWithCacheableEntitlements()).to.be.false;
+      expect(entitlements.enablesThisWithCacheableEntitlements()).toBe(false);
     });
 
     it('returns true for entitlement with a non-metering source', () => {
       entitlements = createEntitlements([
         new Entitlement('google', [CURRENT_PRODUCT], 'token'),
       ]);
-      expect(entitlements.enablesThisWithCacheableEntitlements()).to.be.true;
+      expect(entitlements.enablesThisWithCacheableEntitlements()).toBe(true);
     });
 
     it('returns false for entitlement with a 3p dev mode token', () => {
       entitlements = createEntitlements([
         new Entitlement('pub1', [CURRENT_PRODUCT], 'GOOGLE_DEV_MODE_TOKEN'),
       ]);
-      expect(entitlements.enablesThisWithCacheableEntitlements()).to.be.false;
+      expect(entitlements.enablesThisWithCacheableEntitlements()).toBe(false);
     });
 
     it('returns false for entitlement with a 1p dev mode token', () => {
@@ -87,21 +86,21 @@ describes.realWin('Entitlements', () => {
             '"developerPayload":"","purchaseToken":"{}"}'
         ),
       ]);
-      expect(entitlements.enablesThisWithCacheableEntitlements()).to.be.false;
+      expect(entitlements.enablesThisWithCacheableEntitlements()).toBe(false);
     });
   });
 
   describe('enablesThisWithGoogleDevMode', () => {
     it('returns false when no entitlement is found for current product', () => {
       entitlements = createEntitlements([]);
-      expect(entitlements.enablesThisWithGoogleDevMode()).to.be.false;
+      expect(entitlements.enablesThisWithGoogleDevMode()).toBe(false);
     });
 
     it('returns true for entitlement with a 3p dev mode token', () => {
       entitlements = createEntitlements([
         new Entitlement('pub1', [CURRENT_PRODUCT], 'GOOGLE_DEV_MODE_TOKEN'),
       ]);
-      expect(entitlements.enablesThisWithGoogleDevMode()).to.be.true;
+      expect(entitlements.enablesThisWithGoogleDevMode()).toBe(true);
     });
 
     it('returns true for entitlement with a 1p dev mode token', () => {
@@ -116,22 +115,20 @@ describes.realWin('Entitlements', () => {
             '"developerPayload":"","purchaseToken":"{}"}'
         ),
       ]);
-      expect(entitlements.enablesThisWithGoogleDevMode()).to.be.true;
+      expect(entitlements.enablesThisWithGoogleDevMode()).toBe(true);
     });
   });
 
   describe('getEntitlementFor', () => {
     it('warns users if their article needs to define a product ID', () => {
       entitlements.getEntitlementFor(null, null);
-      expect(self.console.warn).to.have.been.calledWithExactly(
-        'SwG needs this article to define a product ID (e.g. example.com:premium). Articles can define a product ID using JSON+LD. SwG can check entitlements after this article defines a product ID.'
-      );
+      expect(self.console.warn).toHaveBeenCalledWith('SwG needs this article to define a product ID (e.g. example.com:premium). Articles can define a product ID using JSON+LD. SwG can check entitlements after this article defines a product ID.');
     });
   });
 
   describe('consume', () => {
     it('executes consume handler', () => {
-      const consumeHandlerSpy = sandbox.spy();
+      const consumeHandlerSpy = vi.fn();
       const entitlements = new Entitlements(
         '',
         '',
@@ -141,9 +138,9 @@ describes.realWin('Entitlements', () => {
         consumeHandlerSpy
       );
 
-      expect(consumeHandlerSpy).to.not.be.called;
+      expect(consumeHandlerSpy).not.toHaveBeenCalled();
       entitlements.consume();
-      expect(consumeHandlerSpy).to.be.calledOnce;
+      expect(consumeHandlerSpy).toHaveBeenCalledTimes(1);
     });
   });
 });

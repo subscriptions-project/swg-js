@@ -32,11 +32,11 @@ describes.realWin('Publisher and analytics events', () => {
     // Ensure all publisher events convert to analytics events and back.
     for (const publisherEvent of Object.values(Event)) {
       const analyticsEvent = publisherEventToAnalyticsEvent(publisherEvent);
-      expect(analyticsEvent).to.not.be.null;
-      expect(analyticsEvent).to.not.be.undefined;
+      expect(analyticsEvent).not.toBeNull();
+      expect(analyticsEvent).not.toBeUndefined();
 
       const publisherEvent2 = analyticsEventToPublisherEvent(analyticsEvent);
-      expect(publisherEvent2).to.equal(publisherEvent);
+      expect(publisherEvent2).toBe(publisherEvent);
     }
   });
 
@@ -51,7 +51,7 @@ describes.realWin('Publisher and analytics events', () => {
 
       // But all analytics events that convert to publisher events should also
       // be able to convert back.
-      expect(publisherEventToAnalyticsEvent(publisherEvent)).to.equal(
+      expect(publisherEventToAnalyticsEvent(publisherEvent)).toBe(
         analyticsEvent
       );
     }
@@ -64,9 +64,9 @@ describes.realWin('showcaseEventToAnalyticsEvents', () => {
       const converted = showcaseEventToAnalyticsEvents(
         ShowcaseEvent[publisherEvent]
       );
-      expect(converted && converted.length > 0).to.be.true;
+      expect(converted && converted.length > 0).toBe(true);
       for (let x = 0; x < converted.length; x++) {
-        expect(converted[x]).to.not.be.null;
+        expect(converted[x]).not.toBeNull();
       }
     }
   });
@@ -84,7 +84,7 @@ describes.realWin('analyticsEventToEntitlementResult', () => {
         continue;
       }
       // Each EntitlementResult should only be mapped to once
-      expect(mapped[result]).to.be.undefined;
+      expect(mapped[result]).toBeUndefined();
       mapped[result] = (mapped[result] || 0) + 1;
     }
   });
@@ -106,7 +106,7 @@ describes.realWin('analyticsEventToEntitlementResult', () => {
       if (result == EntitlementResult.UNKNOWN_ENTITLEMENT_RESULT) {
         continue;
       }
-      expect(mapped[result]).to.not.be.undefined;
+      expect(mapped[result]).not.toBeUndefined();
     }
   });
 });
@@ -117,7 +117,7 @@ describes.realWin('analyticsEventToGoogleAnalyticsEvent', () => {
     for (const key in AnalyticsEventToGoogleAnalyticsEvent) {
       const keyString = JSON.stringify(key);
       // Each event should only be mapped once
-      expect(mapped[keyString]).to.be.undefined;
+      expect(mapped[keyString]).toBeUndefined();
       mapped[keyString] = (mapped[keyString] || 0) + 1;
     }
   });
@@ -131,7 +131,7 @@ describes.realWin('analyticsEventToGoogleAnalyticsEvent', () => {
       SubscriptionSpecificAnalyticsEventToGoogleAnalyticsEvent[
         AnalyticsEvent.ACTION_PAYMENT_COMPLETE
       ];
-    expect(actual).to.be.equal(expected);
+    expect(actual).toBe(expected);
   });
 
   it('uses subscriptionFlow param correctly on "contribution"', () => {
@@ -143,7 +143,7 @@ describes.realWin('analyticsEventToGoogleAnalyticsEvent', () => {
       ContributionSpecificAnalyticsEventToGoogleAnalyticsEvent[
         AnalyticsEvent.ACTION_PAYMENT_COMPLETE
       ];
-    expect(actual).to.be.equal(expected);
+    expect(actual).toBe(expected);
   });
 
   it('should fallback to general mapping when subscriptionFlow passed in and event not specific', () => {
@@ -153,7 +153,7 @@ describes.realWin('analyticsEventToGoogleAnalyticsEvent', () => {
     );
     const expected =
       AnalyticsEventToGoogleAnalyticsEvent[AnalyticsEvent.IMPRESSION_OFFERS];
-    expect(actual).to.be.equal(expected);
+    expect(actual).toBe(expected);
   });
 
   it('should get contribution offers impressions on "contribution"', () => {
@@ -165,7 +165,7 @@ describes.realWin('analyticsEventToGoogleAnalyticsEvent', () => {
       AnalyticsEventToGoogleAnalyticsEvent[
         AnalyticsEvent.IMPRESSION_CONTRIBUTION_OFFERS
       ];
-    expect(actual).to.be.equal(expected);
+    expect(actual).toBe(expected);
   });
 
   it('returns undefined when event is falsy', () => {
@@ -174,6 +174,6 @@ describes.realWin('analyticsEventToGoogleAnalyticsEvent', () => {
       SubscriptionFlows.CONTRIBUTE
     );
     const expected = undefined;
-    expect(actual).to.be.equal(expected);
+    expect(actual).toBe(expected);
   });
 });

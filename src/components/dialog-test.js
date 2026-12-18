@@ -52,7 +52,7 @@ describes.realWin('Dialog', (env) => {
       execute: (msg) => (lastMessage = msg),
     };
 
-    sandbox.stub(self, 'requestAnimationFrame').callsFake((callback) => {
+    vi.spyOn(self, 'requestAnimationFrame').mockImplementation((callback) => {
       callback();
     });
   });
@@ -65,47 +65,54 @@ describes.realWin('Dialog', (env) => {
   describe('dialog', () => {
     beforeEach(() => {
       dialog = new Dialog(globalDoc, 'en', {height: `${documentHeight}px`});
-      graypaneStubs = sandbox.stub(dialog.graypane_);
+      graypaneStubs = {
+        attach: vi
+          .spyOn(dialog.graypane_, 'attach')
+          .mockImplementation(() => {}),
+        show: vi.spyOn(dialog.graypane_, 'show').mockImplementation(() => {}),
+        hide: vi.spyOn(dialog.graypane_, 'hide').mockImplementation(() => {}),
+        destroy: vi
+          .spyOn(dialog.graypane_, 'destroy')
+          .mockImplementation(() => {}),
+      };
     });
 
     it('should have created a friendly iframe instance', async () => {
       const iframe = dialog.getElement();
-      expect(iframe.nodeType).to.equal(1);
-      expect(iframe.nodeName).to.equal('IFRAME');
+      expect(iframe.nodeType).toBe(1);
+      expect(iframe.nodeName).toBe('IFRAME');
 
-      expect(getStyle(iframe, 'opacity')).to.equal('1');
-      expect(getStyle(iframe, 'bottom')).to.equal('0px');
-      expect(getStyle(iframe, 'display')).to.equal('block');
+      expect(getStyle(iframe, 'opacity')).toBe('1');
+      expect(getStyle(iframe, 'bottom')).toBe('0px');
+      expect(getStyle(iframe, 'display')).toBe('block');
     });
 
     it('should have created fade background with animation', async () => {
-      expect(graypaneStubs.attach).to.not.be.called;
+      expect(graypaneStubs.attach).not.toHaveBeenCalled();
       const openedDialog = await dialog.open(NO_ANIMATE);
-      expect(graypaneStubs.attach).to.be.calledOnce;
-      expect(graypaneStubs.show).to.not.be.called;
+      expect(graypaneStubs.attach).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.show).not.toHaveBeenCalled();
 
       await openedDialog.openView(view);
-      expect(graypaneStubs.show).to.be.calledOnce.calledWith(ANIMATE);
-      expect(graypaneStubs.attach).to.be.calledOnce;
-      expect(dialog.graypane_.fadeBackground_.style.zIndex).to.equal(
-        '2147483646'
-      );
+      expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.show).toHaveBeenCalledWith(ANIMATE);
+      expect(graypaneStubs.attach).toHaveBeenCalledTimes(1);
+      expect(dialog.graypane_.fadeBackground_.style.zIndex).toBe('2147483646');
     });
 
     it('should have created fade background with no animation', async () => {
       view.shouldAnimateFade = () => false;
 
-      expect(graypaneStubs.attach).to.not.be.called;
+      expect(graypaneStubs.attach).not.toHaveBeenCalled();
       const openedDialog = await dialog.open(NO_ANIMATE);
-      expect(graypaneStubs.attach).to.be.calledOnce;
-      expect(graypaneStubs.show).to.not.be.called;
+      expect(graypaneStubs.attach).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.show).not.toHaveBeenCalled();
 
       await openedDialog.openView(view);
-      expect(graypaneStubs.show).to.be.calledOnce.calledWith(NO_ANIMATE);
-      expect(graypaneStubs.attach).to.be.calledOnce;
-      expect(dialog.graypane_.fadeBackground_.style.zIndex).to.equal(
-        '2147483646'
-      );
+      expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.show).toHaveBeenCalledWith(NO_ANIMATE);
+      expect(graypaneStubs.attach).toHaveBeenCalledTimes(1);
+      expect(dialog.graypane_.fadeBackground_.style.zIndex).toBe('2147483646');
     });
 
     it('should open dialog with animation', async () => {
@@ -113,43 +120,44 @@ describes.realWin('Dialog', (env) => {
       await dialog.open();
       await dialog.animating_;
 
-      expect(getStyle(dialog.getElement(), 'transform')).to.equal(
+      expect(getStyle(dialog.getElement(), 'transform')).toBe(
         'translateY(0px)'
       );
-      expect(graypaneStubs.attach).to.be.calledOnce;
-      expect(graypaneStubs.show).to.not.be.called;
+      expect(graypaneStubs.attach).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.show).not.toHaveBeenCalled();
     });
 
     it('should open dialog as hidden', async () => {
       immediate();
       await dialog.open(HIDDEN);
 
-      expect(getStyle(dialog.getElement(), 'visibility')).to.equal('hidden');
-      expect(getStyle(dialog.getElement(), 'opacity')).to.equal('0');
+      expect(getStyle(dialog.getElement(), 'visibility')).toBe('hidden');
+      expect(getStyle(dialog.getElement(), 'opacity')).toBe('0');
       await dialog.animating_;
-      expect(graypaneStubs.attach).to.be.calledOnce;
-      expect(graypaneStubs.show).to.not.be.called;
+      expect(graypaneStubs.attach).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.show).not.toHaveBeenCalled();
     });
 
     it('should build the view', async () => {
       const openedDialog = await dialog.open();
       await openedDialog.openView(view);
-      expect(win.getComputedStyle(element)['opacity']).to.equal('1');
-      expect(win.getComputedStyle(element)['max-height']).to.equal('100%');
-      expect(win.getComputedStyle(element)['max-width']).to.equal('100%');
-      expect(win.getComputedStyle(element)['min-height']).to.equal('100%');
-      expect(win.getComputedStyle(element)['min-width']).to.equal('100%');
-      expect(win.getComputedStyle(element)['height']).to.match(/px$/g);
-      expect(win.getComputedStyle(element)['width']).to.match(/px$/g);
-      expect(graypaneStubs.show).to.be.calledOnce.calledWith(ANIMATE);
+      expect(win.getComputedStyle(element)['opacity']).toBe('1');
+      expect(win.getComputedStyle(element)['max-height']).toBe('100%');
+      expect(win.getComputedStyle(element)['max-width']).toBe('100%');
+      expect(win.getComputedStyle(element)['min-height']).toBe('100%');
+      expect(win.getComputedStyle(element)['min-width']).toBe('100%');
+      expect(win.getComputedStyle(element)['height']).toMatch(/px$/g);
+      expect(win.getComputedStyle(element)['width']).toMatch(/px$/g);
+      expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.show).toHaveBeenCalledWith(ANIMATE);
     });
 
     it('should hide the graypane when the next view does not fade the body', async () => {
       view.hasLoadingIndicator = () => false;
       const openedDialog = await dialog.open();
       await openedDialog.openView(view);
-      expect(graypaneStubs.show).to.be.calledOnce;
-      expect(graypaneStubs.hide).to.not.be.called;
+      expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.hide).not.toHaveBeenCalled();
 
       const nonFadingView = {
         ...view,
@@ -159,8 +167,9 @@ describes.realWin('Dialog', (env) => {
       };
       await openedDialog.openView(nonFadingView);
 
-      expect(graypaneStubs.show).to.be.calledOnce;
-      expect(graypaneStubs.hide).to.be.calledOnce.calledWith(ANIMATE);
+      expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.hide).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.hide).toHaveBeenCalledWith(ANIMATE);
     });
 
     it('should not hide the graypane if the previous view did not fade the body', async () => {
@@ -176,22 +185,23 @@ describes.realWin('Dialog', (env) => {
         getElement: () => doc.createElement('div'),
       });
 
-      expect(graypaneStubs.show).to.not.be.called;
-      expect(graypaneStubs.hide).to.not.be.called;
+      expect(graypaneStubs.show).not.toHaveBeenCalled();
+      expect(graypaneStubs.hide).not.toHaveBeenCalled();
     });
 
     it('should build the view and show hidden iframe', async () => {
       const openedDialog = await dialog.open(HIDDEN);
       await openedDialog.openView(view);
-      expect(win.getComputedStyle(element)['visibility']).to.equal('visible');
-      expect(win.getComputedStyle(element)['opacity']).to.equal('1');
-      expect(win.getComputedStyle(element)['max-height']).to.equal('100%');
-      expect(win.getComputedStyle(element)['max-width']).to.equal('100%');
-      expect(win.getComputedStyle(element)['min-height']).to.equal('100%');
-      expect(win.getComputedStyle(element)['min-width']).to.equal('100%');
-      expect(win.getComputedStyle(element)['height']).to.match(/px$/g);
-      expect(win.getComputedStyle(element)['width']).to.match(/px$/g);
-      expect(graypaneStubs.show).to.be.calledOnce.calledWith(ANIMATE);
+      expect(win.getComputedStyle(element)['visibility']).toBe('visible');
+      expect(win.getComputedStyle(element)['opacity']).toBe('1');
+      expect(win.getComputedStyle(element)['max-height']).toBe('100%');
+      expect(win.getComputedStyle(element)['max-width']).toBe('100%');
+      expect(win.getComputedStyle(element)['min-height']).toBe('100%');
+      expect(win.getComputedStyle(element)['min-width']).toBe('100%');
+      expect(win.getComputedStyle(element)['height']).toMatch(/px$/g);
+      expect(win.getComputedStyle(element)['width']).toMatch(/px$/g);
+      expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.show).toHaveBeenCalledWith(ANIMATE);
     });
 
     it('should resize the element', async () => {
@@ -207,17 +217,17 @@ describes.realWin('Dialog', (env) => {
         Math.round(
           parseFloat(win.getComputedStyle(dialog.getElement())['height'])
         ) + 'px';
-      expect(measuredDialogHeight).to.equal(`${expectedDialogHeight}px`);
+      expect(measuredDialogHeight).toBe(`${expectedDialogHeight}px`);
 
       // Check if correct document padding was added.
-      expect(win.document.documentElement.style.paddingBottom).to.equal(
+      expect(win.document.documentElement.style.paddingBottom).toBe(
         `${expectedDialogHeight + 20}px`
       );
     });
 
     it('should return null if passed wrong view', async () => {
       const wrongView = {};
-      expect(await dialog.resizeView(wrongView)).to.be.null;
+      expect(await dialog.resizeView(wrongView)).toBeNull();
     });
 
     it('resizes the element to expand with an animation', async () => {
@@ -227,26 +237,26 @@ describes.realWin('Dialog', (env) => {
       await dialog.open();
       await dialog.openView(view);
 
-      const setStylePropertySpy = sandbox
-        .stub(dialog.getElement().style, 'setProperty')
-        .callThrough();
+      const setStylePropertySpy = vi.spyOn(
+        dialog.getElement().style,
+        'setProperty'
+      );
 
       await dialog.resizeView(view, newHeight, ANIMATE);
 
-      expect(setStylePropertySpy).to.be.callCount(5);
+      expect(setStylePropertySpy).toHaveBeenCalledTimes(5);
       // Verify intermediate translate value was set.
-      expect(setStylePropertySpy).to.have.been.calledWith(
+      expect(setStylePropertySpy).toHaveBeenCalledWith(
         'transform',
-        'translateY(10px)'
+        'translateY(10px)',
+        'important'
       );
-      expect(getStyle(dialog.getElement(), 'transform')).to.equal(
+      expect(getStyle(dialog.getElement(), 'transform')).toBe(
         'translateY(0px)'
       );
-      expect(getStyle(dialog.getElement(), 'height')).to.equal(
-        `${newHeight}px`
-      );
+      expect(getStyle(dialog.getElement(), 'height')).toBe(`${newHeight}px`);
       // Check if correct document padding was added.
-      expect(win.document.documentElement.style.paddingBottom).to.equal(
+      expect(win.document.documentElement.style.paddingBottom).toBe(
         `${newHeight + 20}px`
       );
     });
@@ -258,26 +268,26 @@ describes.realWin('Dialog', (env) => {
       await dialog.open();
       await dialog.openView(view);
 
-      const setStylePropertySpy = sandbox
-        .stub(dialog.getElement().style, 'setProperty')
-        .callThrough();
+      const setStylePropertySpy = vi.spyOn(
+        dialog.getElement().style,
+        'setProperty'
+      );
 
       await dialog.resizeView(view, newHeight, ANIMATE);
 
-      expect(setStylePropertySpy).to.be.callCount(5);
+      expect(setStylePropertySpy).toHaveBeenCalledTimes(5);
       // Verify intermediate translate value was set.
-      expect(setStylePropertySpy).to.have.been.calledWith(
+      expect(setStylePropertySpy).toHaveBeenCalledWith(
         'transform',
-        'translateY(10px)'
+        'translateY(10px)',
+        'important'
       );
-      expect(getStyle(dialog.getElement(), 'transform')).to.equal(
+      expect(getStyle(dialog.getElement(), 'transform')).toBe(
         'translateY(0px)'
       );
-      expect(getStyle(dialog.getElement(), 'height')).to.equal(
-        `${newHeight}px`
-      );
+      expect(getStyle(dialog.getElement(), 'height')).toBe(`${newHeight}px`);
       // Check if correct document padding was added.
-      expect(win.document.documentElement.style.paddingBottom).to.equal(
+      expect(win.document.documentElement.style.paddingBottom).toBe(
         `${newHeight + 20}px`
       );
     });
@@ -290,17 +300,16 @@ describes.realWin('Dialog', (env) => {
       await dialog.open();
       await dialog.openView(view);
 
-      const setStylePropertySpy = sandbox
-        .stub(dialog.getElement().style, 'setProperty')
-        .callThrough();
+      const setStylePropertySpy = vi.spyOn(
+        dialog.getElement().style,
+        'setProperty'
+      );
 
       dialog.resizeView(view, newHeight1, ANIMATE);
       await dialog.resizeView(view, newHeight2, ANIMATE);
 
-      expect(setStylePropertySpy).to.be.callCount(5);
-      expect(getStyle(dialog.getElement(), 'height')).to.equal(
-        `${newHeight2}px`
-      );
+      expect(setStylePropertySpy).toHaveBeenCalledTimes(5);
+      expect(getStyle(dialog.getElement(), 'height')).toBe(`${newHeight2}px`);
     });
 
     it('cancels stale collapse animations', async () => {
@@ -311,110 +320,111 @@ describes.realWin('Dialog', (env) => {
       await dialog.open();
       await dialog.openView(view);
 
-      const setStylePropertySpy = sandbox
-        .stub(dialog.getElement().style, 'setProperty')
-        .callThrough();
+      const setStylePropertySpy = vi.spyOn(
+        dialog.getElement().style,
+        'setProperty'
+      );
 
       dialog.resizeView(view, newHeight1, ANIMATE);
       await dialog.resizeView(view, newHeight2, ANIMATE);
 
-      expect(setStylePropertySpy).to.be.callCount(5);
-      expect(getStyle(dialog.getElement(), 'height')).to.equal(
-        `${newHeight2}px`
-      );
+      expect(setStylePropertySpy).toHaveBeenCalledTimes(5);
+      expect(getStyle(dialog.getElement(), 'height')).toBe(`${newHeight2}px`);
     });
 
     it('should open the dialog', async () => {
       const openedDialog = await dialog.open();
-      expect(openedDialog.getContainer().tagName).to.equal('SWG-CONTAINER');
+      expect(openedDialog.getContainer().tagName).toBe('SWG-CONTAINER');
 
       // Should have top level friendly iframe created.
       const iframe = openedDialog.getElement();
-      expect(iframe.getAttribute('src')).to.equal('about:blank');
-      expect(iframe.nodeName).to.equal('IFRAME');
+      expect(iframe.getAttribute('src')).toBe('about:blank');
+      expect(iframe.nodeName).toBe('IFRAME');
 
       // Should have document loaded.
       const iframeDoc = openedDialog.getIframe().getDocument();
-      expect(iframeDoc.nodeType).to.equal(9);
-      expect(iframeDoc.nodeName).to.equal('#document');
+      expect(iframeDoc.nodeType).toBe(9);
+      expect(iframeDoc.nodeName).toBe('#document');
 
       // Should have container created.
       const container = openedDialog.getContainer();
-      expect(container.nodeType).to.equal(1);
-      expect(container.nodeName).to.equal('SWG-CONTAINER');
+      expect(container.nodeType).toBe(1);
+      expect(container.nodeName).toBe('SWG-CONTAINER');
     });
 
     it('focuses the iframe contents after dialog is opened', async () => {
       immediate();
       await dialog.open();
-      expect(doc.activeElement).to.equal(dialog.getElement());
+      expect(doc.activeElement).toBe(dialog.getElement());
     });
 
     it('should throw if container is missing', async () => {
-      expect(() => dialog.getContainer()).to.throw('not opened yet');
+      expect(() => dialog.getContainer()).toThrow('not opened yet');
     });
 
     it('should remove the dialog', async () => {
       const openedDialog = await dialog.open();
-      expect(openedDialog.getContainer().tagName).to.equal('SWG-CONTAINER');
+      expect(openedDialog.getContainer().tagName).toBe('SWG-CONTAINER');
 
       // Should have top level friendly iframe created.
       const iframe = openedDialog.getElement();
-      expect(iframe.getAttribute('src')).to.equal('about:blank');
-      expect(iframe.nodeName).to.equal('IFRAME');
-      expect(doc.querySelector('iframe')).to.equal(iframe);
-      expect(openedDialog.getIframe().isConnected()).to.equal(true);
+      expect(iframe.getAttribute('src')).toBe('about:blank');
+      expect(iframe.nodeName).toBe('IFRAME');
+      expect(doc.querySelector('iframe')).toBe(iframe);
+      expect(openedDialog.getIframe().isConnected()).toBe(true);
 
       // Remove the element from the dom.
       await dialog.close(NO_ANIMATE);
 
-      expect(doc.querySelector('iframe')).to.be.null;
-      expect(openedDialog.getIframe().isConnected()).to.equal(false);
+      expect(doc.querySelector('iframe')).toBeNull();
+      expect(openedDialog.getIframe().isConnected()).toBe(false);
 
       // Check if document padding was removed.
-      expect(win.document.documentElement.style.paddingBottom).to.equal('');
-      expect(graypaneStubs.destroy).to.be.calledOnce;
-      expect(graypaneStubs.hide).to.not.be.called;
+      expect(win.document.documentElement.style.paddingBottom).toBe('');
+      expect(graypaneStubs.destroy).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.hide).not.toHaveBeenCalled();
     });
 
     it('should remove the dialog with animation', async () => {
       immediate();
 
-      const setStylePropertySpy = sandbox
-        .stub(dialog.getElement().style, 'setProperty')
-        .callThrough();
+      const setStylePropertySpy = vi.spyOn(
+        dialog.getElement().style,
+        'setProperty'
+      );
 
       await dialog.open();
       await dialog.close(ANIMATE);
 
-      expect(win.document.documentElement.contains(dialog.getElement())).to.be
-        .false;
+      expect(win.document.documentElement.contains(dialog.getElement())).toBe(
+        false
+      );
       // Check if document padding was removed.
-      expect(win.document.documentElement.style.paddingBottom).to.equal('');
-      expect(graypaneStubs.destroy).to.be.calledOnce;
-      expect(graypaneStubs.hide).to.be.calledOnce.calledWith(ANIMATE);
+      expect(win.document.documentElement.style.paddingBottom).toBe('');
+      expect(graypaneStubs.destroy).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.hide).toHaveBeenCalledTimes(1);
+      expect(graypaneStubs.hide).toHaveBeenCalledWith(ANIMATE);
 
-      expect(setStylePropertySpy).to.have.been.calledWith(
+      expect(setStylePropertySpy).toHaveBeenCalledWith(
         'transform',
-        'translateY(100%)'
+        'translateY(100%)',
+        'important'
       );
     });
 
     it('throws if iframe already connected', async () => {
       immediate();
-      sandbox.stub(dialog.iframe_, 'isConnected').returns(true);
-      await expect(dialog.open()).to.eventually.be.rejectedWith(
-        'already opened'
-      );
+      vi.spyOn(dialog.iframe_, 'isConnected').mockReturnValue(true);
+      await expect(dialog.open()).rejects.toThrow('already opened');
     });
 
     it('should have Loading view element added', async () => {
       const openedDialog = await dialog.open();
       const iframeDoc = openedDialog.getIframe().getDocument();
       const loadingView = iframeDoc.querySelector('swg-loading');
-      expect(loadingView.nodeName).to.equal('SWG-LOADING');
+      expect(loadingView.nodeName).toBe('SWG-LOADING');
 
-      expect(loadingView.children.length).to.equal(1);
+      expect(loadingView.children.length).toBe(1);
     });
 
     it('omits centered-on-desktop on LoadingView by default', async () => {
@@ -423,7 +433,9 @@ describes.realWin('Dialog', (env) => {
         .getIframe()
         .getDocument()
         .querySelector('swg-loading-container');
-      expect(loadingContainer).to.not.have.class('centered-on-desktop');
+      expect(loadingContainer.classList.contains('centered-on-desktop')).toBe(
+        false
+      );
     });
 
     it('should display loading view', async () => {
@@ -439,8 +451,8 @@ describes.realWin('Dialog', (env) => {
       view.hasLoadingIndicator = () => true;
 
       await openedDialog.openView(view);
-      expect(styleDuringInit).to.equal('');
-      expect(loadingContainer.getAttribute('style')).to.equal(
+      expect(styleDuringInit).toBe('');
+      expect(loadingContainer.getAttribute('style')).toBe(
         'display: none !important;'
       );
     });
@@ -468,7 +480,7 @@ describes.realWin('Dialog', (env) => {
       };
 
       await openedDialog.openView(view2);
-      expect(styleDuringInit).to.equal('display: none !important;');
+      expect(styleDuringInit).toBe('display: none !important;');
     });
 
     describe('fade background experiment disabled', () => {
@@ -493,12 +505,16 @@ describes.realWin('Dialog', (env) => {
         await openedDialog.openView(view);
         doc.body.addEventListener('click', clickFun);
         // This class is added when the screen is opened.
-        expect(doc.documentElement).to.have.class('swg-disable-scroll');
+        expect(
+          doc.documentElement.classList.contains('swg-disable-scroll')
+        ).toBe(true);
 
         el.click();
 
-        expect(doc.documentElement).to.have.class('swg-disable-scroll');
-        expect(wasClicked).to.be.true;
+        expect(
+          doc.documentElement.classList.contains('swg-disable-scroll')
+        ).toBe(true);
+        expect(wasClicked).toBe(true);
       });
 
       it('should not suppress click events or close window when false', async () => {
@@ -518,12 +534,16 @@ describes.realWin('Dialog', (env) => {
         await openedDialog.openView(view);
         doc.body.addEventListener('click', clickFun);
         // This class is added when the screen is opened.
-        expect(doc.documentElement).to.have.class('swg-disable-scroll');
+        expect(
+          doc.documentElement.classList.contains('swg-disable-scroll')
+        ).toBe(true);
 
         el.click();
 
-        expect(doc.documentElement).to.have.class('swg-disable-scroll');
-        expect(wasClicked).to.be.true;
+        expect(
+          doc.documentElement.classList.contains('swg-disable-scroll')
+        ).toBe(true);
+        expect(wasClicked).toBe(true);
       });
     });
 
@@ -553,7 +573,7 @@ describes.realWin('Dialog', (env) => {
         doc.body.addEventListener('click', clickFun);
         el.click();
 
-        expect(wasClicked).to.be.true;
+        expect(wasClicked).toBe(true);
       });
 
       it('should suppress event bubbling if not closable', async () => {
@@ -575,7 +595,7 @@ describes.realWin('Dialog', (env) => {
         doc.body.addEventListener('click', clickFun);
         el.click();
 
-        expect(wasClicked).to.be.false;
+        expect(wasClicked).toBe(false);
       });
 
       it('should suppress event bubbling if closable', async () => {
@@ -597,7 +617,7 @@ describes.realWin('Dialog', (env) => {
         doc.body.addEventListener('click', clickFun);
         el.click();
 
-        expect(wasClicked).to.be.false;
+        expect(wasClicked).toBe(false);
       });
 
       it('respects not closable', async () => {
@@ -613,11 +633,11 @@ describes.realWin('Dialog', (env) => {
         const openedDialog = await dialog.open(NO_ANIMATE);
         await openedDialog.openView(view);
         // This class is added when the screen is opened.
-        expect(lastMessage).to.equal(null);
+        expect(lastMessage).toBe(null);
 
         el.click();
 
-        expect(lastMessage).to.equal(null);
+        expect(lastMessage).toBe(null);
       });
 
       it('respects closable', async () => {
@@ -634,14 +654,14 @@ describes.realWin('Dialog', (env) => {
         const openedDialog = await dialog.open(NO_ANIMATE);
         await openedDialog.openView(view);
 
-        expect(lastMessage).to.equal(null);
+        expect(lastMessage).toBe(null);
 
         await el.click();
 
         //swg-js is expected to post a message of CloseWindowRequest to activity
         //port.  Boq listens for the message and then clicks the close button so
         //it can handle logging.
-        expect(lastMessage).to.deep.equal(new CloseWindowRequest());
+        expect(lastMessage).toEqual(new CloseWindowRequest());
       });
 
       it('respects closable with domain', async () => {
@@ -659,14 +679,14 @@ describes.realWin('Dialog', (env) => {
         const openedDialog = await dialog.open(NO_ANIMATE);
         await openedDialog.openView(view);
 
-        expect(lastMessage).to.equal(null);
+        expect(lastMessage).toBe(null);
 
         await el.click();
 
         //swg-js is expected to post a message of CloseWindowRequest to activity
         //port.  Boq listens for the message and then clicks the close button so
         //it can handle logging.
-        expect(lastMessage).to.deep.equal(new CloseWindowRequest());
+        expect(lastMessage).toEqual(new CloseWindowRequest());
 
         element.src = null;
       });
@@ -685,7 +705,9 @@ describes.realWin('Dialog', (env) => {
           await dialog.open();
           view.shouldDisableBodyScrolling = () => true;
           await dialog.openView(view);
-          expect(doc.documentElement).to.have.class('swg-disable-scroll');
+          expect(
+            doc.documentElement.classList.contains('swg-disable-scroll')
+          ).toBe(true);
         });
 
         it('does not add swg-disable-scroll otherwise', async () => {
@@ -699,7 +721,9 @@ describes.realWin('Dialog', (env) => {
           await dialog.open();
           view.shouldDisableBodyScrolling = () => false;
           await dialog.openView(view);
-          expect(doc.documentElement).not.to.have.class('swg-disable-scroll');
+          expect(
+            doc.documentElement.classList.contains('swg-disable-scroll')
+          ).toBe(false);
         });
       });
 
@@ -715,9 +739,13 @@ describes.realWin('Dialog', (env) => {
           await dialog.open();
           view.shouldDisableBodyScrolling = () => true;
           await dialog.openView(view);
-          expect(doc.documentElement).to.have.class('swg-disable-scroll');
+          expect(
+            doc.documentElement.classList.contains('swg-disable-scroll')
+          ).toBe(true);
           await dialog.close();
-          expect(doc.documentElement).not.to.have.class('swg-disable-scroll');
+          expect(
+            doc.documentElement.classList.contains('swg-disable-scroll')
+          ).toBe(false);
         });
       });
     });
@@ -751,7 +779,7 @@ describes.realWin('Dialog', (env) => {
           parseFloat(win.getComputedStyle(dialog.getElement())['height'])
         ) + 'px';
       const expectedDialogHeight = viewportHeight * MAX_ALLOWED_HEIGHT_RATIO;
-      expect(measuredDialogHeight).to.equal(`${expectedDialogHeight}px`);
+      expect(measuredDialogHeight).toBe(`${expectedDialogHeight}px`);
     });
   });
 
@@ -768,8 +796,8 @@ describes.realWin('Dialog', (env) => {
 
     it('creates iframe with swg-wide-dialog class', async () => {
       const iframe = dialog.getElement();
-      expect(iframe).to.have.class('swg-dialog');
-      expect(iframe).to.have.class('swg-wide-dialog');
+      expect(iframe.classList.contains('swg-dialog')).toBe(true);
+      expect(iframe.classList.contains('swg-wide-dialog')).toBe(true);
     });
   });
 
@@ -788,23 +816,23 @@ describes.realWin('Dialog', (env) => {
 
     it('creates iframe with the iframe css class override', async () => {
       const iframe = dialog.getElement();
-      expect(iframe).to.have.class(iframeCssClassOverride);
-      expect(iframe).to.not.have.class('swg-dialog');
+      expect(iframe.classList.contains(iframeCssClassOverride)).toBe(true);
+      expect(iframe.classList.contains('swg-dialog')).toBe(false);
     });
   });
 
   /** @param {!HTMLIFrameElement} iframe */
   function expectPositionBottom(iframe) {
-    expect(getStyle(iframe, 'top')).to.equal('auto');
-    expect(getStyle(iframe, 'bottom')).to.equal('0px');
-    expect(getStyle(iframe, 'transform')).to.equal('translateY(0px)');
+    expect(getStyle(iframe, 'top')).toBe('auto');
+    expect(getStyle(iframe, 'bottom')).toBe('0px');
+    expect(getStyle(iframe, 'transform')).toBe('translateY(0px)');
   }
 
   /** @param {!HTMLIFrameElement} iframe */
   function expectPositionCenter(iframe) {
-    expect(getStyle(iframe, 'top')).to.equal('50%');
-    expect(getStyle(iframe, 'bottom')).to.equal('0px');
-    expect(getStyle(iframe, 'transform')).to.equal('translateY(-50%)');
+    expect(getStyle(iframe, 'top')).toBe('50%');
+    expect(getStyle(iframe, 'bottom')).toBe('0px');
+    expect(getStyle(iframe, 'transform')).toBe('translateY(-50%)');
   }
 
   describe('dialog with isCenterPositioned=true on non-desktop', () => {
@@ -812,7 +840,7 @@ describes.realWin('Dialog', (env) => {
 
     beforeEach(() => {
       matchMedia = new FakeMediaMatcher(/* matches */ false);
-      sandbox.stub(win, 'matchMedia').returns(matchMedia);
+      vi.spyOn(win, 'matchMedia').mockReturnValue(matchMedia);
 
       dialog = new Dialog(
         globalDoc,
@@ -835,7 +863,7 @@ describes.realWin('Dialog', (env) => {
       immediate();
       await dialog.open();
       await dialog.animating_;
-      expect(matchMedia.hasListeners()).to.be.true;
+      expect(matchMedia.hasListeners()).toBe(true);
 
       matchMedia.toggleMatches();
       matchMedia.triggerListeners();
@@ -849,7 +877,7 @@ describes.realWin('Dialog', (env) => {
       await dialog.animating_;
       await dialog.close(false);
 
-      expect(matchMedia.hasListeners()).to.be.false;
+      expect(matchMedia.hasListeners()).toBe(false);
     });
 
     it('does not add centered-on-desktop class to the LoadingView', async () => {
@@ -859,7 +887,9 @@ describes.realWin('Dialog', (env) => {
         .getIframe()
         .getDocument()
         .querySelector('swg-loading-container');
-      expect(loadingContainer).not.to.have.class('centered-on-desktop');
+      expect(loadingContainer.classList.contains('centered-on-desktop')).toBe(
+        false
+      );
     });
 
     it('adds padding-bottom to document root on resize', async () => {
@@ -870,7 +900,7 @@ describes.realWin('Dialog', (env) => {
       const newHeight = 110;
       await dialog.resizeView(view, newHeight, ANIMATE);
 
-      expect(win.document.documentElement.style.paddingBottom).to.equal(
+      expect(win.document.documentElement.style.paddingBottom).toBe(
         `${newHeight + 20}px`
       );
     });
@@ -881,7 +911,7 @@ describes.realWin('Dialog', (env) => {
 
     beforeEach(() => {
       matchMedia = new FakeMediaMatcher(/* matches */ true);
-      sandbox.stub(win, 'matchMedia').returns(matchMedia);
+      vi.spyOn(win, 'matchMedia').mockReturnValue(matchMedia);
 
       dialog = new Dialog(
         globalDoc,
@@ -903,7 +933,7 @@ describes.realWin('Dialog', (env) => {
     it('repositions to bottom after window resizes to no longer match mediaQuery', async () => {
       await dialog.open();
       await dialog.animating_;
-      expect(matchMedia.hasListeners()).to.be.true;
+      expect(matchMedia.hasListeners()).toBe(true);
 
       matchMedia.toggleMatches();
       matchMedia.triggerListeners();
@@ -916,7 +946,7 @@ describes.realWin('Dialog', (env) => {
       await dialog.animating_;
       await dialog.close(false);
 
-      expect(matchMedia.hasListeners()).to.be.false;
+      expect(matchMedia.hasListeners()).toBe(false);
     });
 
     it('adds centered-on-desktop class to the LoadingView', async () => {
@@ -925,23 +955,27 @@ describes.realWin('Dialog', (env) => {
         .getIframe()
         .getDocument()
         .querySelector('swg-loading-container');
-      expect(loadingContainer).to.have.class('centered-on-desktop');
+      expect(loadingContainer.classList.contains('centered-on-desktop')).toBe(
+        true
+      );
     });
 
     it('stays vertically centered during expand animation', async () => {
       await dialog.open();
       await dialog.openView(view);
 
-      const setStylePropertySpy = sandbox
-        .stub(dialog.getElement().style, 'setProperty')
-        .callThrough();
+      const setStylePropertySpy = vi.spyOn(
+        dialog.getElement().style,
+        'setProperty'
+      );
 
       await dialog.resizeView(view, 110, ANIMATE);
 
       // Verify intermediate translateY for bottom dialog is not set.
-      expect(setStylePropertySpy).to.not.have.been.calledWith(
+      expect(setStylePropertySpy).not.toHaveBeenCalledWith(
         'transform',
-        'translateY(10px)'
+        'translateY(10px)',
+        'important'
       );
     });
 
@@ -953,23 +987,25 @@ describes.realWin('Dialog', (env) => {
 
       const iframe = dialog.getElement();
       expectPositionCenter(iframe);
-      expect(getStyle(iframe, 'height')).to.equal(`${newHeight}px`);
+      expect(getStyle(iframe, 'height')).toBe(`${newHeight}px`);
     });
 
     it('stays vertically centered during collapse animation', async () => {
       await dialog.open();
       await dialog.openView(view);
 
-      const setStylePropertySpy = sandbox
-        .stub(dialog.getElement().style, 'setProperty')
-        .callThrough();
+      const setStylePropertySpy = vi.spyOn(
+        dialog.getElement().style,
+        'setProperty'
+      );
 
       await dialog.resizeView(view, 90, ANIMATE);
 
       // Verify intermediate translateY for bottom dialog is not set.
-      expect(setStylePropertySpy).to.not.have.been.calledWith(
+      expect(setStylePropertySpy).not.toHaveBeenCalledWith(
         'transform',
-        'translateY(10px)'
+        'translateY(10px)',
+        'important'
       );
     });
 
@@ -981,7 +1017,7 @@ describes.realWin('Dialog', (env) => {
 
       const iframe = dialog.getElement();
       expectPositionCenter(iframe);
-      expect(getStyle(iframe, 'height')).to.equal(`${newHeight}px`);
+      expect(getStyle(iframe, 'height')).toBe(`${newHeight}px`);
     });
 
     it('does not add padding-bottom to document root on resize', async () => {
@@ -991,20 +1027,25 @@ describes.realWin('Dialog', (env) => {
       const newHeight = 110;
       await dialog.resizeView(view, newHeight, ANIMATE);
 
-      expect(win.document.documentElement.style.paddingBottom).to.equal('');
+      expect(win.document.documentElement.style.paddingBottom).toBe('');
     });
 
     it('closes the dialog with a fade out animation', async () => {
       immediate();
 
-      const setStylePropertySpy = sandbox
-        .stub(dialog.getElement().style, 'setProperty')
-        .callThrough();
+      const setStylePropertySpy = vi.spyOn(
+        dialog.getElement().style,
+        'setProperty'
+      );
 
       await dialog.open();
       await dialog.close(ANIMATE);
 
-      expect(setStylePropertySpy).to.have.been.calledWith('opacity', '0');
+      expect(setStylePropertySpy).toHaveBeenCalledWith(
+        'opacity',
+        '0',
+        'important'
+      );
     });
   });
 });

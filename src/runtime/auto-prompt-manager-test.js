@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import * as audienceActionFlow from './audience-action-flow';
 import {AnalyticsEvent, EventOriginator} from '../proto/api_messages';
 import {AutoPromptConfig} from '../model/auto-prompt-config';
 import {AutoPromptManager} from './auto-prompt-manager';
@@ -32,14 +33,8 @@ import {Storage} from './storage';
 import {StorageKeys} from '../utils/constants';
 import {XhrFetcher} from './fetcher';
 import {getTimestamps} from '../utils/cta-utils';
-import {vi} from 'vitest';
-import sinon from 'sinon';
 
-const audienceActionFlow = vi.hoisted(() => ({}));
-vi.mock('./audience-action-flow', async (importOriginal) => {
-  const {createStubbableModule} = await import('../../test/stubbable-module');
-  return createStubbableModule(await importOriginal(), audienceActionFlow);
-});
+vi.mock('./audience-action-flow', {spy: true});
 
 const CURRENT_TIME = 1615416442; // GMT: Wednesday, March 10, 2021 10:47:22 PM
 const TWO_WEEKS_IN_MILLIS = 2 * 604800000;
@@ -73,7 +68,6 @@ const SUBSCRIPTION_INTERVENTION = {
 describes.realWin('AutoPromptManager', (env) => {
   let autoPromptManager;
   let win;
-  let winMock;
   let deps;
   let doc;
   let pageConfig;
@@ -82,11 +76,14 @@ describes.realWin('AutoPromptManager', (env) => {
   let eventManagerCallback;
   let entitlementsManager;
   let logEventSpy;
-  let entitlementsManagerMock;
+  let getEntitlementsSpy;
+  let getArticleSpy;
   let clientConfigManager;
-  let clientConfigManagerMock;
-  let storageMock;
-  let miniPromptApiMock;
+  let getClientConfigSpy;
+  let getAutoPromptConfigSpy;
+  let storageGetSpy;
+  let storageSetSpy;
+  let miniPromptCreateSpy;
   let actionFlowSpy;
   let startSpy;
   let runtime;
@@ -98,32 +95,33 @@ describes.realWin('AutoPromptManager', (env) => {
   beforeEach(() => {
     deps = new MockDeps();
 
-    sandbox.useFakeTimers(CURRENT_TIME);
+    vi.useFakeTimers();
+    vi.setSystemTime(CURRENT_TIME);
     win = Object.assign(env.win, {
       gtag: () => {},
       ga: () => {},
       dataLayer: {push: () => {}},
     });
     win.setTimeout = (callback) => callback();
-    winMock = sandbox.mock(win);
-    sandbox.stub(deps, 'win').returns(win);
+    vi.spyOn(deps, 'win').mockReturnValue(win);
 
     doc = new GlobalDoc(win);
-    sandbox.stub(deps, 'doc').returns(doc);
+    vi.spyOn(deps, 'doc').mockReturnValue(doc);
 
     pageConfig = new PageConfig(productId);
-    sandbox.stub(deps, 'pageConfig').returns(pageConfig);
+    vi.spyOn(deps, 'pageConfig').mockReturnValue(pageConfig);
 
     eventManager = new ClientEventManager(new Promise(() => {}));
-    sandbox.stub(deps, 'eventManager').returns(eventManager);
-    sandbox
-      .stub(eventManager, 'registerEventListener')
-      .callsFake((callback) => (eventManagerCallback = callback));
-    logEventSpy = sandbox.spy(eventManager, 'logEvent');
+    vi.spyOn(deps, 'eventManager').mockReturnValue(eventManager);
+    vi.spyOn(eventManager, 'registerEventListener').mockImplementation(
+      (callback) => (eventManagerCallback = callback)
+    );
+    logEventSpy = vi.spyOn(eventManager, 'logEvent');
 
     const storage = new Storage(win, pageConfig);
-    storageMock = sandbox.mock(storage);
-    sandbox.stub(deps, 'storage').returns(storage);
+    storageGetSpy = vi.spyOn(storage, 'get').mockResolvedValue(null);
+    storageSetSpy = vi.spyOn(storage, 'set').mockResolvedValue(null);
+    vi.spyOn(deps, 'storage').mockReturnValue(storage);
 
     fetcher = new XhrFetcher(win);
     entitlementsManager = new EntitlementsManager(
@@ -132,54 +130,50 @@ describes.realWin('AutoPromptManager', (env) => {
       fetcher,
       deps
     );
-    entitlementsManagerMock = sandbox.mock(entitlementsManager);
-    sandbox.stub(deps, 'entitlementsManager').returns(entitlementsManager);
+    getEntitlementsSpy = vi.spyOn(entitlementsManager, 'getEntitlements');
+    getArticleSpy = vi.spyOn(entitlementsManager, 'getArticle');
+    vi.spyOn(deps, 'entitlementsManager').mockReturnValue(entitlementsManager);
 
     clientConfigManager = new ClientConfigManager(deps, pubId, fetcher);
-    clientConfigManagerMock = sandbox.mock(clientConfigManager);
-    sandbox.stub(deps, 'clientConfigManager').returns(clientConfigManager);
+    getClientConfigSpy = vi.spyOn(clientConfigManager, 'getClientConfig');
+    getAutoPromptConfigSpy = vi.spyOn(
+      clientConfigManager,
+      'getAutoPromptConfig'
+    );
+    vi.spyOn(deps, 'clientConfigManager').mockReturnValue(clientConfigManager);
 
     runtime = new ConfiguredRuntime(win, pageConfig);
-    contributionPromptFnSpy = sandbox.spy(runtime, 'showContributionOptions');
-    subscriptionPromptFnSpy = sandbox.spy(runtime, 'showOffers');
+    contributionPromptFnSpy = vi.spyOn(runtime, 'showContributionOptions');
+    subscriptionPromptFnSpy = vi.spyOn(runtime, 'showOffers');
 
-    sandbox.stub(MiniPromptApi.prototype, 'init');
+    vi.spyOn(MiniPromptApi.prototype, 'init').mockImplementation(() => {});
     autoPromptManager = new AutoPromptManager(deps, runtime);
 
-    miniPromptApiMock = sandbox.mock(autoPromptManager.miniPromptAPI_);
+    miniPromptCreateSpy = vi
+      .spyOn(autoPromptManager.miniPromptAPI_, 'create')
+      .mockImplementation(() => {});
 
-    actionFlowSpy = sandbox.spy(audienceActionFlow, 'AudienceActionIframeFlow');
+    actionFlowSpy = vi.mocked(audienceActionFlow.AudienceActionIframeFlow);
 
     const gisInteropManager = {
-      yield: sandbox.spy(),
-      getState: sandbox.spy(),
+      yield: vi.fn(),
+      getState: vi.fn(),
       isConnectionExpected: () => true,
     };
-    sandbox.stub(deps, 'gisInteropManager').returns(gisInteropManager);
+    vi.spyOn(deps, 'gisInteropManager').mockReturnValue(gisInteropManager);
 
-    startSpy = sandbox.stub(
-      audienceActionFlow.AudienceActionIframeFlow.prototype,
-      'start'
-    );
-  });
-
-  afterEach(() => {
-    entitlementsManagerMock.verify();
-    clientConfigManagerMock.verify();
-    storageMock.verify();
-    miniPromptApiMock.verify();
-    winMock.verify();
+    startSpy = vi
+      .spyOn(audienceActionFlow.AudienceActionIframeFlow.prototype, 'start')
+      .mockImplementation(() => {});
   });
 
   it('should be listening for events from the events manager', () => {
-    expect(eventManagerCallback).to.not.be.null;
+    expect(eventManagerCallback).not.toBeNull();
   });
 
   describe('LocalStorage timestamps via Client Event handler', () => {
     it('should ignore undefined events', async () => {
       autoPromptManager.isClosable_ = true;
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
 
       await eventManagerCallback({
         eventType: undefined,
@@ -187,12 +181,13 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
     });
 
     it('should not store event timestamps for a non frequency capping event', async () => {
       autoPromptManager.isClosable_ = true;
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.ACTION_TWG_CREATOR_BENEFIT_CLICK,
@@ -200,12 +195,13 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
     });
 
     it('should ignore irrelevant events', async () => {
       autoPromptManager.isClosable_ = true;
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_AD,
@@ -213,12 +209,15 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
     });
 
     it(`should properly prune and fill all local storage Timestamps`, async () => {
       autoPromptManager.isClosable_ = true;
 
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {impressions: [CURRENT_TIME]},
         'TYPE_NEWSLETTER_SIGNUP': {
           impressions: [CURRENT_TIME - TWO_WEEKS_IN_MILLIS - 1],
@@ -235,7 +234,7 @@ describes.realWin('AutoPromptManager', (env) => {
         },
       });
       const timestamps = await getTimestamps(autoPromptManager.deps_);
-      expect(JSON.stringify(timestamps)).to.equal(
+      expect(JSON.stringify(timestamps)).toBe(
         JSON.stringify({
           'TYPE_CONTRIBUTION': {
             impressions: [CURRENT_TIME],
@@ -259,6 +258,7 @@ describes.realWin('AutoPromptManager', (env) => {
           },
         })
       );
+      expectFrequencyCappingTimestamps();
     });
 
     [
@@ -297,13 +297,7 @@ describes.realWin('AutoPromptManager', (env) => {
     ].forEach(({eventType, action}) => {
       it(`for eventType=${eventType}, should set impression timestamps for action=${action}`, async () => {
         autoPromptManager.isClosable_ = true;
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {},
-          {
-            [action]: {impressions: [CURRENT_TIME]},
-          }
-        );
+        stubFrequencyCappingTimestamps({});
 
         await eventManagerCallback({
           eventType,
@@ -311,57 +305,54 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expectFrequencyCappingTimestamps({
+          [action]: {impressions: [CURRENT_TIME]},
+        });
       });
     });
 
     it(`should set impression timestamps to existing localstorage`, async () => {
       autoPromptManager.isClosable_ = true;
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {'TYPE_REWARDED_SURVEY': {impressions: [CURRENT_TIME]}}
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_SURVEY,
         eventOriginator: EventOriginator.UNKNOWN_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
+      });
+
+      expectFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {impressions: [CURRENT_TIME]},
       });
     });
 
     it(`should add impression event to existing localstorage with impression timestamps`, async () => {
       autoPromptManager.isClosable_ = true;
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {'TYPE_REWARDED_SURVEY': {impressions: [CURRENT_TIME]}},
-        {
-          'TYPE_REWARDED_SURVEY': {
-            impressions: [CURRENT_TIME, CURRENT_TIME],
-          },
-        }
-      );
+      stubFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {impressions: [CURRENT_TIME]},
+      });
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_SURVEY,
         eventOriginator: EventOriginator.UNKNOWN_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
+      });
+
+      expectFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {
+          impressions: [CURRENT_TIME, CURRENT_TIME],
+        },
       });
     });
 
     it(`should set impression timestamps for existing local storage timestamp but no impressions`, async () => {
       autoPromptManager.isClosable_ = true;
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {'TYPE_REWARDED_SURVEY': {dismissals: [CURRENT_TIME]}},
-        {
-          'TYPE_REWARDED_SURVEY': {
-            dismissals: [CURRENT_TIME],
-            impressions: [CURRENT_TIME],
-          },
-        }
-      );
+      stubFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {dismissals: [CURRENT_TIME]},
+      });
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_SURVEY,
@@ -369,112 +360,113 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expectFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {
+          dismissals: [CURRENT_TIME],
+          impressions: [CURRENT_TIME],
+        },
+      });
     });
 
     it(`should set all event timestamps for a given CTA on storing impressions`, async () => {
       autoPromptManager.isClosable_ = true;
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.TIMESTAMPS, /* useLocalStorage */ true)
-        .resolves('')
-        .once();
-      storageMock
-        .expects('set')
-        .withExactArgs(
-          StorageKeys.TIMESTAMPS,
-          JSON.stringify({
-            'TYPE_REWARDED_SURVEY': {
-              impressions: [CURRENT_TIME],
-              dismissals: [],
-              completions: [],
-            },
-          }),
-          /* useLocalStorage */ true
-        )
-        .resolves(null)
-        .once();
+      storageGetSpy.mockResolvedValue('');
 
       await autoPromptManager.storeImpression('TYPE_REWARDED_SURVEY');
+
+      expect(storageGetSpy).toHaveBeenCalledTimes(1);
+      expect(storageGetSpy).toHaveBeenCalledWith(
+        StorageKeys.TIMESTAMPS,
+        /* useLocalStorage */ true
+      );
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.TIMESTAMPS,
+        JSON.stringify({
+          'TYPE_REWARDED_SURVEY': {
+            impressions: [CURRENT_TIME],
+            dismissals: [],
+            completions: [],
+          },
+        }),
+        /* useLocalStorage */ true
+      );
     });
 
     it('should store reader visit impression when storeReaderVisit is called and not logged in session', async () => {
       // Given the reader has not visited the page in the current session and has no prior visit history
-      storageMock
-        .expects('get')
-        .withExactArgs(
-          StorageKeys.READER_VISIT_LOGGED,
-          /* useLocalStorage */ false
-        )
-        .resolves(null)
-        .once();
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.TIMESTAMPS, /* useLocalStorage */ true)
-        .resolves('')
-        .once();
-      storageMock
-        .expects('set')
-        .withExactArgs(
-          StorageKeys.TIMESTAMPS,
-          JSON.stringify({
-            'reader_visit': {
-              impressions: [CURRENT_TIME],
-              dismissals: [],
-              completions: [],
-            },
-          }),
-          /* useLocalStorage */ true
-        )
-        .resolves(null)
-        .once();
-      storageMock
-        .expects('set')
-        .withExactArgs(
-          StorageKeys.READER_VISIT_LOGGED,
-          '1',
-          /* useLocalStorage */ false
-        )
-        .resolves(null)
-        .once();
+      storageGetSpy.mockImplementation((key, useLocalStorage) => {
+        if (
+          key === StorageKeys.READER_VISIT_LOGGED &&
+          useLocalStorage === false
+        ) {
+          return Promise.resolve(null);
+        }
+        if (key === StorageKeys.TIMESTAMPS && useLocalStorage === true) {
+          return Promise.resolve('');
+        }
+        return Promise.resolve(null);
+      });
 
       // When storeReaderVisit is called
       await autoPromptManager.storeReaderVisit();
 
       // Then the current timestamp is saved to local storage, and the session flag is set
-      storageMock.verify();
+      expect(storageGetSpy).toHaveBeenCalledTimes(2);
+      expect(storageGetSpy).toHaveBeenNthCalledWith(
+        1,
+        StorageKeys.READER_VISIT_LOGGED,
+        /* useLocalStorage */ false
+      );
+      expect(storageGetSpy).toHaveBeenNthCalledWith(
+        2,
+        StorageKeys.TIMESTAMPS,
+        /* useLocalStorage */ true
+      );
+      expect(storageSetSpy).toHaveBeenCalledTimes(2);
+      expect(storageSetSpy).toHaveBeenNthCalledWith(
+        1,
+        StorageKeys.TIMESTAMPS,
+        JSON.stringify({
+          'reader_visit': {
+            impressions: [CURRENT_TIME],
+            dismissals: [],
+            completions: [],
+          },
+        }),
+        /* useLocalStorage */ true
+      );
+      expect(storageSetSpy).toHaveBeenNthCalledWith(
+        2,
+        StorageKeys.READER_VISIT_LOGGED,
+        '1',
+        /* useLocalStorage */ false
+      );
     });
 
     it('should not store reader visit if already logged in session', async () => {
       // Given the reader has already visited the page in the current session
-      storageMock
-        .expects('get')
-        .withExactArgs(
-          StorageKeys.READER_VISIT_LOGGED,
-          /* useLocalStorage */ false
-        )
-        .resolves('1')
-        .once();
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.TIMESTAMPS, true)
-        .never();
-      storageMock.expects('set').never();
+      storageGetSpy.mockResolvedValue('1');
 
       // When storeReaderVisit is called
       await autoPromptManager.storeReaderVisit();
 
       // Then no new visit is stored in local storage
-      storageMock.verify();
+      expect(storageGetSpy).toHaveBeenCalledTimes(1);
+      expect(storageGetSpy).toHaveBeenCalledWith(
+        StorageKeys.READER_VISIT_LOGGED,
+        /* useLocalStorage */ false
+      );
+      expect(storageGetSpy).not.toHaveBeenCalledWith(
+        StorageKeys.TIMESTAMPS,
+        true
+      );
+      expect(storageSetSpy).not.toHaveBeenCalled();
     });
 
     it('should store reader visit impression when EVENT_NO_ENTITLEMENTS event is logged', async () => {
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['reader_visit']: {impressions: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
@@ -482,16 +474,14 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expectFrequencyCappingTimestamps({
+        ['reader_visit']: {impressions: [CURRENT_TIME]},
+      });
     });
 
     it('should store reader visit impression when EVENT_HAS_METERING_ENTITLEMENTS event is logged', async () => {
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['reader_visit']: {impressions: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.EVENT_HAS_METERING_ENTITLEMENTS,
@@ -499,16 +489,14 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expectFrequencyCappingTimestamps({
+        ['reader_visit']: {impressions: [CURRENT_TIME]},
+      });
     });
 
     it('should only store one reader visit impression per page load when multiple reader visit events are logged', async () => {
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['reader_visit']: {impressions: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
@@ -523,19 +511,16 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expectFrequencyCappingTimestamps({
+        ['reader_visit']: {impressions: [CURRENT_TIME]},
+      });
     });
 
     it(`should set configId keyed impression timestamps when not in dev mode`, async () => {
       autoPromptManager.isInDevMode_ = false;
       autoPromptManager.configId_ = 'config_id';
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['TYPE_CONTRIBUTION']: {impressions: [CURRENT_TIME]},
-          ['config_id']: {impressions: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_CONTRIBUTION_OFFERS,
@@ -543,24 +528,27 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expectFrequencyCappingTimestamps({
+        ['TYPE_CONTRIBUTION']: {impressions: [CURRENT_TIME]},
+        ['config_id']: {impressions: [CURRENT_TIME]},
+      });
     });
 
     it(`should not set configId keyed impression timestamps when in dev mode`, async () => {
       autoPromptManager.isInDevMode_ = true;
       autoPromptManager.configId_ = 'config_id';
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['TYPE_CONTRIBUTION']: {impressions: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_CONTRIBUTION_OFFERS,
         eventOriginator: EventOriginator.UNKNOWN_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
+      });
+
+      expectFrequencyCappingTimestamps({
+        ['TYPE_CONTRIBUTION']: {impressions: [CURRENT_TIME]},
       });
     });
 
@@ -600,13 +588,7 @@ describes.realWin('AutoPromptManager', (env) => {
     ].forEach(({eventType, action}) => {
       it(`for eventType=${eventType}, should set dismissals via local storage for action=${action}`, async () => {
         autoPromptManager.isClosable_ = true;
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {},
-          {
-            [action]: {dismissals: [CURRENT_TIME]},
-          }
-        );
+        stubFrequencyCappingTimestamps({});
 
         await eventManagerCallback({
           eventType,
@@ -614,41 +596,38 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expectFrequencyCappingTimestamps({
+          [action]: {dismissals: [CURRENT_TIME]},
+        });
       });
     });
 
     it(`should add dismissals to existing local storage timestamps`, async () => {
       autoPromptManager.isClosable_ = true;
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {'TYPE_REWARDED_SURVEY': {dismissals: [CURRENT_TIME]}},
-        {
-          'TYPE_REWARDED_SURVEY': {
-            dismissals: [CURRENT_TIME, CURRENT_TIME],
-          },
-        }
-      );
+      stubFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {dismissals: [CURRENT_TIME]},
+      });
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.ACTION_SURVEY_CLOSED,
         eventOriginator: EventOriginator.UNKNOWN_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
+      });
+
+      expectFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {
+          dismissals: [CURRENT_TIME, CURRENT_TIME],
+        },
       });
     });
 
     it(`should add dismissals to existing local storage timestamp but no dismissals`, async () => {
       autoPromptManager.isClosable_ = true;
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {'TYPE_REWARDED_SURVEY': {impressions: [CURRENT_TIME]}},
-        {
-          'TYPE_REWARDED_SURVEY': {
-            impressions: [CURRENT_TIME],
-            dismissals: [CURRENT_TIME],
-          },
-        }
-      );
+      stubFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {impressions: [CURRENT_TIME]},
+      });
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.ACTION_SURVEY_CLOSED,
@@ -656,70 +635,72 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expectFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {
+          impressions: [CURRENT_TIME],
+          dismissals: [CURRENT_TIME],
+        },
+      });
     });
 
     it(`should set all event timestamps for a given CTA on storing dismissals`, async () => {
       autoPromptManager.isClosable_ = true;
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.TIMESTAMPS, /* useLocalStorage */ true)
-        .resolves('')
-        .once();
-      storageMock
-        .expects('set')
-        .withExactArgs(
-          StorageKeys.TIMESTAMPS,
-          JSON.stringify({
-            'TYPE_REWARDED_SURVEY': {
-              impressions: [],
-              dismissals: [CURRENT_TIME],
-              completions: [],
-            },
-          }),
-          /* useLocalStorage */ true
-        )
-        .resolves(null)
-        .once();
+      storageGetSpy.mockResolvedValue('');
 
       await autoPromptManager.storeDismissal('TYPE_REWARDED_SURVEY');
+
+      expect(storageGetSpy).toHaveBeenCalledTimes(1);
+      expect(storageGetSpy).toHaveBeenCalledWith(
+        StorageKeys.TIMESTAMPS,
+        /* useLocalStorage */ true
+      );
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.TIMESTAMPS,
+        JSON.stringify({
+          'TYPE_REWARDED_SURVEY': {
+            impressions: [],
+            dismissals: [CURRENT_TIME],
+            completions: [],
+          },
+        }),
+        /* useLocalStorage */ true
+      );
     });
 
     it(`should set configId keyed dismissal timestamps when not in dev mode`, async () => {
       autoPromptManager.isInDevMode_ = false;
       autoPromptManager.configId_ = 'config_id';
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['TYPE_CONTRIBUTION']: {dismissals: [CURRENT_TIME]},
-          ['config_id']: {dismissals: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.ACTION_CONTRIBUTION_OFFERS_CLOSED,
         eventOriginator: EventOriginator.UNKNOWN_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
+      });
+
+      expectFrequencyCappingTimestamps({
+        ['TYPE_CONTRIBUTION']: {dismissals: [CURRENT_TIME]},
+        ['config_id']: {dismissals: [CURRENT_TIME]},
       });
     });
 
     it(`should not set configId keyed dismissal timestamps when in dev mode`, async () => {
       autoPromptManager.isInDevMode_ = true;
       autoPromptManager.configId_ = 'config_id';
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['TYPE_CONTRIBUTION']: {dismissals: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.ACTION_CONTRIBUTION_OFFERS_CLOSED,
         eventOriginator: EventOriginator.UNKNOWN_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
+      });
+
+      expectFrequencyCappingTimestamps({
+        ['TYPE_CONTRIBUTION']: {dismissals: [CURRENT_TIME]},
       });
     });
 
@@ -760,13 +741,7 @@ describes.realWin('AutoPromptManager', (env) => {
     ].forEach(({eventType, action}) => {
       it(`for eventType=${eventType}, should set completions via local storage for action=${action}`, async () => {
         autoPromptManager.isClosable_ = true;
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {},
-          {
-            [action]: {completions: [CURRENT_TIME]},
-          }
-        );
+        stubFrequencyCappingTimestamps({});
 
         await eventManagerCallback({
           eventType,
@@ -774,20 +749,18 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expectFrequencyCappingTimestamps({
+          [action]: {completions: [CURRENT_TIME]},
+        });
       });
     });
 
     it(`should add completions to existing local storage timestamps`, async () => {
       autoPromptManager.isClosable_ = true;
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {'TYPE_REWARDED_SURVEY': {completions: [CURRENT_TIME]}},
-        {
-          'TYPE_REWARDED_SURVEY': {
-            completions: [CURRENT_TIME, CURRENT_TIME],
-          },
-        }
-      );
+      stubFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {completions: [CURRENT_TIME]},
+      });
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.ACTION_SURVEY_SUBMIT_CLICK,
@@ -795,40 +768,39 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expectFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {
+          completions: [CURRENT_TIME, CURRENT_TIME],
+        },
+      });
     });
 
     it(`should add completions to existing local storage timestamps but no completions`, async () => {
       autoPromptManager.isClosable_ = true;
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {'TYPE_REWARDED_SURVEY': {impressions: [CURRENT_TIME]}},
-        {
-          'TYPE_REWARDED_SURVEY': {
-            impressions: [CURRENT_TIME],
-            completions: [CURRENT_TIME],
-          },
-        }
-      );
+      stubFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {impressions: [CURRENT_TIME]},
+      });
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.ACTION_SURVEY_SUBMIT_CLICK,
         eventOriginator: EventOriginator.UNKNOWN_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
+      });
+
+      expectFrequencyCappingTimestamps({
+        'TYPE_REWARDED_SURVEY': {
+          impressions: [CURRENT_TIME],
+          completions: [CURRENT_TIME],
+        },
       });
     });
 
     it(`should set configId keyed completion timestamps when not in dev mode`, async () => {
       autoPromptManager.isInDevMode_ = false;
       autoPromptManager.configId_ = 'config_id';
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['TYPE_CONTRIBUTION']: {completions: [CURRENT_TIME]},
-          ['config_id']: {completions: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.EVENT_CONTRIBUTION_PAYMENT_COMPLETE,
@@ -836,24 +808,27 @@ describes.realWin('AutoPromptManager', (env) => {
         isFromUserAction: null,
         additionalParameters: null,
       });
+
+      expectFrequencyCappingTimestamps({
+        ['TYPE_CONTRIBUTION']: {completions: [CURRENT_TIME]},
+        ['config_id']: {completions: [CURRENT_TIME]},
+      });
     });
 
     it(`should not set configId keyed completion timestamps when in dev mode`, async () => {
       autoPromptManager.isInDevMode_ = true;
       autoPromptManager.configId_ = 'config_id';
-      expectFrequencyCappingTimestamps(
-        storageMock,
-        {},
-        {
-          ['TYPE_CONTRIBUTION']: {completions: [CURRENT_TIME]},
-        }
-      );
+      stubFrequencyCappingTimestamps({});
 
       await eventManagerCallback({
         eventType: AnalyticsEvent.EVENT_CONTRIBUTION_PAYMENT_COMPLETE,
         eventOriginator: EventOriginator.UNKNOWN_CLIENT,
         isFromUserAction: null,
         additionalParameters: null,
+      });
+
+      expectFrequencyCappingTimestamps({
+        ['TYPE_CONTRIBUTION']: {completions: [CURRENT_TIME]},
       });
     });
 
@@ -883,14 +858,7 @@ describes.realWin('AutoPromptManager', (env) => {
         autoPromptManager.configId_ = 'config_id';
         autoPromptManager.isClosable_ = true;
         autoPromptManager.autoPromptType_ = autoPromptType;
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {},
-          {
-            [action]: {completions: [CURRENT_TIME]},
-            'config_id': {completions: [CURRENT_TIME]},
-          }
-        );
+        stubFrequencyCappingTimestamps({});
 
         await eventManagerCallback({
           eventType,
@@ -898,33 +866,37 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expectFrequencyCappingTimestamps({
+          [action]: {completions: [CURRENT_TIME]},
+          'config_id': {completions: [CURRENT_TIME]},
+        });
       });
     });
 
     it(`should set all event timestamps for a given CTA on storing completions`, async () => {
       autoPromptManager.isClosable_ = true;
-      storageMock
-        .expects('get')
-        .withExactArgs(StorageKeys.TIMESTAMPS, /* useLocalStorage */ true)
-        .resolves('')
-        .once();
-      storageMock
-        .expects('set')
-        .withExactArgs(
-          StorageKeys.TIMESTAMPS,
-          JSON.stringify({
-            'TYPE_REWARDED_SURVEY': {
-              impressions: [],
-              dismissals: [],
-              completions: [CURRENT_TIME],
-            },
-          }),
-          /* useLocalStorage */ true
-        )
-        .resolves(null)
-        .once();
+      storageGetSpy.mockResolvedValue('');
 
       await autoPromptManager.storeCompletion('TYPE_REWARDED_SURVEY');
+
+      expect(storageGetSpy).toHaveBeenCalledTimes(1);
+      expect(storageGetSpy).toHaveBeenCalledWith(
+        StorageKeys.TIMESTAMPS,
+        /* useLocalStorage */ true
+      );
+      expect(storageSetSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.TIMESTAMPS,
+        JSON.stringify({
+          'TYPE_REWARDED_SURVEY': {
+            impressions: [],
+            dismissals: [],
+            completions: [CURRENT_TIME],
+          },
+        }),
+        /* useLocalStorage */ true
+      );
     });
 
     [
@@ -953,8 +925,6 @@ describes.realWin('AutoPromptManager', (env) => {
       it(`should not store any timestamps for event ${eventType} for Closed contentType`, async () => {
         autoPromptManager.contentType_ = ContentType.CLOSED;
         autoPromptManager.isClosable_ = true;
-        storageMock.expects('get').never();
-        storageMock.expects('set').never();
 
         await eventManagerCallback({
           eventType,
@@ -962,6 +932,9 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expect(storageGetSpy).not.toHaveBeenCalled();
+        expect(storageSetSpy).not.toHaveBeenCalled();
       });
     });
   });
@@ -971,8 +944,8 @@ describes.realWin('AutoPromptManager', (env) => {
       autoPromptManager.autoPromptType_ = AutoPromptType.SUBSCRIPTION_LARGE;
       const promptFn = autoPromptManager['getLargeMonetizationPromptFn_']();
       promptFn();
-      expect(subscriptionPromptFnSpy).to.have.been.calledWith(
-        sinon.match({
+      expect(subscriptionPromptFnSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
           shouldAnimateFade: true,
         })
       );
@@ -982,8 +955,8 @@ describes.realWin('AutoPromptManager', (env) => {
       autoPromptManager.autoPromptType_ = AutoPromptType.CONTRIBUTION_LARGE;
       const promptFn = autoPromptManager['getLargeMonetizationPromptFn_']();
       promptFn();
-      expect(contributionPromptFnSpy).to.have.been.calledWith(
-        sinon.match({
+      expect(contributionPromptFnSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
           shouldAnimateFade: true,
         })
       );
@@ -997,278 +970,241 @@ describes.realWin('AutoPromptManager', (env) => {
         alwaysShow: true,
       });
 
-      expect(autoPromptManager.isInDevMode_).to.be.true;
+      expect(autoPromptManager.isInDevMode_).toBe(true);
     });
 
     it('should display the mini prompt, but not fetch entitlements and client config if alwaysShow is enabled', async () => {
-      entitlementsManagerMock.expects('getEntitlements').never();
-      clientConfigManagerMock.expects('getAutoPromptConfig').never();
-      miniPromptApiMock.expects('create').once();
-
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
         alwaysShow: true,
       });
+
+      expect(getEntitlementsSpy).not.toHaveBeenCalled();
+      expect(getAutoPromptConfigSpy).not.toHaveBeenCalled();
+      expect(miniPromptCreateSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should display the large prompt, but not fetch entitlements and client config if alwaysShow is enabled', async () => {
-      entitlementsManagerMock.expects('getEntitlements').never();
-      clientConfigManagerMock.expects('getAutoPromptConfig').never();
-      miniPromptApiMock.expects('create').never();
-
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
         alwaysShow: true,
       });
+
+      expect(getEntitlementsSpy).not.toHaveBeenCalled();
+      expect(getAutoPromptConfigSpy).not.toHaveBeenCalled();
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
     });
 
     it('should not display a CTA if the autoprompttype is unknown and alwaysShow is enabled', async () => {
-      entitlementsManagerMock.expects('getEntitlements').never();
-      clientConfigManagerMock.expects('getAutoPromptConfig').never();
-      miniPromptApiMock.expects('create').never();
-
       await autoPromptManager.showAutoPrompt({
         autoPromptType: 'UNKNOWN',
         alwaysShow: true,
       });
+
+      expect(getEntitlementsSpy).not.toHaveBeenCalled();
+      expect(getAutoPromptConfigSpy).not.toHaveBeenCalled();
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
     });
 
     it('should not display a CTA if autoprompttype is NONE', async () => {
-      entitlementsManagerMock.expects('getEntitlements').never();
-      entitlementsManagerMock.expects('getArticle').never();
-      clientConfigManagerMock.expects('getClientConfig').never();
-      storageMock.expects('get').never();
-      miniPromptApiMock.expects('create').never();
-
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.NONE,
       });
 
-      expect(startSpy).to.not.have.been.called;
-      expect(actionFlowSpy).to.not.have.been.called;
-      expect(autoPromptManager.getLastAudienceActionFlow()).to.equal(null);
-      expect(contributionPromptFnSpy).to.not.be.called;
-      expect(subscriptionPromptFnSpy).to.not.be.called;
-      expect(deps.gisInteropManager().yield).to.be.called;
+      expect(getEntitlementsSpy).not.toHaveBeenCalled();
+      expect(getArticleSpy).not.toHaveBeenCalled();
+      expect(getClientConfigSpy).not.toHaveBeenCalled();
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
+      expect(autoPromptManager.getLastAudienceActionFlow()).toBe(null);
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(subscriptionPromptFnSpy).not.toHaveBeenCalled();
+      expect(deps.gisInteropManager().yield).toHaveBeenCalled();
     });
 
     it('should not display any CTA if canDisplayAutoPrompt is false', async () => {
       const entitlements = new Entitlements();
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      entitlementsManagerMock
-        .expects('getArticle')
-        .resolves({
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION],
-            engineId: '123',
-          },
-        })
-        .once();
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION],
+          engineId: '123',
+        },
+      });
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ false);
       const clientConfig = new ClientConfig({uiPredicates});
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .returns(clientConfig)
-        .once();
-      miniPromptApiMock.expects('create').never();
+      getClientConfigSpy.mockReturnValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(contributionPromptFnSpy).to.not.be.called;
-      expect(subscriptionPromptFnSpy).to.not.be.called;
-      expect(deps.gisInteropManager().yield).to.be.called;
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(subscriptionPromptFnSpy).not.toHaveBeenCalled();
+      expect(deps.gisInteropManager().yield).toHaveBeenCalled();
     });
 
     it('should not display the mini contribution CTA if the article is null', async () => {
       const entitlements = new Entitlements();
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      entitlementsManagerMock.expects('getArticle').resolves(null).once();
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue(null);
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({uiPredicates});
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .resolves(clientConfig)
-        .once();
-      miniPromptApiMock.expects('create').never();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
       });
 
-      expect(contributionPromptFnSpy).to.not.be.called;
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
     });
 
     it('should not display the mini contribution CTA if the article returns no actions', async () => {
       const entitlements = new Entitlements();
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      entitlementsManagerMock.expects('getArticle').resolves({}).once();
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue({});
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({uiPredicates});
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .resolves(clientConfig)
-        .once();
-      miniPromptApiMock.expects('create').never();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
       });
 
-      expect(contributionPromptFnSpy).to.not.be.called;
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
     });
 
     it('should not display the mini contribution CTA if the article returns no actionOrchestration', async () => {
       const entitlements = new Entitlements();
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      entitlementsManagerMock
-        .expects('getArticle')
-        .resolves({
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION],
-            engineId: '123',
-          },
-        })
-        .once();
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION],
+          engineId: '123',
+        },
+      });
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({uiPredicates});
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .resolves(clientConfig)
-        .once();
-      miniPromptApiMock.expects('create').never();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
       });
 
-      expect(contributionPromptFnSpy).to.not.be.called;
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
     });
 
     it('should display the subscription mini CTA if the user has no entitlements', async () => {
       const entitlements = new Entitlements();
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      entitlementsManagerMock
-        .expects('getArticle')
-        .resolves({
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'subscription_config_id',
-                  type: 'TYPE_SUBSCRIPTION',
-                  closability: 'BLOCKING',
-                },
-              ],
-            },
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue({
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'subscription_config_id',
+                type: 'TYPE_SUBSCRIPTION',
+                closability: 'BLOCKING',
+              },
+            ],
           },
-          audienceActions: {
-            actions: [SUBSCRIPTION_INTERVENTION],
-            engineId: '123',
-          },
-        })
-        .once();
+        },
+        audienceActions: {
+          actions: [SUBSCRIPTION_INTERVENTION],
+          engineId: '123',
+        },
+      });
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({uiPredicates});
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .resolves(clientConfig)
-        .once();
-      miniPromptApiMock.expects('create').once();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.SUBSCRIPTION,
       });
 
-      expect(subscriptionPromptFnSpy).to.not.be.called;
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(miniPromptCreateSpy).toHaveBeenCalledTimes(1);
+      expect(subscriptionPromptFnSpy).not.toHaveBeenCalled();
     });
 
     it('should not display any CTA if the user has a valid entitlement', async () => {
       const entitlements = new Entitlements();
-      sandbox.stub(entitlements, 'enablesThis').returns(true);
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      entitlementsManagerMock
-        .expects('getArticle')
-        .resolves({
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'contribution_config_id',
-                  type: 'TYPE_CONTRIBUTION',
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
+      vi.spyOn(entitlements, 'enablesThis').mockReturnValue(true);
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue({
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'contribution_config_id',
+                type: 'TYPE_CONTRIBUTION',
+                closability: 'DISMISSIBLE',
+              },
+            ],
           },
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION],
-            engineId: '123',
-          },
-        })
-        .once();
+        },
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION],
+          engineId: '123',
+        },
+      });
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({uiPredicates});
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .resolves(clientConfig)
-        .once();
-      miniPromptApiMock.expects('create').never();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
       });
 
-      expect(contributionPromptFnSpy).to.not.be.called;
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
     });
 
     it('skip entitlement check when preview enabled', async () => {
       const entitlements = new Entitlements();
-      sandbox.stub(entitlements, 'enablesThis').returns(true);
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      entitlementsManagerMock
-        .expects('getArticle')
-        .resolves({
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION],
-            engineId: '123',
-          },
-          previewEnabled: true,
-        })
-        .once();
+      vi.spyOn(entitlements, 'enablesThis').mockReturnValue(true);
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION],
+          engineId: '123',
+        },
+        previewEnabled: true,
+      });
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ false);
       const clientConfig = new ClientConfig({uiPredicates});
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .resolves(clientConfig)
-        .once();
-      miniPromptApiMock.expects('create').once();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
       });
 
-      expect(contributionPromptFnSpy).to.not.have.been.called;
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(miniPromptCreateSpy).toHaveBeenCalledTimes(1);
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
     });
 
     [
@@ -1281,87 +1217,74 @@ describes.realWin('AutoPromptManager', (env) => {
     ].forEach(({autoPromptType}) => {
       it(`should not display any monetization CTA if the article returns no actions for autoPromptType: ${autoPromptType}`, async () => {
         const entitlements = new Entitlements();
-        sandbox.stub(entitlements, 'enablesThis').returns(false);
-        entitlementsManagerMock
-          .expects('getEntitlements')
-          .resolves(entitlements)
-          .once();
-        entitlementsManagerMock
-          .expects('getArticle')
-          .resolves({
-            audienceActions: {
-              actions: [], // No action is eligible
-              engineId: '123',
-            },
-          })
-          .once();
+        vi.spyOn(entitlements, 'enablesThis').mockReturnValue(false);
+        getEntitlementsSpy.mockResolvedValue(entitlements);
+        getArticleSpy.mockResolvedValue({
+          audienceActions: {
+            actions: [], // No action is eligible
+            engineId: '123',
+          },
+        });
 
         const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
         const clientConfig = new ClientConfig({
           useUpdatedOfferFlows: true,
           uiPredicates,
         });
-        clientConfigManagerMock
-          .expects('getClientConfig')
-          .resolves(clientConfig)
-          .once();
-
-        miniPromptApiMock.expects('create').never();
+        getClientConfigSpy.mockResolvedValue(clientConfig);
 
         await autoPromptManager.showAutoPrompt({
           autoPromptType,
         });
 
-        expect(startSpy).to.not.have.been.called;
-        expect(actionFlowSpy).to.not.have.been.called;
-        expect(contributionPromptFnSpy).to.not.be.called;
-        expect(subscriptionPromptFnSpy).to.not.be.called;
+        expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+        expect(getArticleSpy).toHaveBeenCalledTimes(1);
+        expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+        expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+        expect(startSpy).not.toHaveBeenCalled();
+        expect(actionFlowSpy).not.toHaveBeenCalled();
+        expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+        expect(subscriptionPromptFnSpy).not.toHaveBeenCalled();
       });
     });
 
     it('should display the contribution mini CTA if the user has no entitlements and UI predicate is true', async () => {
       const entitlements = new Entitlements();
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      entitlementsManagerMock
-        .expects('getArticle')
-        .resolves({
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'contribution_config_id',
-                  type: 'TYPE_CONTRIBUTION',
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue({
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'contribution_config_id',
+                type: 'TYPE_CONTRIBUTION',
+                closability: 'DISMISSIBLE',
+              },
+            ],
           },
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION],
-            engineId: '123',
-          },
-        })
-        .once();
+        },
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION],
+          engineId: '123',
+        },
+      });
 
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
       const clientConfig = new ClientConfig({
         useUpdatedOfferFlows: true,
         uiPredicates,
       });
-      clientConfigManagerMock
-        .expects('getClientConfig')
-        .resolves(clientConfig)
-        .once();
-      miniPromptApiMock.expects('create').once();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
       });
 
-      expect(contributionPromptFnSpy).to.not.be.called;
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(miniPromptCreateSpy).toHaveBeenCalledTimes(1);
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
     });
 
     [
@@ -1388,22 +1311,9 @@ describes.realWin('AutoPromptManager', (env) => {
       } = params;
       it(`should not store an impression for ${autoPromptType} if a previous miniprompt impression has been stored`, async () => {
         autoPromptManager.isClosable_ = true;
-        expectFrequencyCappingTimestamps(
-          storageMock,
+        stubFrequencyCappingTimestamps(
           {},
-          {
-            [autoPromptType]: {impressions: [CURRENT_TIME]},
-          }
-        );
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {[autoPromptType]: {impressions: [CURRENT_TIME]}},
-          {
-            [autoPromptType]: {
-              impressions: [CURRENT_TIME],
-              dismissals: [CURRENT_TIME],
-            },
-          }
+          {[autoPromptType]: {impressions: [CURRENT_TIME]}}
         );
 
         await eventManagerCallback({
@@ -1424,6 +1334,38 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expect(storageGetSpy).toHaveBeenCalledTimes(2);
+        expect(storageGetSpy).toHaveBeenNthCalledWith(
+          1,
+          StorageKeys.TIMESTAMPS,
+          true
+        );
+        expect(storageGetSpy).toHaveBeenNthCalledWith(
+          2,
+          StorageKeys.TIMESTAMPS,
+          true
+        );
+        expect(storageSetSpy).toHaveBeenCalledTimes(2);
+        expect(storageSetSpy).toHaveBeenNthCalledWith(
+          1,
+          StorageKeys.TIMESTAMPS,
+          serializeTimestamps({
+            [autoPromptType]: {impressions: [CURRENT_TIME]},
+          }),
+          true
+        );
+        expect(storageSetSpy).toHaveBeenNthCalledWith(
+          2,
+          StorageKeys.TIMESTAMPS,
+          serializeTimestamps({
+            [autoPromptType]: {
+              impressions: [CURRENT_TIME],
+              dismissals: [CURRENT_TIME],
+            },
+          }),
+          true
+        );
       });
     });
 
@@ -1440,20 +1382,18 @@ describes.realWin('AutoPromptManager', (env) => {
       it(`for miniprompt eventType=${eventType}, should set impression timestamps for action=${action}`, async () => {
         autoPromptManager.configId_ = 'config_id';
         autoPromptManager.isClosable_ = true;
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {},
-          {
-            [action]: {impressions: [CURRENT_TIME]},
-            'config_id': {impressions: [CURRENT_TIME]},
-          }
-        );
+        stubFrequencyCappingTimestamps({});
 
         await eventManagerCallback({
           eventType,
           eventOriginator: EventOriginator.UNKNOWN_CLIENT,
           isFromUserAction: null,
           additionalParameters: null,
+        });
+
+        expectFrequencyCappingTimestamps({
+          [action]: {impressions: [CURRENT_TIME]},
+          'config_id': {impressions: [CURRENT_TIME]},
         });
       });
     });
@@ -1471,20 +1411,18 @@ describes.realWin('AutoPromptManager', (env) => {
       it(`for miniprompt eventType=${eventType}, should set dismissal timestamps for action=${action}`, async () => {
         autoPromptManager.configId_ = 'config_id';
         autoPromptManager.isClosable_ = true;
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {},
-          {
-            [action]: {dismissals: [CURRENT_TIME]},
-            'config_id': {dismissals: [CURRENT_TIME]},
-          }
-        );
+        stubFrequencyCappingTimestamps({});
 
         await eventManagerCallback({
           eventType,
           eventOriginator: EventOriginator.UNKNOWN_CLIENT,
           isFromUserAction: null,
           additionalParameters: null,
+        });
+
+        expectFrequencyCappingTimestamps({
+          [action]: {dismissals: [CURRENT_TIME]},
+          'config_id': {dismissals: [CURRENT_TIME]},
         });
       });
     });
@@ -1502,8 +1440,6 @@ describes.realWin('AutoPromptManager', (env) => {
       it(`should not store timestamps for event ${eventType} for Closed contentType`, async () => {
         autoPromptManager.contentType_ = ContentType.CLOSED;
         autoPromptManager.isClosable_ = true;
-        storageMock.expects('get').never();
-        storageMock.expects('set').never();
 
         await eventManagerCallback({
           eventType,
@@ -1511,6 +1447,9 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expect(storageGetSpy).not.toHaveBeenCalled();
+        expect(storageSetSpy).not.toHaveBeenCalled();
       });
     });
 
@@ -1524,7 +1463,7 @@ describes.realWin('AutoPromptManager', (env) => {
           publicationid: pubId,
           promptType: AutoPromptType.CONTRIBUTION,
         },
-        timestamp: sandbox.match.number,
+        timestamp: expect.any(Number),
       };
 
       await autoPromptManager.showAutoPrompt({
@@ -1532,31 +1471,32 @@ describes.realWin('AutoPromptManager', (env) => {
         alwaysShow: true,
       });
 
-      expect(logEventSpy).to.be.calledOnceWith(expectedEvent);
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(expectedEvent);
     });
 
     it('should replace the contribution miniprompt with a large CTA if viewport is wider than 480px', async () => {
       win./*OK*/ innerWidth = 500;
-      miniPromptApiMock.expects('create').never();
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
         alwaysShow: true,
       });
 
-      expect(contributionPromptFnSpy).to.be.calledOnce;
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should replace the subscription miniprompt with a large CTA if viewport is wider than 480px', async () => {
       win./*OK*/ innerWidth = 500;
-      miniPromptApiMock.expects('create').never();
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.SUBSCRIPTION,
         alwaysShow: true,
       });
 
-      expect(subscriptionPromptFnSpy).to.be.calledOnce;
+      expect(miniPromptCreateSpy).not.toHaveBeenCalled();
+      expect(subscriptionPromptFnSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should not replace the miniprompt with a large CTA when the viewport is narrower than 480px', async () => {
@@ -1570,15 +1510,17 @@ describes.realWin('AutoPromptManager', (env) => {
           promptType: AutoPromptType.CONTRIBUTION,
         },
       };
-      miniPromptApiMock.expects('create').once();
 
       await autoPromptManager.showAutoPrompt({
         autoPromptType: AutoPromptType.CONTRIBUTION,
         alwaysShow: true,
       });
 
-      logEventSpy.should.not.have.been.calledWith(expectedEvent);
-      expect(contributionPromptFnSpy).to.not.be.called;
+      expect(miniPromptCreateSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining(expectedEvent)
+      );
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -1599,7 +1541,7 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
-        expect(autoPromptManager.promptIsFromCtaButton_).to.be.true;
+        expect(autoPromptManager.promptIsFromCtaButton_).toBe(true);
       });
     });
 
@@ -1616,8 +1558,6 @@ describes.realWin('AutoPromptManager', (env) => {
       it(`for autoprompt eventType=${eventType} and promptIsFromCta_ = true, should not set impressions for action=${action}`, async () => {
         autoPromptManager.promptIsFromCtaButton_ = true;
         autoPromptManager.isClosable_ = true;
-        storageMock.expects('get').never();
-        storageMock.expects('set').never();
 
         await eventManagerCallback({
           eventType,
@@ -1625,6 +1565,9 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expect(storageGetSpy).not.toHaveBeenCalled();
+        expect(storageSetSpy).not.toHaveBeenCalled();
       });
     });
 
@@ -1642,20 +1585,18 @@ describes.realWin('AutoPromptManager', (env) => {
         autoPromptManager.promptIsFromCtaButton_ = true;
         autoPromptManager.configId_ = 'config_id';
         autoPromptManager.isClosable_ = true;
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {},
-          {
-            [action]: {dismissals: [CURRENT_TIME]},
-            'config_id': {dismissals: [CURRENT_TIME]},
-          }
-        );
+        stubFrequencyCappingTimestamps({});
 
         await eventManagerCallback({
           eventType,
           eventOriginator: EventOriginator.UNKNOWN_CLIENT,
           isFromUserAction: null,
           additionalParameters: null,
+        });
+
+        expectFrequencyCappingTimestamps({
+          [action]: {dismissals: [CURRENT_TIME]},
+          'config_id': {dismissals: [CURRENT_TIME]},
         });
       });
     });
@@ -1674,14 +1615,7 @@ describes.realWin('AutoPromptManager', (env) => {
         autoPromptManager.promptIsFromCtaButton_ = true;
         autoPromptManager.configId_ = 'config_id';
         autoPromptManager.isClosable_ = true;
-        expectFrequencyCappingTimestamps(
-          storageMock,
-          {},
-          {
-            [action]: {completions: [CURRENT_TIME]},
-            'config_id': {completions: [CURRENT_TIME]},
-          }
-        );
+        stubFrequencyCappingTimestamps({});
 
         await eventManagerCallback({
           eventType,
@@ -1689,14 +1623,17 @@ describes.realWin('AutoPromptManager', (env) => {
           isFromUserAction: null,
           additionalParameters: null,
         });
+
+        expectFrequencyCappingTimestamps({
+          [action]: {completions: [CURRENT_TIME]},
+          'config_id': {completions: [CURRENT_TIME]},
+        });
       });
     });
   });
 
   describe('Flexible CTA Architecture', () => {
     let autoPromptConfig;
-    let getArticleExpectation;
-    let getClientConfigExpectation;
     const globalFrequencyCapDurationSeconds = 100;
     const anyPromptFrequencyCapDurationSeconds = 600;
     const funnelGlobalFrequencyCapDurationSeconds = 120;
@@ -1721,69 +1658,67 @@ describes.realWin('AutoPromptManager', (env) => {
         uiPredicates,
         useUpdatedOfferFlows: true,
       });
-      getClientConfigExpectation =
-        clientConfigManagerMock.expects('getClientConfig');
-      getClientConfigExpectation.resolves(clientConfig).once();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
       const entitlements = new Entitlements();
-      sandbox.stub(entitlements, 'enablesThis').returns(false);
-      entitlementsManagerMock
-        .expects('getEntitlements')
-        .resolves(entitlements)
-        .once();
-      getArticleExpectation = entitlementsManagerMock.expects('getArticle');
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [
-              CONTRIBUTION_INTERVENTION,
-              SURVEY_INTERVENTION,
-              NEWSLETTER_INTERVENTION,
-            ],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              globalFrequencyCap: {
-                duration: {
-                  seconds: funnelGlobalFrequencyCapDurationSeconds,
-                },
+      vi.spyOn(entitlements, 'enablesThis').mockReturnValue(false);
+      getEntitlementsSpy.mockResolvedValue(entitlements);
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            CONTRIBUTION_INTERVENTION,
+            SURVEY_INTERVENTION,
+            NEWSLETTER_INTERVENTION,
+          ],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            globalFrequencyCap: {
+              duration: {
+                seconds: funnelGlobalFrequencyCapDurationSeconds,
               },
-              interventions: [
-                {
-                  configId: 'contribution_config_id',
-                  type: 'TYPE_CONTRIBUTION',
-                  promptFrequencyCap: {
-                    duration: {
-                      seconds: contributionFrequencyCapDurationSeconds,
-                    },
-                  },
-                  closability: 'DISMISSIBLE',
-                },
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  promptFrequencyCap: {
-                    duration: {
-                      seconds: surveyFrequencyCapDurationSeconds,
-                    },
-                  },
-                  closability: 'DISMISSIBLE',
-                },
-                {
-                  configId: 'newsletter_config_id',
-                  type: 'TYPE_NEWSLETTER_SIGNUP',
-                  promptFrequencyCap: {
-                    duration: {
-                      seconds: newsletterFrequencyCapDurationSeconds,
-                    },
-                  },
-                  closability: 'DISMISSIBLE',
-                },
-              ],
             },
+            interventions: [
+              {
+                configId: 'contribution_config_id',
+                type: 'TYPE_CONTRIBUTION',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: contributionFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: surveyFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'newsletter_config_id',
+                type: 'TYPE_NEWSLETTER_SIGNUP',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: newsletterFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+            ],
           },
-        })
-        .once();
+        },
+      });
+    });
+
+    afterEach(() => {
+      expect(getClientConfigSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getArticleSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should not show CTA if canDisplayAutoPrompt is false', async () => {
@@ -1793,145 +1728,133 @@ describes.realWin('AutoPromptManager', (env) => {
         uiPredicates,
         useUpdatedOfferFlows: true,
       });
-      getClientConfigExpectation.resolves(clientConfig).once();
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(subscriptionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(subscriptionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('for open content, should not show CTA if actionOrchestration is absent', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SUBSCRIPTION_INTERVENTION],
-            engineId: '123',
-          },
-        })
-        .once();
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SUBSCRIPTION_INTERVENTION],
+          engineId: '123',
+        },
+      });
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('for closed content, should not show CTA if actionOrchestration is absent and subscription is not eligible', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION],
-            engineId: '123',
-          },
-        })
-        .once();
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION],
+          engineId: '123',
+        },
+      });
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
 
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('for closed content, should show the subscription CTA if actionOrchestration is absent and subscription is eligible', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SUBSCRIPTION_INTERVENTION],
-            engineId: '123',
-          },
-        })
-        .once();
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SUBSCRIPTION_INTERVENTION],
+          engineId: '123',
+        },
+      });
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
 
-      expect(subscriptionPromptFnSpy).to.have.been.calledOnce;
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(subscriptionPromptFnSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should not show any CTA if there are no audience actions', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [],
-            engineId: '123',
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'contribution_config_id',
+                type: 'TYPE_CONTRIBUTION',
+                promptFrequencyCap,
+                closability: 'DISMISSIBLE',
+              },
+            ],
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'contribution_config_id',
-                  type: 'TYPE_CONTRIBUTION',
-                  promptFrequencyCap,
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
+        },
+      });
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if there are no interventions in actionOrchestration', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION],
-            engineId: '123',
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [],
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [],
-            },
-          },
-        })
-        .once();
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
+        },
+      });
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if only survey is configured and survey is not eligible due to analytics setup', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                promptFrequencyCap,
+                closability: 'DISMISSIBLE',
+              },
+            ],
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  promptFrequencyCap,
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock, {
+        },
+      });
+      stubFrequencyCappingTimestamps({
         'TYPE_REWARDED_SURVEY': {
           impressions: [CURRENT_TIME],
           completions: [CURRENT_TIME],
@@ -1944,71 +1867,69 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(actionFlowSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expectFrequencyCappingTimestamps();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if only repeatable BYOCTA is configured and BYOCTA is not eligible due to exceeding maximum repeatability', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            {
+              type: 'TYPE_BYO_CTA',
+              configurationId: 'byocta_config_id',
+              numberOfCompletions: 3,
+            },
+          ],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
               {
+                configId: 'byocta_config_id',
                 type: 'TYPE_BYO_CTA',
-                configurationId: 'byocta_config_id',
-                numberOfCompletions: 3,
+                promptFrequencyCap,
+                closability: 'DISMISSIBLE',
+                repeatability: {
+                  type: 'FINITE',
+                  count: 3,
+                },
               },
             ],
-            engineId: '123',
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'byocta_config_id',
-                  type: 'TYPE_BYO_CTA',
-                  promptFrequencyCap,
-                  closability: 'DISMISSIBLE',
-                  repeatability: {
-                    type: 'FINITE',
-                    count: 3,
-                  },
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock);
+        },
+      });
+      stubFrequencyCappingTimestamps();
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(actionFlowSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expectFrequencyCappingTimestamps();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if no intervention orchestrations are eligible', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [CONTRIBUTION_INTERVENTION, SURVEY_INTERVENTION],
-            engineId: '123',
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [CONTRIBUTION_INTERVENTION, SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                promptFrequencyCap,
+                closability: 'DISMISSIBLE',
+              },
+            ],
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  promptFrequencyCap,
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock, {
+        },
+      });
+      stubFrequencyCappingTimestamps({
         'TYPE_REWARDED_SURVEY': {
           impressions: [CURRENT_TIME],
           completions: [CURRENT_TIME],
@@ -2021,54 +1942,51 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(actionFlowSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expectFrequencyCappingTimestamps();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if preview enabled but no audience actions', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [],
-            engineId: '123',
-          },
-          previewEnabled: true,
-        })
-        .once();
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [],
+          engineId: '123',
+        },
+        previewEnabled: true,
+      });
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(subscriptionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(subscriptionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
     });
 
     it('skip canDisplayAutoPrompt and frequency capping check when preview enabled', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          previewEnabled: true,
-        })
-        .once();
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        previewEnabled: true,
+      });
       const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ false);
       const clientConfig = new ClientConfig({
         autoPromptConfig,
         uiPredicates,
         useUpdatedOfferFlows: true,
       });
-      getClientConfigExpectation.resolves(clientConfig).once();
-      storageMock.expects('get').never();
-      storageMock.expects('set').never();
+      getClientConfigSpy.mockResolvedValue(clientConfig);
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2081,41 +1999,40 @@ describes.realWin('AutoPromptManager', (env) => {
     });
 
     it('should show an infinitely repeatable intervention, despite past completions', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            {
+              type: 'TYPE_BYO_CTA',
+              configurationId: 'byocta_config_id',
+              numberOfCompletions: 10,
+            },
+          ],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
               {
+                configId: 'byocta_config_id',
                 type: 'TYPE_BYO_CTA',
-                configurationId: 'byocta_config_id',
-                numberOfCompletions: 10,
+                promptFrequencyCap,
+                closability: 'DISMISSIBLE',
+                repeatability: {
+                  type: 'INFINITE',
+                },
               },
             ],
-            engineId: '123',
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'byocta_config_id',
-                  type: 'TYPE_BYO_CTA',
-                  promptFrequencyCap,
-                  closability: 'DISMISSIBLE',
-                  repeatability: {
-                    type: 'INFINITE',
-                  },
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock);
+        },
+      });
+      stubFrequencyCappingTimestamps();
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_BYO_CTA',
         configurationId: 'byocta_config_id',
         preference: undefined,
@@ -2128,43 +2045,41 @@ describes.realWin('AutoPromptManager', (env) => {
     });
 
     it('should not show a repeatable intervention due to past completion within the global frequency cap', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            {
+              type: 'TYPE_BYO_CTA',
+              configurationId: 'byocta_config_id',
+              numberOfCompletions: 10,
+            },
+          ],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            globalFrequencyCap: {
+              duration: {
+                seconds: 500,
+              },
+            },
+            interventions: [
               {
+                configId: 'byocta_config_id',
                 type: 'TYPE_BYO_CTA',
-                configurationId: 'byocta_config_id',
-                numberOfCompletions: 10,
+                duration: {
+                  seconds: 100,
+                },
+                closability: 'DISMISSIBLE',
+                repeatability: {
+                  type: 'INFINITE',
+                },
               },
             ],
-            engineId: '123',
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              globalFrequencyCap: {
-                duration: {
-                  seconds: 500,
-                },
-              },
-              interventions: [
-                {
-                  configId: 'byocta_config_id',
-                  type: 'TYPE_BYO_CTA',
-                  duration: {
-                    seconds: 100,
-                  },
-                  closability: 'DISMISSIBLE',
-                  repeatability: {
-                    type: 'INFINITE',
-                  },
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock, {
+        },
+      });
+      stubFrequencyCappingTimestamps({
         'TYPE_BYO_CTA': {
           completions: [CURRENT_TIME - 200],
         },
@@ -2175,25 +2090,24 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({});
 
-      expect(startSpy).to.not.have.been.called;
-      expect(actionFlowSpy).to.not.have.been.called;
+      expectFrequencyCappingTimestamps();
+      expect(startSpy).not.toHaveBeenCalled();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
     });
 
     it('preview should show a dismissble CTA when ContentType OPEN', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          previewEnabled: true,
-        })
-        .once();
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        previewEnabled: true,
+      });
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2206,20 +2120,18 @@ describes.realWin('AutoPromptManager', (env) => {
     });
 
     it('preview should show a blocking CTA when ContentType CLOSED', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          previewEnabled: true,
-        })
-        .once();
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        previewEnabled: true,
+      });
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
 
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2232,36 +2144,34 @@ describes.realWin('AutoPromptManager', (env) => {
     });
 
     it('should show the first CTA for contentType CLOSED, despite past dismissals', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [REGWALL_INTERVENTION, SUBSCRIPTION_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              globalFrequencyCap: {
-                duration: {
-                  seconds: 60,
-                },
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [REGWALL_INTERVENTION, SUBSCRIPTION_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            globalFrequencyCap: {
+              duration: {
+                seconds: 60,
               },
-              interventions: [
-                {
-                  configId: 'regwall_config_id',
-                  type: 'TYPE_REGISTRATION_WALL',
-                  closability: 'BLOCKING',
-                },
-                {
-                  configId: 'newsletter_config_id',
-                  type: 'TYPE_SUBSCRIPTION',
-                  closability: 'BLOCKING',
-                },
-              ],
             },
+            interventions: [
+              {
+                configId: 'regwall_config_id',
+                type: 'TYPE_REGISTRATION_WALL',
+                closability: 'BLOCKING',
+              },
+              {
+                configId: 'newsletter_config_id',
+                type: 'TYPE_SUBSCRIPTION',
+                closability: 'BLOCKING',
+              },
+            ],
           },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock, {
+        },
+      });
+      stubFrequencyCappingTimestamps({
         'TYPE_REWARDED_SURVEY': {
           impressions: [
             CURRENT_TIME - 2 * globalFrequencyCapDurationSeconds * SECOND_IN_MS,
@@ -2282,8 +2192,9 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
 
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REGISTRATION_WALL',
         configurationId: 'regwall_config_id',
         preference: undefined,
@@ -2291,7 +2202,7 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: false,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
@@ -2303,32 +2214,39 @@ describes.realWin('AutoPromptManager', (env) => {
         uiPredicates,
         useUpdatedOfferFlows: true,
       });
-      getClientConfigExpectation.resolves(clientConfig).once();
-      expectFrequencyCappingTimestamps(storageMock);
+      getClientConfigSpy.mockResolvedValue(clientConfig);
+      stubFrequencyCappingTimestamps();
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(contributionPromptFnSpy).to.have.been.calledOnce;
-      expect(logEventSpy).to.be.calledOnceWith({
-        eventType: AnalyticsEvent.EVENT_FREQUENCY_CAP_CONFIG_NOT_FOUND_ERROR,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
+      expectFrequencyCappingTimestamps();
+      expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_FREQUENCY_CAP_CONFIG_NOT_FOUND_ERROR,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
     });
 
     it('should show the first CTA if there are no stored impressions', async () => {
-      expectFrequencyCappingTimestamps(storageMock);
+      stubFrequencyCappingTimestamps();
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(contributionPromptFnSpy).to.have.been.calledOnce;
+      expectFrequencyCappingTimestamps();
+      expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should show the first CTA if the frequency cap is not met', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [
             CURRENT_TIME -
@@ -2353,11 +2271,12 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(contributionPromptFnSpy).to.have.been.calledOnce;
+      expectFrequencyCappingTimestamps();
+      expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should show the first CTA if the first CTA was abandoned', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [
             CURRENT_TIME -
@@ -2374,11 +2293,12 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(contributionPromptFnSpy).to.have.been.calledOnce;
+      expectFrequencyCappingTimestamps();
+      expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should show the first CTA and log an error if the timestamps parsed from localstorage is invalid', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           notImpressions: [
             CURRENT_TIME -
@@ -2400,22 +2320,29 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(contributionPromptFnSpy).to.have.been.calledOnce;
-      expect(logEventSpy).to.be.calledOnceWith({
-        eventType: AnalyticsEvent.EVENT_LOCAL_STORAGE_TIMESTAMPS_PARSING_ERROR,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
+      expectFrequencyCappingTimestamps();
+      expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType:
+            AnalyticsEvent.EVENT_LOCAL_STORAGE_TIMESTAMPS_PARSING_ERROR,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
     });
 
     it('should show the first CTA if frequency cap has passed', async () => {
       const contributionTimestamps =
         CURRENT_TIME -
         (contributionFrequencyCapDurationSeconds + 1) * SECOND_IN_MS;
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [contributionTimestamps],
           dismissals: [contributionTimestamps],
@@ -2428,14 +2355,15 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(contributionPromptFnSpy).to.have.been.calledOnce;
+      expectFrequencyCappingTimestamps();
+      expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
     });
 
     it('should show the second CTA if the frequency cap for contributions is met', async () => {
       const contributionTimestamps =
         CURRENT_TIME -
         (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [contributionTimestamps],
           dismissals: [contributionTimestamps],
@@ -2448,16 +2376,22 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledOnceWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2465,7 +2399,7 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
@@ -2475,7 +2409,7 @@ describes.realWin('AutoPromptManager', (env) => {
       const contributionTimestamps =
         CURRENT_TIME -
         (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [contributionTimestamps],
           completions: [contributionTimestamps],
@@ -2488,16 +2422,22 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledOnceWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2505,64 +2445,62 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
     it('should show the second CTA if the global frequency cap is undefined and prompt frequency cap for contributions is met', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [
-              CONTRIBUTION_INTERVENTION,
-              SURVEY_INTERVENTION,
-              NEWSLETTER_INTERVENTION,
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            CONTRIBUTION_INTERVENTION,
+            SURVEY_INTERVENTION,
+            NEWSLETTER_INTERVENTION,
+          ],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'contribution_config_id',
+                type: 'TYPE_CONTRIBUTION',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: contributionFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: surveyFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'newsletter_config_id',
+                type: 'TYPE_NEWSLETTER_SIGNUP',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: newsletterFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
             ],
-            engineId: '123',
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'contribution_config_id',
-                  type: 'TYPE_CONTRIBUTION',
-                  promptFrequencyCap: {
-                    duration: {
-                      seconds: contributionFrequencyCapDurationSeconds,
-                    },
-                  },
-                  closability: 'DISMISSIBLE',
-                },
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  promptFrequencyCap: {
-                    duration: {
-                      seconds: surveyFrequencyCapDurationSeconds,
-                    },
-                  },
-                  closability: 'DISMISSIBLE',
-                },
-                {
-                  configId: 'newsletter_config_id',
-                  type: 'TYPE_NEWSLETTER_SIGNUP',
-                  promptFrequencyCap: {
-                    duration: {
-                      seconds: newsletterFrequencyCapDurationSeconds,
-                    },
-                  },
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
-          },
-        })
-        .once();
+        },
+      });
 
       const contributionTimestamps =
         CURRENT_TIME -
         (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [contributionTimestamps],
           dismissals: [contributionTimestamps],
@@ -2575,16 +2513,22 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledOnceWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2592,7 +2536,7 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
@@ -2600,7 +2544,7 @@ describes.realWin('AutoPromptManager', (env) => {
       const contributionTimestamps =
         CURRENT_TIME -
         (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [contributionTimestamps],
           dismissals: [contributionTimestamps],
@@ -2619,16 +2563,22 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledOnceWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2636,55 +2586,53 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
     it('should show the second CTA if the frequency cap for contributions is undefined and the default anyPromptFrequencyCap is met', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [
-              CONTRIBUTION_INTERVENTION,
-              SURVEY_INTERVENTION,
-              NEWSLETTER_INTERVENTION,
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            CONTRIBUTION_INTERVENTION,
+            SURVEY_INTERVENTION,
+            NEWSLETTER_INTERVENTION,
+          ],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'contribution_config_id',
+                type: 'TYPE_CONTRIBUTION',
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: surveyFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'newsletter_config_id',
+                type: 'TYPE_NEWSLETTER_SIGNUP',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: newsletterFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
             ],
-            engineId: '123',
           },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'contribution_config_id',
-                  type: 'TYPE_CONTRIBUTION',
-                  closability: 'DISMISSIBLE',
-                },
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  promptFrequencyCap: {
-                    duration: {
-                      seconds: surveyFrequencyCapDurationSeconds,
-                    },
-                  },
-                  closability: 'DISMISSIBLE',
-                },
-                {
-                  configId: 'newsletter_config_id',
-                  type: 'TYPE_NEWSLETTER_SIGNUP',
-                  promptFrequencyCap: {
-                    duration: {
-                      seconds: newsletterFrequencyCapDurationSeconds,
-                    },
-                  },
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock, {
+        },
+      });
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [
             CURRENT_TIME - 2 * globalFrequencyCapDurationSeconds * SECOND_IN_MS,
@@ -2705,24 +2653,33 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CONFIG_NOT_FOUND,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CONFIG_NOT_FOUND,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2730,12 +2687,12 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
     it('should show the second CTA if the second prompt frequency has passed', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [
             CURRENT_TIME -
@@ -2780,16 +2737,21 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_REWARDED_SURVEY',
         configurationId: 'survey_config_id',
         preference: undefined,
@@ -2797,13 +2759,13 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
     it('should show the third CTA if the frequency cap for contributions is met and survey analytics is not configured', async () => {
       setWinWithAnalytics({setupGtag: false, setupGa: false, setupGtm: false});
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [
             CURRENT_TIME -
@@ -2828,16 +2790,22 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledOnceWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_NEWSLETTER_SIGNUP',
         configurationId: 'newsletter_config_id',
         preference: undefined,
@@ -2845,12 +2813,12 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
     it('should show the third CTA if the frequency caps for contributions and surveys are met', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [
             CURRENT_TIME -
@@ -2895,24 +2863,33 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_NEWSLETTER_SIGNUP',
         configurationId: 'newsletter_config_id',
         preference: undefined,
@@ -2920,7 +2897,7 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
@@ -2935,8 +2912,8 @@ describes.realWin('AutoPromptManager', (env) => {
         uiPredicates,
         useUpdatedOfferFlows: true,
       });
-      getClientConfigExpectation.resolves(clientConfig).once();
-      expectFrequencyCappingTimestamps(storageMock, {
+      getClientConfigSpy.mockResolvedValue(clientConfig);
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [
             CURRENT_TIME -
@@ -2981,24 +2958,33 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_NEWSLETTER_SIGNUP',
         configurationId: 'newsletter_config_id',
         preference: undefined,
@@ -3006,12 +2992,12 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
     it('should show the third CTA if the third prompt frequency has passed', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_CONTRIBUTION': {
           impressions: [
             CURRENT_TIME -
@@ -3076,24 +3062,33 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
         action: 'TYPE_NEWSLETTER_SIGNUP',
         configurationId: 'newsletter_config_id',
         preference: undefined,
@@ -3101,12 +3096,12 @@ describes.realWin('AutoPromptManager', (env) => {
         isClosable: true,
         calledManually: false,
         shouldRenderPreview: false,
-        onAlternateAction: sinon.match.func,
+        onAlternateAction: expect.any(Function),
       });
     });
 
     it('should not show any CTA if the global frequency cap is met', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
+      stubFrequencyCappingTimestamps({
         'TYPE_REWARDED_AD': {
           impressions: [CURRENT_TIME],
           completions: [CURRENT_TIME],
@@ -3119,26 +3114,1807 @@ describes.realWin('AutoPromptManager', (env) => {
 
       await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
 
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_GLOBAL_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
-      expect(actionFlowSpy).to.not.have.been.called;
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_GLOBAL_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
     });
 
     it('should not show any CTA if the global frequency cap is met via nanos', async () => {
-      getArticleExpectation
-        .resolves({
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            CONTRIBUTION_INTERVENTION,
+            SURVEY_INTERVENTION,
+            NEWSLETTER_INTERVENTION,
+          ],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            globalFrequencyCap: {
+              duration: {
+                nanos: funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_NANO,
+              },
+            },
+            interventions: [
+              {
+                configId: 'contribution_config_id',
+                type: 'TYPE_CONTRIBUTION',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: contributionFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: surveyFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'newsletter_config_id',
+                type: 'TYPE_NEWSLETTER_SIGNUP',
+                promptFrequencyCap: {
+                  duration: {
+                    seconds: newsletterFrequencyCapDurationSeconds,
+                  },
+                },
+                closability: 'DISMISSIBLE',
+              },
+            ],
+          },
+        },
+      });
+      stubFrequencyCappingTimestamps({
+        'TYPE_CONTRIBUTION': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'contribution_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+      });
+
+      await autoPromptManager.showAutoPrompt({});
+
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_GLOBAL_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not show any CTA if the frequency cap is met for all CTAs (but global cap is not)', async () => {
+      stubFrequencyCappingTimestamps({
+        'TYPE_CONTRIBUTION': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'TYPE_REWARDED_SURVEY': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'TYPE_NEWSLETTER_SIGNUP': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'contribution_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'survey_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'newsletter_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+      });
+
+      await autoPromptManager.showAutoPrompt({});
+
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not show any CTA if the frequency cap is met for all CTAs via completions (but global cap is not)', async () => {
+      stubFrequencyCappingTimestamps({
+        'TYPE_CONTRIBUTION': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          completions: [
+            CURRENT_TIME -
+              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'TYPE_REWARDED_SURVEY': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          completions: [
+            CURRENT_TIME -
+              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'TYPE_NEWSLETTER_SIGNUP': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          completions: [
+            CURRENT_TIME -
+              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'contribution_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          completions: [
+            CURRENT_TIME -
+              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'survey_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          completions: [
+            CURRENT_TIME -
+              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+        'newsletter_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+          completions: [
+            CURRENT_TIME -
+              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+          ],
+        },
+      });
+
+      await autoPromptManager.showAutoPrompt({});
+
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not show any CTA if the frequency cap is undefined for all CTAs and the default anyPromptFrequencyCap is met (but global cap is not)', async () => {
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            CONTRIBUTION_INTERVENTION,
+            SURVEY_INTERVENTION,
+            NEWSLETTER_INTERVENTION,
+          ],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            globalFrequencyCap: {
+              duration: {
+                seconds: funnelGlobalFrequencyCapDurationSeconds,
+              },
+            },
+            interventions: [
+              {
+                configId: 'contribution_config_id',
+                type: 'TYPE_CONTRIBUTION',
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                closability: 'DISMISSIBLE',
+              },
+              {
+                configId: 'newsletter_config_id',
+                type: 'TYPE_NEWSLETTER_SIGNUP',
+                closability: 'DISMISSIBLE',
+              },
+            ],
+          },
+        },
+      });
+      stubFrequencyCappingTimestamps({
+        'TYPE_CONTRIBUTION': {
+          impressions: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+        },
+        'TYPE_REWARDED_SURVEY': {
+          impressions: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+        },
+        'TYPE_NEWSLETTER_SIGNUP': {
+          impressions: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+        },
+        'contribution_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+        },
+        'survey_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+        },
+        'newsletter_config_id': {
+          impressions: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+          dismissals: [
+            CURRENT_TIME -
+              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+          ],
+        },
+      });
+
+      await autoPromptManager.showAutoPrompt({});
+
+      expectFrequencyCappingTimestamps();
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
+      expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      expect(startSpy).not.toHaveBeenCalled();
+      expect(actionFlowSpy).not.toHaveBeenCalled();
+    });
+
+    it('should show a dismissible CTA for CLOSED contentType', async () => {
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                closability: 'DISMISSIBLE',
+              },
+            ],
+          },
+        },
+      });
+      stubFrequencyCappingTimestamps();
+
+      await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
+
+      expectFrequencyCappingTimestamps();
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+        action: 'TYPE_REWARDED_SURVEY',
+        configurationId: 'survey_config_id',
+        preference: undefined,
+        autoPromptType: undefined,
+        isClosable: true,
+        calledManually: false,
+        shouldRenderPreview: false,
+        onAlternateAction: undefined,
+      });
+    });
+
+    it('should show a subscription intervention', async () => {
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SUBSCRIPTION_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'subscription_config_id',
+                type: 'TYPE_SUBSCRIPTION',
+                closability: 'BLOCKING',
+              },
+            ],
+          },
+        },
+      });
+
+      await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
+
+      expect(subscriptionPromptFnSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should show a dismissible CTA with Closability DISMISSIBLE', async () => {
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                closability: 'DISMISSIBLE',
+              },
+            ],
+          },
+        },
+      });
+      stubFrequencyCappingTimestamps();
+
+      await autoPromptManager.showAutoPrompt({});
+
+      expectFrequencyCappingTimestamps();
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+        action: 'TYPE_REWARDED_SURVEY',
+        configurationId: 'survey_config_id',
+        preference: undefined,
+        autoPromptType: undefined,
+        isClosable: true,
+        calledManually: false,
+        shouldRenderPreview: false,
+        onAlternateAction: undefined,
+      });
+    });
+
+    it('should show a blocking CTA with Closability BLOCKING', async () => {
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                closability: 'BLOCKING',
+              },
+            ],
+          },
+        },
+      });
+      stubFrequencyCappingTimestamps();
+
+      await autoPromptManager.showAutoPrompt({});
+
+      expectFrequencyCappingTimestamps();
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+        action: 'TYPE_REWARDED_SURVEY',
+        configurationId: 'survey_config_id',
+        preference: undefined,
+        autoPromptType: undefined,
+        isClosable: false,
+        calledManually: false,
+        shouldRenderPreview: false,
+        onAlternateAction: undefined,
+      });
+    });
+
+    it('should show a dismissible CTA with unset Closability on OPEN contentType', async () => {
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+              },
+            ],
+          },
+        },
+      });
+      stubFrequencyCappingTimestamps();
+
+      await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+      expectFrequencyCappingTimestamps();
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+        action: 'TYPE_REWARDED_SURVEY',
+        configurationId: 'survey_config_id',
+        preference: undefined,
+        autoPromptType: undefined,
+        isClosable: true,
+        calledManually: false,
+        shouldRenderPreview: false,
+        onAlternateAction: undefined,
+      });
+    });
+
+    it('should show a blocking CTA with unset Closability on CLOSED contentType', async () => {
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+              },
+            ],
+          },
+        },
+      });
+
+      await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
+
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+        action: 'TYPE_REWARDED_SURVEY',
+        configurationId: 'survey_config_id',
+        preference: undefined,
+        autoPromptType: undefined,
+        isClosable: false,
+        calledManually: false,
+        shouldRenderPreview: false,
+        onAlternateAction: undefined,
+      });
+    });
+
+    it('should show the CTA after the specified delay for dismissible contentType', async () => {
+      autoPromptConfig = new AutoPromptConfig({displayDelaySeconds: 99});
+      const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
+      const clientConfig = new ClientConfig({
+        autoPromptConfig,
+        uiPredicates,
+        useUpdatedOfferFlows: true,
+      });
+      getClientConfigSpy.mockResolvedValue(clientConfig);
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                closability: 'DISMISSIBLE',
+              },
+            ],
+          },
+        },
+      });
+      const setTimeoutSpy = vi
+        .spyOn(win, 'setTimeout')
+        .mockImplementation(() => {});
+
+      await autoPromptManager.showAutoPrompt({});
+
+      expect(setTimeoutSpy).toHaveBeenCalledTimes(1);
+      expect(setTimeoutSpy).toHaveBeenCalledWith(expect.anything(), 99000);
+    });
+
+    it('should show the CTA with no delay for blocking CTA', async () => {
+      autoPromptConfig = new AutoPromptConfig({displayDelaySeconds: 99});
+      const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
+      const clientConfig = new ClientConfig({
+        autoPromptConfig,
+        uiPredicates,
+        useUpdatedOfferFlows: true,
+      });
+      getClientConfigSpy.mockResolvedValue(clientConfig);
+      getArticleSpy.mockResolvedValue({
+        audienceActions: {
+          actions: [SURVEY_INTERVENTION],
+          engineId: '123',
+        },
+        actionOrchestration: {
+          interventionFunnel: {
+            interventions: [
+              {
+                configId: 'survey_config_id',
+                type: 'TYPE_REWARDED_SURVEY',
+                closability: 'BLOCKING',
+              },
+            ],
+          },
+        },
+      });
+      const setTimeoutSpy = vi.spyOn(win, 'setTimeout');
+
+      await autoPromptManager.showAutoPrompt({});
+
+      expect(setTimeoutSpy).not.toHaveBeenCalled();
+      expect(startSpy).toHaveBeenCalledTimes(1);
+      expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+        action: 'TYPE_REWARDED_SURVEY',
+        configurationId: 'survey_config_id',
+        preference: undefined,
+        autoPromptType: undefined,
+        isClosable: false,
+        calledManually: false,
+        shouldRenderPreview: false,
+        onAlternateAction: undefined,
+      });
+    });
+
+    it(`should set isInDevMode_ to false`, async () => {
+      await autoPromptManager.showAutoPrompt({});
+
+      expect(autoPromptManager.isInDevMode_).toBe(false);
+    });
+
+    describe('when reader cannot purchase', () => {
+      const createArticle = (intervention, closability) => ({
+        audienceActions: {actions: [intervention], engineId: '123'},
+        actionOrchestration: {
+          interventionFunnel: {
+            globalFrequencyCap: {
+              duration: {seconds: funnelGlobalFrequencyCapDurationSeconds},
+            },
+            interventions: [
+              {
+                configId: intervention.configurationId,
+                type: intervention.type,
+                promptFrequencyCap: {
+                  duration: {seconds: contributionFrequencyCapDurationSeconds},
+                },
+                closability,
+              },
+            ],
+          },
+        },
+      });
+
+      beforeEach(() => {
+        getClientConfigSpy.mockResolvedValue(
+          new ClientConfig({
+            autoPromptConfig,
+            uiPredicates: new UiPredicates(
+              /* canDisplayAutoPrompt */ true,
+              /* canDisplayButton */ false,
+              /* purchaseUnavailableRegion */ true
+            ),
+            useUpdatedOfferFlows: true,
+          })
+        );
+      });
+
+      it('filters out if monetary, open content, dismissible', async () => {
+        getArticleSpy.mockResolvedValue(
+          createArticle(SUBSCRIPTION_INTERVENTION, 'DISMISSIBLE')
+        );
+
+        await autoPromptManager.showAutoPrompt({
+          contentType: ContentType.OPEN,
+        });
+
+        expect(subscriptionPromptFnSpy).not.toHaveBeenCalled();
+      });
+
+      it('filters out if monetary, open content, non-dismissible', async () => {
+        getArticleSpy.mockResolvedValue(
+          createArticle(SUBSCRIPTION_INTERVENTION, 'BLOCKING')
+        );
+
+        await autoPromptManager.showAutoPrompt({
+          contentType: ContentType.OPEN,
+        });
+
+        expect(subscriptionPromptFnSpy).not.toHaveBeenCalled();
+      });
+
+      it('filters out if monetary, closed content, dismissible', async () => {
+        getArticleSpy.mockResolvedValue(
+          createArticle(CONTRIBUTION_INTERVENTION, 'DISMISSIBLE')
+        );
+
+        await autoPromptManager.showAutoPrompt({
+          contentType: ContentType.CLOSED,
+        });
+
+        expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+      });
+
+      it('shows if closed content and non-dismissible', async () => {
+        getArticleSpy.mockResolvedValue(
+          createArticle(CONTRIBUTION_INTERVENTION, 'UNSPECIFIED')
+        );
+
+        await autoPromptManager.showAutoPrompt({
+          contentType: ContentType.CLOSED,
+        });
+
+        expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('shows if open content, non-dismissible, experiment enabled', async () => {
+        const article = {
+          ...createArticle(CONTRIBUTION_INTERVENTION, 'BLOCKING'),
+          experimentConfig: {experimentFlags: ['bcontrib_experiment']},
+        };
+        getArticleSpy.mockResolvedValue(article);
+        stubFrequencyCappingTimestamps();
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('passes configurationId if multi-instance monetary CTA experiment enabled', async () => {
+        const article = {
+          ...createArticle(CONTRIBUTION_INTERVENTION, 'BLOCKING'),
+          experimentConfig: {
+            experimentFlags: [
+              'bcontrib_experiment',
+              'multi_instance_monetary_cta_experiment',
+            ],
+          },
+        };
+        getArticleSpy.mockResolvedValue(article);
+        stubFrequencyCappingTimestamps();
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+        expect(contributionPromptFnSpy.mock.calls[0][0].configurationId).toBe(
+          'contribution_config_id'
+        );
+      });
+    });
+
+    describe('with frequency capping writes ONLY by configId', () => {
+      beforeEach(() => {
+        getArticleSpy.mockResolvedValue({
           audienceActions: {
             actions: [
               CONTRIBUTION_INTERVENTION,
               SURVEY_INTERVENTION,
+              SURVEY_B_INTERVENTION,
+              NEWSLETTER_INTERVENTION,
+            ],
+            engineId: '123',
+          },
+          actionOrchestration: {
+            interventionFunnel: {
+              globalFrequencyCap: {
+                duration: {
+                  seconds: funnelGlobalFrequencyCapDurationSeconds,
+                },
+              },
+              interventions: [
+                {
+                  configId: 'contribution_config_id',
+                  type: 'TYPE_CONTRIBUTION',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: contributionFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'survey_config_id',
+                  type: 'TYPE_REWARDED_SURVEY',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: surveyFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'survey_b_config_id',
+                  type: 'TYPE_REWARDED_SURVEY',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: surveyFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'newsletter_config_id',
+                  type: 'TYPE_NEWSLETTER_SIGNUP',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: newsletterFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+              ],
+            },
+          },
+        });
+      });
+
+      it('should not show a repeatable intervention due to past completion within the global frequency cap', async () => {
+        getArticleSpy.mockResolvedValue({
+          audienceActions: {
+            actions: [
+              {
+                type: 'TYPE_BYO_CTA',
+                configurationId: 'byocta_config_id',
+                numberOfCompletions: 10,
+              },
+            ],
+            engineId: '123',
+          },
+          actionOrchestration: {
+            interventionFunnel: {
+              globalFrequencyCap: {
+                duration: {
+                  seconds: 500,
+                },
+              },
+              interventions: [
+                {
+                  configId: 'byocta_config_id',
+                  type: 'TYPE_BYO_CTA',
+                  duration: {
+                    seconds: 100,
+                  },
+                  closability: 'DISMISSIBLE',
+                  repeatability: {
+                    type: 'INFINITE',
+                  },
+                },
+              ],
+            },
+          },
+        });
+        stubFrequencyCappingTimestamps({
+          'byocta_config_id': {
+            completions: [CURRENT_TIME - 200],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({});
+
+        expectFrequencyCappingTimestamps();
+        expect(startSpy).not.toHaveBeenCalled();
+        expect(actionFlowSpy).not.toHaveBeenCalled();
+      });
+
+      it('should show the first CTA and log an error if the timestamps parsed from localstorage is invalid', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            notImpressions: [
+              CURRENT_TIME -
+                10 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType:
+              AnalyticsEvent.EVENT_LOCAL_STORAGE_TIMESTAMPS_PARSING_ERROR,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+      });
+
+      it('should show the first CTA if the frequency cap is not met', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                10 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            completions: [
+              CURRENT_TIME -
+                10 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('should show the first CTA if the first CTA was abandoned', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (funnelGlobalFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('should show the first CTA and log an error if the timestamps parsed from localstorage is invalid', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            notImpressions: [
+              CURRENT_TIME -
+                10 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            completions: [(CURRENT_TIME - 1) * SECOND_IN_MS],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType:
+              AnalyticsEvent.EVENT_LOCAL_STORAGE_TIMESTAMPS_PARSING_ERROR,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+      });
+
+      it('should show the first CTA if frequency cap has passed', async () => {
+        const contributionTimestamps =
+          CURRENT_TIME -
+          (contributionFrequencyCapDurationSeconds + 1) * SECOND_IN_MS;
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [contributionTimestamps],
+            completions: [contributionTimestamps],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+      });
+
+      it('should show the second CTA if the frequency cap for contributions is met', async () => {
+        const contributionTimestamps =
+          CURRENT_TIME -
+          (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [contributionTimestamps],
+            dismissals: [contributionTimestamps],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the second CTA if the frequency cap for contributions is met via completions', async () => {
+        // Note, a contribution completion completes the funnel, but should be
+        // treated the same as dismissals in terms of prompt frequency.
+        const contributionTimestamps =
+          CURRENT_TIME -
+          (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [contributionTimestamps],
+            completions: [contributionTimestamps],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the second CTA if the global frequency cap is undefined and prompt frequency cap for contributions is met', async () => {
+        getArticleSpy.mockResolvedValue({
+          audienceActions: {
+            actions: [
+              CONTRIBUTION_INTERVENTION,
+              SURVEY_INTERVENTION,
+              SURVEY_B_INTERVENTION,
+              NEWSLETTER_INTERVENTION,
+            ],
+            engineId: '123',
+          },
+          actionOrchestration: {
+            interventionFunnel: {
+              interventions: [
+                {
+                  configId: 'contribution_config_id',
+                  type: 'TYPE_CONTRIBUTION',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: contributionFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'survey_config_id',
+                  type: 'TYPE_REWARDED_SURVEY',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: surveyFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'survey_b_config_id',
+                  type: 'TYPE_REWARDED_SURVEY',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: surveyFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'newsletter_config_id',
+                  type: 'TYPE_NEWSLETTER_SIGNUP',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: newsletterFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+              ],
+            },
+          },
+        });
+
+        const contributionTimestamps =
+          CURRENT_TIME -
+          (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [contributionTimestamps],
+            dismissals: [contributionTimestamps],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the second CTA if the prompt frequency cap for contributions is met, despite recent impressions for the second prompt', async () => {
+        const contributionTimestamps =
+          CURRENT_TIME -
+          (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [contributionTimestamps],
+            dismissals: [contributionTimestamps],
+          },
+          'survey_config_id': {
+            impressions: [CURRENT_TIME - 1],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the second CTA if the frequency cap for contributions is undefined and the default anyPromptFrequencyCap is met', async () => {
+        getArticleSpy.mockResolvedValue({
+          audienceActions: {
+            actions: [
+              CONTRIBUTION_INTERVENTION,
+              SURVEY_INTERVENTION,
+              SURVEY_B_INTERVENTION,
+              NEWSLETTER_INTERVENTION,
+            ],
+            engineId: '123',
+          },
+          actionOrchestration: {
+            interventionFunnel: {
+              interventions: [
+                {
+                  configId: 'contribution_config_id',
+                  type: 'TYPE_CONTRIBUTION',
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'survey_config_id',
+                  type: 'TYPE_REWARDED_SURVEY',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: surveyFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'survey_b_config_id',
+                  type: 'TYPE_REWARDED_SURVEY',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: surveyFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
+                  configId: 'newsletter_config_id',
+                  type: 'TYPE_NEWSLETTER_SIGNUP',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: newsletterFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+              ],
+            },
+          },
+        });
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                2 * globalFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                2 * globalFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CONFIG_NOT_FOUND,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the second CTA if the second prompt frequency has passed', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                2 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                2 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+          'survey_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (surveyFrequencyCapDurationSeconds + 1) * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (surveyFrequencyCapDurationSeconds + 1) * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the newsletter CTA if the frequency cap for contributions is met and survey analytics is not configured', async () => {
+        setWinWithAnalytics({
+          setupGtag: false,
+          setupGa: false,
+          setupGtm: false,
+        });
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                2 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                2 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledTimes(1);
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_NEWSLETTER_SIGNUP',
+          configurationId: 'newsletter_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the third CTA if the frequency caps for contribution and first survey are met', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+          },
+          'survey_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (surveyFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (surveyFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_b_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the third CTA if the frequency caps for contributions and surveys are undefined and the default anyPromptFrequencyCap is met', async () => {
+        autoPromptConfig = new AutoPromptConfig({
+          globalFrequencyCapDurationSeconds,
+          anyPromptFrequencyCapDurationSeconds,
+        });
+        const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
+        const clientConfig = new ClientConfig({
+          autoPromptConfig,
+          uiPredicates,
+          useUpdatedOfferFlows: true,
+        });
+        getClientConfigSpy.mockResolvedValue(clientConfig);
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+          },
+          'survey_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_b_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should show the third CTA if the third prompt frequency has passed', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+          },
+          'survey_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (surveyFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (surveyFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
+            ],
+          },
+          'survey_b_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                (surveyFrequencyCapDurationSeconds + 1) * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                (surveyFrequencyCapDurationSeconds + 1) * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(startSpy).toHaveBeenCalledTimes(1);
+        expect(actionFlowSpy).toHaveBeenCalledWith(deps, {
+          action: 'TYPE_REWARDED_SURVEY',
+          configurationId: 'survey_b_config_id',
+          preference: undefined,
+          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+          isClosable: true,
+          calledManually: false,
+          shouldRenderPreview: false,
+          onAlternateAction: expect.any(Function),
+        });
+      });
+
+      it('should not show any CTA if the global frequency cap is met', async () => {
+        stubFrequencyCappingTimestamps({
+          'rewarded_ad_config_id': {
+            impressions: [CURRENT_TIME],
+            completions: [CURRENT_TIME],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_GLOBAL_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+        expect(startSpy).not.toHaveBeenCalled();
+        expect(actionFlowSpy).not.toHaveBeenCalled();
+      });
+
+      it('should not show any CTA if the global frequency cap is met via nanos', async () => {
+        getArticleSpy.mockResolvedValue({
+          audienceActions: {
+            actions: [
+              CONTRIBUTION_INTERVENTION,
+              SURVEY_INTERVENTION,
+              SURVEY_B_INTERVENTION,
               NEWSLETTER_INTERVENTION,
             ],
             engineId: '123',
@@ -3173,6 +4949,16 @@ describes.realWin('AutoPromptManager', (env) => {
                   closability: 'DISMISSIBLE',
                 },
                 {
+                  configId: 'survey_b_config_id',
+                  type: 'TYPE_REWARDED_SURVEY',
+                  promptFrequencyCap: {
+                    duration: {
+                      seconds: surveyFrequencyCapDurationSeconds,
+                    },
+                  },
+                  closability: 'DISMISSIBLE',
+                },
+                {
                   configId: 'newsletter_config_id',
                   type: 'TYPE_NEWSLETTER_SIGNUP',
                   promptFrequencyCap: {
@@ -3185,251 +4971,235 @@ describes.realWin('AutoPromptManager', (env) => {
               ],
             },
           },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock, {
-        'TYPE_CONTRIBUTION': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'contribution_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
+        });
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+        });
+
+        await autoPromptManager.showAutoPrompt({});
+
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_GLOBAL_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+        expect(startSpy).not.toHaveBeenCalled();
+        expect(actionFlowSpy).not.toHaveBeenCalled();
       });
 
-      await autoPromptManager.showAutoPrompt({});
+      it('should not show any CTA if the frequency cap is met for all CTAs (but global cap is not)', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+          'survey_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+          'survey_b_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+          'newsletter_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            dismissals: [
+              CURRENT_TIME -
+                0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+        });
 
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_GLOBAL_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
-      expect(actionFlowSpy).to.not.have.been.called;
-    });
+        await autoPromptManager.showAutoPrompt({});
 
-    it('should not show any CTA if the frequency cap is met for all CTAs (but global cap is not)', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
-        'TYPE_CONTRIBUTION': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'TYPE_REWARDED_SURVEY': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'TYPE_NEWSLETTER_SIGNUP': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'contribution_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'survey_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'newsletter_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-      });
-
-      await autoPromptManager.showAutoPrompt({});
-
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
-      expect(actionFlowSpy).to.not.have.been.called;
-    });
-
-    it('should not show any CTA if the frequency cap is met for all CTAs via completions (but global cap is not)', async () => {
-      expectFrequencyCappingTimestamps(storageMock, {
-        'TYPE_CONTRIBUTION': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          completions: [
-            CURRENT_TIME -
-              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'TYPE_REWARDED_SURVEY': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          completions: [
-            CURRENT_TIME -
-              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'TYPE_NEWSLETTER_SIGNUP': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          completions: [
-            CURRENT_TIME -
-              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'contribution_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          completions: [
-            CURRENT_TIME -
-              0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'survey_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          completions: [
-            CURRENT_TIME -
-              0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
-        'newsletter_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-          completions: [
-            CURRENT_TIME -
-              0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-          ],
-        },
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+        expect(startSpy).not.toHaveBeenCalled();
+        expect(actionFlowSpy).not.toHaveBeenCalled();
       });
 
-      await autoPromptManager.showAutoPrompt({});
+      it('should not show any CTA if the frequency cap is met for all CTAs via completions (but global cap is not)', async () => {
+        stubFrequencyCappingTimestamps({
+          'contribution_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            completions: [
+              CURRENT_TIME -
+                0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+          'survey_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            completions: [
+              CURRENT_TIME -
+                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+          'survey_b_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            completions: [
+              CURRENT_TIME -
+                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+          'newsletter_config_id': {
+            impressions: [
+              CURRENT_TIME -
+                0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+            completions: [
+              CURRENT_TIME -
+                0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
+            ],
+          },
+        });
 
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
-      expect(actionFlowSpy).to.not.have.been.called;
-    });
+        await autoPromptManager.showAutoPrompt({});
 
-    it('should not show any CTA if the frequency cap is undefined for all CTAs and the default anyPromptFrequencyCap is met (but global cap is not)', async () => {
-      getArticleExpectation
-        .resolves({
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+        expect(startSpy).not.toHaveBeenCalled();
+        expect(actionFlowSpy).not.toHaveBeenCalled();
+      });
+
+      it('should not show any CTA if the frequency cap is undefined for all CTAs and the default anyPromptFrequencyCap is met (but global cap is not)', async () => {
+        getArticleSpy.mockResolvedValue({
           audienceActions: {
             actions: [
               CONTRIBUTION_INTERVENTION,
               SURVEY_INTERVENTION,
+              SURVEY_B_INTERVENTION,
               NEWSLETTER_INTERVENTION,
             ],
             engineId: '123',
@@ -3453,6 +5223,11 @@ describes.realWin('AutoPromptManager', (env) => {
                   closability: 'DISMISSIBLE',
                 },
                 {
+                  configId: 'survey_b_config_id',
+                  type: 'TYPE_REWARDED_SURVEY',
+                  closability: 'DISMISSIBLE',
+                },
+                {
                   configId: 'newsletter_config_id',
                   type: 'TYPE_NEWSLETTER_SIGNUP',
                   closability: 'DISMISSIBLE',
@@ -3460,1634 +5235,8 @@ describes.realWin('AutoPromptManager', (env) => {
               ],
             },
           },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock, {
-        'TYPE_CONTRIBUTION': {
-          impressions: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-        },
-        'TYPE_REWARDED_SURVEY': {
-          impressions: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-        },
-        'TYPE_NEWSLETTER_SIGNUP': {
-          impressions: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-        },
-        'contribution_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-        },
-        'survey_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-        },
-        'newsletter_config_id': {
-          impressions: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-          dismissals: [
-            CURRENT_TIME -
-              (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-          ],
-        },
-      });
-
-      await autoPromptManager.showAutoPrompt({});
-
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(logEventSpy).to.be.calledWith({
-        eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
-      expect(contributionPromptFnSpy).to.not.have.been.called;
-      expect(startSpy).to.not.have.been.called;
-      expect(actionFlowSpy).to.not.have.been.called;
-    });
-
-    it('should show a dismissible CTA for CLOSED contentType', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock);
-
-      await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
-
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
-        action: 'TYPE_REWARDED_SURVEY',
-        configurationId: 'survey_config_id',
-        preference: undefined,
-        autoPromptType: undefined,
-        isClosable: true,
-        calledManually: false,
-        shouldRenderPreview: false,
-        onAlternateAction: undefined,
-      });
-    });
-
-    it('should show a subscription intervention', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SUBSCRIPTION_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'subscription_config_id',
-                  type: 'TYPE_SUBSCRIPTION',
-                  closability: 'BLOCKING',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-
-      await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
-
-      expect(subscriptionPromptFnSpy).to.have.been.calledOnce;
-    });
-
-    it('should show a dismissible CTA with Closability DISMISSIBLE', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock);
-
-      await autoPromptManager.showAutoPrompt({});
-
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
-        action: 'TYPE_REWARDED_SURVEY',
-        configurationId: 'survey_config_id',
-        preference: undefined,
-        autoPromptType: undefined,
-        isClosable: true,
-        calledManually: false,
-        shouldRenderPreview: false,
-        onAlternateAction: undefined,
-      });
-    });
-
-    it('should show a blocking CTA with Closability BLOCKING', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  closability: 'BLOCKING',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock);
-
-      await autoPromptManager.showAutoPrompt({});
-
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
-        action: 'TYPE_REWARDED_SURVEY',
-        configurationId: 'survey_config_id',
-        preference: undefined,
-        autoPromptType: undefined,
-        isClosable: false,
-        calledManually: false,
-        shouldRenderPreview: false,
-        onAlternateAction: undefined,
-      });
-    });
-
-    it('should show a dismissible CTA with unset Closability on OPEN contentType', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      expectFrequencyCappingTimestamps(storageMock);
-
-      await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
-        action: 'TYPE_REWARDED_SURVEY',
-        configurationId: 'survey_config_id',
-        preference: undefined,
-        autoPromptType: undefined,
-        isClosable: true,
-        calledManually: false,
-        shouldRenderPreview: false,
-        onAlternateAction: undefined,
-      });
-    });
-
-    it('should show a blocking CTA with unset Closability on CLOSED contentType', async () => {
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-
-      await autoPromptManager.showAutoPrompt({contentType: ContentType.CLOSED});
-
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
-        action: 'TYPE_REWARDED_SURVEY',
-        configurationId: 'survey_config_id',
-        preference: undefined,
-        autoPromptType: undefined,
-        isClosable: false,
-        calledManually: false,
-        shouldRenderPreview: false,
-        onAlternateAction: undefined,
-      });
-    });
-
-    it('should show the CTA after the specified delay for dismissible contentType', async () => {
-      autoPromptConfig = new AutoPromptConfig({displayDelaySeconds: 99});
-      const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
-      const clientConfig = new ClientConfig({
-        autoPromptConfig,
-        uiPredicates,
-        useUpdatedOfferFlows: true,
-      });
-      getClientConfigExpectation.resolves(clientConfig).once();
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  closability: 'DISMISSIBLE',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      winMock
-        .expects('setTimeout')
-        .withExactArgs(sandbox.match.any, 99000)
-        .once();
-
-      await autoPromptManager.showAutoPrompt({});
-    });
-
-    it('should show the CTA with no delay for blocking CTA', async () => {
-      autoPromptConfig = new AutoPromptConfig({displayDelaySeconds: 99});
-      const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
-      const clientConfig = new ClientConfig({
-        autoPromptConfig,
-        uiPredicates,
-        useUpdatedOfferFlows: true,
-      });
-      getClientConfigExpectation.resolves(clientConfig).once();
-      getArticleExpectation
-        .resolves({
-          audienceActions: {
-            actions: [SURVEY_INTERVENTION],
-            engineId: '123',
-          },
-          actionOrchestration: {
-            interventionFunnel: {
-              interventions: [
-                {
-                  configId: 'survey_config_id',
-                  type: 'TYPE_REWARDED_SURVEY',
-                  closability: 'BLOCKING',
-                },
-              ],
-            },
-          },
-        })
-        .once();
-      winMock.expects('setTimeout').never();
-
-      await autoPromptManager.showAutoPrompt({});
-
-      expect(startSpy).to.have.been.calledOnce;
-      expect(actionFlowSpy).to.have.been.calledWith(deps, {
-        action: 'TYPE_REWARDED_SURVEY',
-        configurationId: 'survey_config_id',
-        preference: undefined,
-        autoPromptType: undefined,
-        isClosable: false,
-        calledManually: false,
-        shouldRenderPreview: false,
-        onAlternateAction: undefined,
-      });
-    });
-
-    it(`should set isInDevMode_ to false`, async () => {
-      await autoPromptManager.showAutoPrompt({});
-
-      expect(autoPromptManager.isInDevMode_).to.be.false;
-    });
-
-    describe('when reader cannot purchase', () => {
-      const createArticle = (intervention, closability) => ({
-        audienceActions: {actions: [intervention], engineId: '123'},
-        actionOrchestration: {
-          interventionFunnel: {
-            globalFrequencyCap: {
-              duration: {seconds: funnelGlobalFrequencyCapDurationSeconds},
-            },
-            interventions: [
-              {
-                configId: intervention.configurationId,
-                type: intervention.type,
-                promptFrequencyCap: {
-                  duration: {seconds: contributionFrequencyCapDurationSeconds},
-                },
-                closability,
-              },
-            ],
-          },
-        },
-      });
-
-      beforeEach(() => {
-        getClientConfigExpectation
-          .resolves(
-            new ClientConfig({
-              autoPromptConfig,
-              uiPredicates: new UiPredicates(
-                /* canDisplayAutoPrompt */ true,
-                /* canDisplayButton */ false,
-                /* purchaseUnavailableRegion */ true
-              ),
-              useUpdatedOfferFlows: true,
-            })
-          )
-          .once();
-      });
-
-      it('filters out if monetary, open content, dismissible', async () => {
-        getArticleExpectation
-          .resolves(createArticle(SUBSCRIPTION_INTERVENTION, 'DISMISSIBLE'))
-          .once();
-
-        await autoPromptManager.showAutoPrompt({
-          contentType: ContentType.OPEN,
         });
-
-        expect(subscriptionPromptFnSpy).not.to.have.been.called;
-      });
-
-      it('filters out if monetary, open content, non-dismissible', async () => {
-        getArticleExpectation
-          .resolves(createArticle(SUBSCRIPTION_INTERVENTION, 'BLOCKING'))
-          .once();
-
-        await autoPromptManager.showAutoPrompt({
-          contentType: ContentType.OPEN,
-        });
-
-        expect(subscriptionPromptFnSpy).not.to.have.been.called;
-      });
-
-      it('filters out if monetary, closed content, dismissible', async () => {
-        getArticleExpectation
-          .resolves(createArticle(CONTRIBUTION_INTERVENTION, 'DISMISSIBLE'))
-          .once();
-
-        await autoPromptManager.showAutoPrompt({
-          contentType: ContentType.CLOSED,
-        });
-
-        expect(contributionPromptFnSpy).not.to.have.been.called;
-      });
-
-      it('shows if closed content and non-dismissible', async () => {
-        getArticleExpectation
-          .resolves(createArticle(CONTRIBUTION_INTERVENTION, 'UNSPECIFIED'))
-          .once();
-
-        await autoPromptManager.showAutoPrompt({
-          contentType: ContentType.CLOSED,
-        });
-
-        expect(contributionPromptFnSpy).to.have.been.calledOnce;
-      });
-
-      it('shows if open content, non-dismissible, experiment enabled', async () => {
-        const article = {
-          ...createArticle(CONTRIBUTION_INTERVENTION, 'BLOCKING'),
-          experimentConfig: {experimentFlags: ['bcontrib_experiment']},
-        };
-        getArticleExpectation.resolves(article).once();
-        expectFrequencyCappingTimestamps(storageMock);
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(contributionPromptFnSpy).to.have.been.calledOnce;
-      });
-
-      it('passes configurationId if multi-instance monetary CTA experiment enabled', async () => {
-        const article = {
-          ...createArticle(CONTRIBUTION_INTERVENTION, 'BLOCKING'),
-          experimentConfig: {
-            experimentFlags: [
-              'bcontrib_experiment',
-              'multi_instance_monetary_cta_experiment',
-            ],
-          },
-        };
-        getArticleExpectation.resolves(article).once();
-        expectFrequencyCappingTimestamps(storageMock);
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(contributionPromptFnSpy).to.have.been.calledOnce;
-        expect(
-          contributionPromptFnSpy.getCall(0).args[0].configurationId
-        ).to.equal('contribution_config_id');
-      });
-    });
-
-    describe('with frequency capping writes ONLY by configId', () => {
-      beforeEach(() => {
-        getArticleExpectation
-          .resolves({
-            audienceActions: {
-              actions: [
-                CONTRIBUTION_INTERVENTION,
-                SURVEY_INTERVENTION,
-                SURVEY_B_INTERVENTION,
-                NEWSLETTER_INTERVENTION,
-              ],
-              engineId: '123',
-            },
-            actionOrchestration: {
-              interventionFunnel: {
-                globalFrequencyCap: {
-                  duration: {
-                    seconds: funnelGlobalFrequencyCapDurationSeconds,
-                  },
-                },
-                interventions: [
-                  {
-                    configId: 'contribution_config_id',
-                    type: 'TYPE_CONTRIBUTION',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: contributionFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: surveyFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_b_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: surveyFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'newsletter_config_id',
-                    type: 'TYPE_NEWSLETTER_SIGNUP',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: newsletterFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                ],
-              },
-            },
-          })
-          .once();
-      });
-
-      it('should not show a repeatable intervention due to past completion within the global frequency cap', async () => {
-        getArticleExpectation
-          .resolves({
-            audienceActions: {
-              actions: [
-                {
-                  type: 'TYPE_BYO_CTA',
-                  configurationId: 'byocta_config_id',
-                  numberOfCompletions: 10,
-                },
-              ],
-              engineId: '123',
-            },
-            actionOrchestration: {
-              interventionFunnel: {
-                globalFrequencyCap: {
-                  duration: {
-                    seconds: 500,
-                  },
-                },
-                interventions: [
-                  {
-                    configId: 'byocta_config_id',
-                    type: 'TYPE_BYO_CTA',
-                    duration: {
-                      seconds: 100,
-                    },
-                    closability: 'DISMISSIBLE',
-                    repeatability: {
-                      type: 'INFINITE',
-                    },
-                  },
-                ],
-              },
-            },
-          })
-          .once();
-        expectFrequencyCappingTimestamps(storageMock, {
-          'byocta_config_id': {
-            completions: [CURRENT_TIME - 200],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({});
-
-        expect(startSpy).to.not.have.been.called;
-        expect(actionFlowSpy).to.not.have.been.called;
-      });
-
-      it('should show the first CTA and log an error if the timestamps parsed from localstorage is invalid', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            notImpressions: [
-              CURRENT_TIME -
-                10 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(contributionPromptFnSpy).to.have.been.calledOnce;
-        expect(logEventSpy).to.be.calledOnceWith({
-          eventType:
-            AnalyticsEvent.EVENT_LOCAL_STORAGE_TIMESTAMPS_PARSING_ERROR,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-      });
-
-      it('should show the first CTA if the frequency cap is not met', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                10 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            completions: [
-              CURRENT_TIME -
-                10 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(contributionPromptFnSpy).to.have.been.calledOnce;
-      });
-
-      it('should show the first CTA if the first CTA was abandoned', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (funnelGlobalFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(contributionPromptFnSpy).to.have.been.calledOnce;
-      });
-
-      it('should show the first CTA and log an error if the timestamps parsed from localstorage is invalid', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            notImpressions: [
-              CURRENT_TIME -
-                10 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            completions: [(CURRENT_TIME - 1) * SECOND_IN_MS],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(contributionPromptFnSpy).to.have.been.calledOnce;
-        expect(logEventSpy).to.be.calledOnceWith({
-          eventType:
-            AnalyticsEvent.EVENT_LOCAL_STORAGE_TIMESTAMPS_PARSING_ERROR,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-      });
-
-      it('should show the first CTA if frequency cap has passed', async () => {
-        const contributionTimestamps =
-          CURRENT_TIME -
-          (contributionFrequencyCapDurationSeconds + 1) * SECOND_IN_MS;
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [contributionTimestamps],
-            completions: [contributionTimestamps],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(contributionPromptFnSpy).to.have.been.calledOnce;
-      });
-
-      it('should show the second CTA if the frequency cap for contributions is met', async () => {
-        const contributionTimestamps =
-          CURRENT_TIME -
-          (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [contributionTimestamps],
-            dismissals: [contributionTimestamps],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledOnceWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the second CTA if the frequency cap for contributions is met via completions', async () => {
-        // Note, a contribution completion completes the funnel, but should be
-        // treated the same as dismissals in terms of prompt frequency.
-        const contributionTimestamps =
-          CURRENT_TIME -
-          (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [contributionTimestamps],
-            completions: [contributionTimestamps],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledOnceWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the second CTA if the global frequency cap is undefined and prompt frequency cap for contributions is met', async () => {
-        getArticleExpectation
-          .resolves({
-            audienceActions: {
-              actions: [
-                CONTRIBUTION_INTERVENTION,
-                SURVEY_INTERVENTION,
-                SURVEY_B_INTERVENTION,
-                NEWSLETTER_INTERVENTION,
-              ],
-              engineId: '123',
-            },
-            actionOrchestration: {
-              interventionFunnel: {
-                interventions: [
-                  {
-                    configId: 'contribution_config_id',
-                    type: 'TYPE_CONTRIBUTION',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: contributionFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: surveyFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_b_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: surveyFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'newsletter_config_id',
-                    type: 'TYPE_NEWSLETTER_SIGNUP',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: newsletterFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                ],
-              },
-            },
-          })
-          .once();
-
-        const contributionTimestamps =
-          CURRENT_TIME -
-          (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [contributionTimestamps],
-            dismissals: [contributionTimestamps],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledOnceWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the second CTA if the prompt frequency cap for contributions is met, despite recent impressions for the second prompt', async () => {
-        const contributionTimestamps =
-          CURRENT_TIME -
-          (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS;
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [contributionTimestamps],
-            dismissals: [contributionTimestamps],
-          },
-          'survey_config_id': {
-            impressions: [CURRENT_TIME - 1],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledOnceWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the second CTA if the frequency cap for contributions is undefined and the default anyPromptFrequencyCap is met', async () => {
-        getArticleExpectation
-          .resolves({
-            audienceActions: {
-              actions: [
-                CONTRIBUTION_INTERVENTION,
-                SURVEY_INTERVENTION,
-                SURVEY_B_INTERVENTION,
-                NEWSLETTER_INTERVENTION,
-              ],
-              engineId: '123',
-            },
-            actionOrchestration: {
-              interventionFunnel: {
-                interventions: [
-                  {
-                    configId: 'contribution_config_id',
-                    type: 'TYPE_CONTRIBUTION',
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: surveyFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_b_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: surveyFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'newsletter_config_id',
-                    type: 'TYPE_NEWSLETTER_SIGNUP',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: newsletterFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                ],
-              },
-            },
-          })
-          .once();
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                2 * globalFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                2 * globalFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CONFIG_NOT_FOUND,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the second CTA if the second prompt frequency has passed', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                2 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                2 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-          'survey_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (surveyFrequencyCapDurationSeconds + 1) * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (surveyFrequencyCapDurationSeconds + 1) * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the newsletter CTA if the frequency cap for contributions is met and survey analytics is not configured', async () => {
-        setWinWithAnalytics({
-          setupGtag: false,
-          setupGa: false,
-          setupGtm: false,
-        });
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                2 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                2 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledOnceWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_NEWSLETTER_SIGNUP',
-          configurationId: 'newsletter_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the third CTA if the frequency caps for contribution and first survey are met', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-          },
-          'survey_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (surveyFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (surveyFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_b_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the third CTA if the frequency caps for contributions and surveys are undefined and the default anyPromptFrequencyCap is met', async () => {
-        autoPromptConfig = new AutoPromptConfig({
-          globalFrequencyCapDurationSeconds,
-          anyPromptFrequencyCapDurationSeconds,
-        });
-        const uiPredicates = new UiPredicates(/* canDisplayAutoPrompt */ true);
-        const clientConfig = new ClientConfig({
-          autoPromptConfig,
-          uiPredicates,
-          useUpdatedOfferFlows: true,
-        });
-        getClientConfigExpectation.resolves(clientConfig).once();
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-          },
-          'survey_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (anyPromptFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_b_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should show the third CTA if the third prompt frequency has passed', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (contributionFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-          },
-          'survey_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (surveyFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (surveyFrequencyCapDurationSeconds - 1) * SECOND_IN_MS,
-            ],
-          },
-          'survey_b_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                (surveyFrequencyCapDurationSeconds + 1) * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                (surveyFrequencyCapDurationSeconds + 1) * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(startSpy).to.have.been.calledOnce;
-        expect(actionFlowSpy).to.have.been.calledWith(deps, {
-          action: 'TYPE_REWARDED_SURVEY',
-          configurationId: 'survey_b_config_id',
-          preference: undefined,
-          autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
-          isClosable: true,
-          calledManually: false,
-          shouldRenderPreview: false,
-          onAlternateAction: sinon.match.func,
-        });
-      });
-
-      it('should not show any CTA if the global frequency cap is met', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'rewarded_ad_config_id': {
-            impressions: [CURRENT_TIME],
-            completions: [CURRENT_TIME],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({contentType: ContentType.OPEN});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_GLOBAL_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(contributionPromptFnSpy).to.not.have.been.called;
-        expect(startSpy).to.not.have.been.called;
-        expect(actionFlowSpy).to.not.have.been.called;
-      });
-
-      it('should not show any CTA if the global frequency cap is met via nanos', async () => {
-        getArticleExpectation
-          .resolves({
-            audienceActions: {
-              actions: [
-                CONTRIBUTION_INTERVENTION,
-                SURVEY_INTERVENTION,
-                SURVEY_B_INTERVENTION,
-                NEWSLETTER_INTERVENTION,
-              ],
-              engineId: '123',
-            },
-            actionOrchestration: {
-              interventionFunnel: {
-                globalFrequencyCap: {
-                  duration: {
-                    nanos:
-                      funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_NANO,
-                  },
-                },
-                interventions: [
-                  {
-                    configId: 'contribution_config_id',
-                    type: 'TYPE_CONTRIBUTION',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: contributionFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: surveyFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_b_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: surveyFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'newsletter_config_id',
-                    type: 'TYPE_NEWSLETTER_SIGNUP',
-                    promptFrequencyCap: {
-                      duration: {
-                        seconds: newsletterFrequencyCapDurationSeconds,
-                      },
-                    },
-                    closability: 'DISMISSIBLE',
-                  },
-                ],
-              },
-            },
-          })
-          .once();
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                0.5 * funnelGlobalFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_GLOBAL_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(contributionPromptFnSpy).to.not.have.been.called;
-        expect(startSpy).to.not.have.been.called;
-        expect(actionFlowSpy).to.not.have.been.called;
-      });
-
-      it('should not show any CTA if the frequency cap is met for all CTAs (but global cap is not)', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-          'survey_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-          'survey_b_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-          'newsletter_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            dismissals: [
-              CURRENT_TIME -
-                0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(contributionPromptFnSpy).to.not.have.been.called;
-        expect(startSpy).to.not.have.been.called;
-        expect(actionFlowSpy).to.not.have.been.called;
-      });
-
-      it('should not show any CTA if the frequency cap is met for all CTAs via completions (but global cap is not)', async () => {
-        expectFrequencyCappingTimestamps(storageMock, {
-          'contribution_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            completions: [
-              CURRENT_TIME -
-                0.5 * contributionFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-          'survey_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            completions: [
-              CURRENT_TIME -
-                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-          'survey_b_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            completions: [
-              CURRENT_TIME -
-                0.5 * surveyFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-          'newsletter_config_id': {
-            impressions: [
-              CURRENT_TIME -
-                0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-            completions: [
-              CURRENT_TIME -
-                0.5 * newsletterFrequencyCapDurationSeconds * SECOND_IN_MS,
-            ],
-          },
-        });
-
-        await autoPromptManager.showAutoPrompt({});
-
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(contributionPromptFnSpy).to.not.have.been.called;
-        expect(startSpy).to.not.have.been.called;
-        expect(actionFlowSpy).to.not.have.been.called;
-      });
-
-      it('should not show any CTA if the frequency cap is undefined for all CTAs and the default anyPromptFrequencyCap is met (but global cap is not)', async () => {
-        getArticleExpectation
-          .resolves({
-            audienceActions: {
-              actions: [
-                CONTRIBUTION_INTERVENTION,
-                SURVEY_INTERVENTION,
-                SURVEY_B_INTERVENTION,
-                NEWSLETTER_INTERVENTION,
-              ],
-              engineId: '123',
-            },
-            actionOrchestration: {
-              interventionFunnel: {
-                globalFrequencyCap: {
-                  duration: {
-                    seconds: funnelGlobalFrequencyCapDurationSeconds,
-                  },
-                },
-                interventions: [
-                  {
-                    configId: 'contribution_config_id',
-                    type: 'TYPE_CONTRIBUTION',
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'survey_b_config_id',
-                    type: 'TYPE_REWARDED_SURVEY',
-                    closability: 'DISMISSIBLE',
-                  },
-                  {
-                    configId: 'newsletter_config_id',
-                    type: 'TYPE_NEWSLETTER_SIGNUP',
-                    closability: 'DISMISSIBLE',
-                  },
-                ],
-              },
-            },
-          })
-          .once();
-        expectFrequencyCappingTimestamps(storageMock, {
+        stubFrequencyCappingTimestamps({
           'contribution_config_id': {
             impressions: [
               CURRENT_TIME -
@@ -5132,33 +5281,46 @@ describes.realWin('AutoPromptManager', (env) => {
 
         await autoPromptManager.showAutoPrompt({});
 
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(logEventSpy).to.be.calledWith({
-          eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
-          eventOriginator: EventOriginator.SWG_CLIENT,
-          isFromUserAction: false,
-          additionalParameters: null,
-          timestamp: sandbox.match.number,
-          configurationId: null,
-        });
-        expect(contributionPromptFnSpy).to.not.have.been.called;
-        expect(startSpy).to.not.have.been.called;
-        expect(actionFlowSpy).to.not.have.been.called;
+        expectFrequencyCappingTimestamps();
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(logEventSpy).toHaveBeenCalledWith(
+          {
+            eventType: AnalyticsEvent.EVENT_PROMPT_FREQUENCY_CAP_MET,
+            eventOriginator: EventOriginator.SWG_CLIENT,
+            isFromUserAction: false,
+            additionalParameters: null,
+            timestamp: expect.any(Number),
+            configurationId: null,
+          },
+          undefined,
+          undefined
+        );
+        expect(contributionPromptFnSpy).not.toHaveBeenCalled();
+        expect(startSpy).not.toHaveBeenCalled();
+        expect(actionFlowSpy).not.toHaveBeenCalled();
       });
     });
   });
@@ -5171,7 +5333,7 @@ describes.realWin('AutoPromptManager', (env) => {
         new Map()
       );
 
-      expect(isEligible).to.be.false;
+      expect(isEligible).toBe(false);
     });
 
     it('Repeatable Orchestration with unspecified repeatability is not eligible with completion', async () => {
@@ -5185,7 +5347,7 @@ describes.realWin('AutoPromptManager', (env) => {
         new Map([['action_id', 1]])
       );
 
-      expect(isEligible).to.be.false;
+      expect(isEligible).toBe(false);
     });
 
     it('Repeatable Orchestration with finite repeatability is not eligible with completions above the limit', async () => {
@@ -5199,7 +5361,7 @@ describes.realWin('AutoPromptManager', (env) => {
         new Map([['action_id', 5]])
       );
 
-      expect(isEligible).to.be.false;
+      expect(isEligible).toBe(false);
     });
 
     it('Repeatable Orchestration with finite repeatability is eligible with completions below the limit', async () => {
@@ -5213,7 +5375,7 @@ describes.realWin('AutoPromptManager', (env) => {
         new Map([['action_id', 2]])
       );
 
-      expect(isEligible).to.be.true;
+      expect(isEligible).toBe(true);
     });
 
     it('Orchestration with finite eligibility defaults to 1 eligible completion', async () => {
@@ -5227,7 +5389,7 @@ describes.realWin('AutoPromptManager', (env) => {
         new Map([['action_id', 1]])
       );
 
-      expect(isEligible).to.be.false;
+      expect(isEligible).toBe(false);
     });
 
     it('Repeatable Orchestration with infinite repeatability is eligible with completions', async () => {
@@ -5241,7 +5403,7 @@ describes.realWin('AutoPromptManager', (env) => {
         new Map([['action_id', 1]])
       );
 
-      expect(isEligible).to.be.true;
+      expect(isEligible).toBe(true);
     });
 
     it('Orchestration with unspecified repeatability is not eligible with completions', async () => {
@@ -5254,7 +5416,7 @@ describes.realWin('AutoPromptManager', (env) => {
         new Map([['action_id', 1]])
       );
 
-      expect(isEligible).to.be.false;
+      expect(isEligible).toBe(false);
     });
 
     it('checkOrchestrationEligibility_ should log an error if completion count is missing for a repeatable action', async () => {
@@ -5268,17 +5430,22 @@ describes.realWin('AutoPromptManager', (env) => {
         new Map()
       );
 
-      expect(logEventSpy).to.be.calledOnceWith({
-        eventType:
-          AnalyticsEvent.EVENT_COMPLETION_COUNT_FOR_REPEATABLE_ACTION_MISSING_ERROR,
-        eventOriginator: EventOriginator.SWG_CLIENT,
-        isFromUserAction: false,
-        additionalParameters: null,
-        timestamp: sandbox.match.number,
-        configurationId: null,
-      });
+      expect(logEventSpy).toHaveBeenCalledTimes(1);
+      expect(logEventSpy).toHaveBeenCalledWith(
+        {
+          eventType:
+            AnalyticsEvent.EVENT_COMPLETION_COUNT_FOR_REPEATABLE_ACTION_MISSING_ERROR,
+          eventOriginator: EventOriginator.SWG_CLIENT,
+          isFromUserAction: false,
+          additionalParameters: null,
+          timestamp: expect.any(Number),
+          configurationId: null,
+        },
+        undefined,
+        undefined
+      );
 
-      expect(isEligible).to.equal(true);
+      expect(isEligible).toBe(true);
     });
   });
 
@@ -5297,70 +5464,80 @@ describes.realWin('AutoPromptManager', (env) => {
     if (!setupGtm) {
       delete winWithAnalytics.dataLayer;
     }
-    autoPromptManager.deps_.win.restore();
-    sandbox.stub(autoPromptManager.deps_, 'win').returns(winWithAnalytics);
+    autoPromptManager.deps_.win.mockRestore();
+    vi.spyOn(autoPromptManager.deps_, 'win').mockReturnValue(winWithAnalytics);
   }
 
-  function expectFrequencyCappingTimestamps(
-    storageMock,
-    get = {},
-    set = undefined
-  ) {
-    if (get) {
-      get = JSON.stringify(
-        Object.entries(get).reduce((acc, [key, values]) => {
-          return {
-            ...acc,
-            [key]: {
-              impressions: [],
-              dismissals: [],
-              completions: [],
-              ...values,
-            },
-          };
-        }, {})
-      );
-    }
-    storageMock
-      .expects('get')
-      .withExactArgs(StorageKeys.TIMESTAMPS, /* useLocalStorage */ true)
-      .resolves(get);
-    storageMock
-      .expects('get')
-      .withExactArgs(
-        StorageKeys.READER_VISIT_LOGGED,
-        /* useLocalStorage */ false
+  function serializeTimestamps(timestamps) {
+    return JSON.stringify(
+      Object.entries(timestamps).reduce((acc, [key, values]) => {
+        return {
+          ...acc,
+          [key]: {
+            impressions: [],
+            dismissals: [],
+            completions: [],
+            ...values,
+          },
+        };
+      }, {})
+    );
+  }
+
+  function stubFrequencyCappingTimestamps(...storedTimestampsList) {
+    const queue = (
+      storedTimestampsList.length > 0 ? storedTimestampsList : [{}]
+    ).map((timestamps) =>
+      timestamps ? serializeTimestamps(timestamps) : timestamps
+    );
+    storageGetSpy.mockImplementation((key, useLocalStorage) => {
+      if (key === StorageKeys.TIMESTAMPS && useLocalStorage === true) {
+        return Promise.resolve(queue.length > 1 ? queue.shift() : queue[0]);
+      }
+      return Promise.resolve(null);
+    });
+  }
+
+  function expectFrequencyCappingTimestamps(expectedSet = undefined) {
+    const timestampGetCalls = storageGetSpy.mock.calls.filter(
+      (args) =>
+        args.length === 2 &&
+        args[0] === StorageKeys.TIMESTAMPS &&
+        args[1] === true
+    );
+    expect(timestampGetCalls).toHaveLength(1);
+    expect(
+      storageGetSpy.mock.calls.every(
+        (args) =>
+          args.length === 2 &&
+          ((args[0] === StorageKeys.TIMESTAMPS && args[1] === true) ||
+            (args[0] === StorageKeys.READER_VISIT_LOGGED && args[1] === false))
       )
-      .resolves(null)
-      .atLeast(0);
-    storageMock
-      .expects('set')
-      .withExactArgs(
-        StorageKeys.READER_VISIT_LOGGED,
-        '1',
-        /* useLocalStorage */ false
+    ).toBe(true);
+
+    const timestampSetCalls = storageSetSpy.mock.calls.filter(
+      (args) =>
+        args.length === 3 &&
+        args[0] === StorageKeys.TIMESTAMPS &&
+        args[2] === true
+    );
+    expect(
+      storageSetSpy.mock.calls.every(
+        (args) =>
+          args.length === 3 &&
+          ((args[0] === StorageKeys.TIMESTAMPS && args[2] === true) ||
+            (args[0] === StorageKeys.READER_VISIT_LOGGED &&
+              args[1] === '1' &&
+              args[2] === false))
       )
-      .resolves(null)
-      .atLeast(0);
-    if (set != undefined) {
-      set = JSON.stringify(
-        Object.entries(set).reduce((acc, [key, values]) => {
-          return {
-            ...acc,
-            [key]: {
-              impressions: [],
-              dismissals: [],
-              completions: [],
-              ...values,
-            },
-          };
-        }, {})
-      );
-      storageMock
-        .expects('set')
-        .withExactArgs(StorageKeys.TIMESTAMPS, set, /* useLocalStorage */ true)
-        .resolves(null)
-        .once();
+    ).toBe(true);
+
+    if (expectedSet !== undefined) {
+      expect(timestampSetCalls).toEqual([
+        [StorageKeys.TIMESTAMPS, serializeTimestamps(expectedSet), true],
+      ]);
+    } else {
+      expect(timestampSetCalls).toHaveLength(0);
     }
   }
 });

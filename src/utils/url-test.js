@@ -35,7 +35,7 @@ describes.realWin('parseUrl', () => {
     // errors are impossible to debug.
     const parsed = JSON.stringify(parseUrl(url));
     const expected = JSON.stringify(result);
-    expect(parsed).to.equal(expected);
+    expect(parsed).toBe(expected);
   }
 
   it('should parse correctly', () => {
@@ -56,7 +56,7 @@ describes.realWin('parseUrl', () => {
     parseUrl(url);
     const a1 = parseUrl(url);
     const a2 = parseUrl(url);
-    expect(a1).to.equal(a2);
+    expect(a1).toBe(a2);
   });
   it('should handle ports', () => {
     compareParse('https://foo.com:123/abc?123#foo', {
@@ -163,54 +163,54 @@ describes.realWin('parseUrl', () => {
     });
   });
   it('should parse origin https://twitter.com/path#abc', () => {
-    expect(parseUrl('https://twitter.com/path#abc').origin).to.equal(
+    expect(parseUrl('https://twitter.com/path#abc').origin).toBe(
       'https://twitter.com'
     );
   });
 
   it('should parse origin data:12345', () => {
-    expect(parseUrl('data:12345').origin).to.equal('data:12345');
+    expect(parseUrl('data:12345').origin).toBe('data:12345');
   });
 
   it('should parse URL query string', () => {
     const url = '?test=1&name=new&product=something';
     const parsedQueryObject = parseQueryString(url);
-    expect(parsedQueryObject.test).to.equal('1');
-    expect(parsedQueryObject.name).to.equal('new');
-    expect(parsedQueryObject.product).to.equal('something');
+    expect(parsedQueryObject.test).toBe('1');
+    expect(parsedQueryObject.name).toBe('new');
+    expect(parsedQueryObject.product).toBe('something');
   });
 
   it('should parse URL query string as fragment', () => {
     const url = '#test=1&name=new&product=something';
     const parsedQueryObject = parseQueryString(url);
-    expect(parsedQueryObject.test).to.equal('1');
-    expect(parsedQueryObject.name).to.equal('new');
-    expect(parsedQueryObject.product).to.equal('something');
+    expect(parsedQueryObject.test).toBe('1');
+    expect(parsedQueryObject.name).toBe('new');
+    expect(parsedQueryObject.product).toBe('something');
   });
 
   it('should parse URL query string as clear string', () => {
     const url = 'test=1&name=new&product=something';
     const parsedQueryObject = parseQueryString(url);
-    expect(parsedQueryObject.test).to.equal('1');
-    expect(parsedQueryObject.name).to.equal('new');
-    expect(parsedQueryObject.product).to.equal('something');
+    expect(parsedQueryObject.test).toBe('1');
+    expect(parsedQueryObject.name).toBe('new');
+    expect(parsedQueryObject.product).toBe('something');
   });
 
   it('should parse URL with no query params', () => {
-    expect(parseQueryString('?')).to.be.empty;
-    expect(parseQueryString('#')).to.be.empty;
-    expect(parseQueryString('')).to.be.empty;
+    expect(parseQueryString('?')).toEqual({});
+    expect(parseQueryString('#')).toEqual({});
+    expect(parseQueryString('')).toEqual({});
   });
 
   it('should ignore unparseable query params after logging a warning', () => {
-    const consoleWarn = sandbox.spy(console, 'warn');
+    const consoleWarn = vi.spyOn(console, 'warn');
 
     const url = 'test=1&unparseableParam=hi%3D%3';
     const parsedQueryObject = parseQueryString(url);
-    expect(parsedQueryObject.test).to.equal('1');
-    expect(parsedQueryObject.unparseableParam).to.be.undefined;
+    expect(parsedQueryObject.test).toBe('1');
+    expect(parsedQueryObject.unparseableParam).toBeUndefined();
 
-    expect(consoleWarn).to.be.calledWith(
+    expect(consoleWarn).toHaveBeenCalledWith(
       'SwG could not parse a URL query param: unparseableParam'
     );
   });
@@ -218,33 +218,33 @@ describes.realWin('parseUrl', () => {
 
 describe('addQueryParam', () => {
   it('should add on a simple url', () => {
-    expect(addQueryParam('https://example.org/file', 'a', 'b')).to.equal(
+    expect(addQueryParam('https://example.org/file', 'a', 'b')).toBe(
       'https://example.org/file?a=b'
     );
-    expect(addQueryParam('https://example.org/', 'a', 'b')).to.equal(
+    expect(addQueryParam('https://example.org/', 'a', 'b')).toBe(
       'https://example.org/?a=b'
     );
-    expect(addQueryParam('https://example.org', 'a', 'b')).to.equal(
+    expect(addQueryParam('https://example.org', 'a', 'b')).toBe(
       'https://example.org?a=b'
     );
-    expect(addQueryParam('/file', 'a', 'b')).to.equal('/file?a=b');
-    expect(addQueryParam('file', 'a', 'b')).to.equal('file?a=b');
+    expect(addQueryParam('/file', 'a', 'b')).toBe('/file?a=b');
+    expect(addQueryParam('file', 'a', 'b')).toBe('file?a=b');
   });
 
   it('should add on a empty url', () => {
-    expect(addQueryParam('', 'a', 'b')).to.equal('?a=b');
+    expect(addQueryParam('', 'a', 'b')).toBe('?a=b');
   });
 
   it('should add with existing query', () => {
-    expect(addQueryParam('file?', 'a', 'b')).to.equal('file?a=b');
-    expect(addQueryParam('file?d=e', 'a', 'b')).to.equal('file?d=e&a=b');
+    expect(addQueryParam('file?', 'a', 'b')).toBe('file?a=b');
+    expect(addQueryParam('file?d=e', 'a', 'b')).toBe('file?d=e&a=b');
   });
 
   it('should add with existing fragment', () => {
-    expect(addQueryParam('file#', 'a', 'b')).to.equal('file?a=b#');
-    expect(addQueryParam('file#f', 'a', 'b')).to.equal('file?a=b#f');
-    expect(addQueryParam('file?#f', 'a', 'b')).to.equal('file?a=b#f');
-    expect(addQueryParam('file?d=e#f', 'a', 'b')).to.equal('file?d=e&a=b#f');
+    expect(addQueryParam('file#', 'a', 'b')).toBe('file?a=b#');
+    expect(addQueryParam('file#f', 'a', 'b')).toBe('file?a=b#f');
+    expect(addQueryParam('file?#f', 'a', 'b')).toBe('file?a=b#f');
+    expect(addQueryParam('file?d=e#f', 'a', 'b')).toBe('file?d=e&a=b#f');
   });
 });
 
@@ -325,9 +325,7 @@ describe('serializeProtoMessageForUrl', () => {
     deserializedAnalyticsRequestArray[3].unshift('AnalyticsEventMeta');
     deserializedAnalyticsRequestArray[4].unshift('EventParams');
     deserializedAnalyticsRequestArray[4][8].unshift('Timestamp');
-    expect(deserializedAnalyticsRequestArray).to.deep.equal(
-      analyticsRequestArray
-    );
+    expect(deserializedAnalyticsRequestArray).toEqual(analyticsRequestArray);
   });
 });
 
@@ -346,7 +344,7 @@ describe('getCanonicalUrl', () => {
         },
       }),
     };
-    expect(getCanonicalUrl(FAKE_DOC)).to.equal(url);
+    expect(getCanonicalUrl(FAKE_DOC)).toBe(url);
   });
 });
 
@@ -362,56 +360,56 @@ describe('getCanonicalTag', () => {
         },
       }),
     };
-    expect(getCanonicalUrl(FAKE_DOC)).to.equal(url);
-    expect(pageQuery).to.equal("link[rel='canonical']");
+    expect(getCanonicalUrl(FAKE_DOC)).toBe(url);
+    expect(pageQuery).toBe("link[rel='canonical']");
   });
 });
 
 describe('isSecure', () => {
   it('first parameter should default to current page', () => {
     const URL = parseUrl(self.window.location.href);
-    expect(isSecure(URL)).to.equal(isSecure());
+    expect(isSecure(URL)).toBe(isSecure());
   });
 
   it('HTTPS protocol should output true', () => {
     const URL = parseUrl('https://www.any.com');
-    expect(isSecure(URL)).to.be.true;
+    expect(isSecure(URL)).toBe(true);
   });
 
   it('HTTP protocol should output false', () => {
     const URL = parseUrl('http://www.any.com');
-    expect(isSecure(URL)).to.be.false;
+    expect(isSecure(URL)).toBe(false);
   });
 });
 
 describe('wasReferredByGoogle', () => {
   it("first parameter should default to current page's referrer", () => {
-    expect(wasReferredByGoogle(parseUrl(self.document.referrer))).to.equal(
+    expect(wasReferredByGoogle(parseUrl(self.document.referrer))).toBe(
       wasReferredByGoogle()
     );
   });
 
   it('should accept a secure Google referrer', () => {
-    expect(wasReferredByGoogle(parseUrl('https://www.google.com'))).to.be.true;
+    expect(wasReferredByGoogle(parseUrl('https://www.google.com'))).toBe(true);
   });
 
   it('should require secure referrer', () => {
-    expect(wasReferredByGoogle(parseUrl('http://www.google.com'))).to.be.false;
+    expect(wasReferredByGoogle(parseUrl('http://www.google.com'))).toBe(false);
   });
 
   it('should require a Google referrer', () => {
-    expect(wasReferredByGoogle(parseUrl('https://www.gogle.com'))).to.be.false;
+    expect(wasReferredByGoogle(parseUrl('https://www.gogle.com'))).toBe(false);
   });
 });
 
 describe('getQueryParam', () => {
   it('should return a query param', () => {
     const deps = {win: () => ({location: {search: '?foo=bar'}})};
-    expect(getQueryParam('foo', deps)).to.equal('bar');
+    expect(getQueryParam('foo', deps)).toBe('bar');
   });
   it('should return null for missing query param', () => {
     const deps = {win: () => ({location: {search: '?foo=bar'}})};
-    expect(getQueryParam('baz', deps)).to.equal(null);
+    expect(getQueryParam('baz', deps)).toBe(null);
   });
 });
 
@@ -419,20 +417,20 @@ describe('getHttpOrigin', () => {
   it('should extract HTTP(S) origins from absolute URLs and normalize casing', () => {
     expect(
       getHttpOrigin('https://www.example.com/news/article-123?utm_source=x#top')
-    ).to.equal('https://www.example.com');
-    expect(
-      getHttpOrigin('HTTP://SUB.EXAMPLE.COM:8080/sports/live?id=9')
-    ).to.equal('http://sub.example.com:8080');
+    ).toBe('https://www.example.com');
+    expect(getHttpOrigin('HTTP://SUB.EXAMPLE.COM:8080/sports/live?id=9')).toBe(
+      'http://sub.example.com:8080'
+    );
   });
 
   it('should return empty string for non-HTTP(S), relative, hostless, or empty URLs', () => {
-    expect(getHttpOrigin('')).to.equal('');
-    expect(getHttpOrigin('/relative/path')).to.equal('');
-    expect(getHttpOrigin('www.example.com/article')).to.equal('');
-    expect(getHttpOrigin('about:blank')).to.equal('');
-    expect(getHttpOrigin('nullsrcdoc')).to.equal('');
-    expect(getHttpOrigin('data:text/html,hi')).to.equal('');
-    expect(getHttpOrigin('blob:https://www.example.com/123')).to.equal('');
-    expect(getHttpOrigin('https://')).to.equal('');
+    expect(getHttpOrigin('')).toBe('');
+    expect(getHttpOrigin('/relative/path')).toBe('');
+    expect(getHttpOrigin('www.example.com/article')).toBe('');
+    expect(getHttpOrigin('about:blank')).toBe('');
+    expect(getHttpOrigin('nullsrcdoc')).toBe('');
+    expect(getHttpOrigin('data:text/html,hi')).toBe('');
+    expect(getHttpOrigin('blob:https://www.example.com/123')).toBe('');
+    expect(getHttpOrigin('https://')).toBe('');
   });
 });

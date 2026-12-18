@@ -17,61 +17,16 @@
 /**
  * @fileoverview
  *
- * describes.js helps save you from writing a lot of boilerplate test code.
- * It also helps avoid mutating global state in tests by providing mock globals.
- *
- * `describes` is a global test variable that wraps and augments Mocha's test
- * methods. Each test method returns an `env` object containing mocks, etc. that help testing.
- *
- * For example, a typical Mocha test may look like:
- *
- *     describe('myTest', () => {
- *       // I gotta do this sandbox creation and restore for every test? Ugh...
- *       let sandbox;
- *       beforeEach(() => { sandbox = sinon.createSandbox(); })
- *       it('stubbing', () => { sandbox.stub(foo, 'bar'); });
- *       afterEach(() => { sandbox.restore(); });
- *     });
- *
- * A test that uses describes.js can save you the work of setting up sandboxes,
- * embedded iframes, mock windows, etc. For example:
- *
- *     // Yay! describes.sandboxed() sets up the sandbox for me.
- *     // Note the returned `env` object.
- *     describes.sandboxed('myTest', env => {
- *       it('stubbing', () => { env.sandbox.stub(foo, 'bar'); });
- *     });
- *
- * describes.js provides two modes of operation
- * (which actually both support `env.sandbox`):
- *
- * 1. `sandboxed()` just helps you set up and tear down a sinon sandbox.
- *    Use this to save some sinon boilerplate code.
- *
- * 2. `realWin()` provides a real Window in an embedded iframe in `env.win`.
- *    Use this when you're testing APIs that need a real DOM.
- *
- * The returned `env` object contains different objects depending on the
- * mode of operation.
- *
- * The are more advanced usages of the returned `env` objects.
- * See the type definitions for `sandboxed` and `realWin` below.
+ * describes.js provides `describes.realWin()`, which wraps Vitest's `describe`
+ * to set up and tear down an isolated iframed `Window` (`env.win`,
+ * `env.iframe`) with external resource loading stubbed out for unit tests.
  */
-
-import * as sinon from 'sinon';
 
 /** Should have something in the name, otherwise nothing is shown. */
 const SUB = ' ';
 
 /** @type {number} */
 let iframeCount = 0;
-
-/**
- * A test with a sandbox.
- * @param {string} name
- * @param {function()} fn
- */
-export const sandboxed = describeEnv(() => []);
 
 /**
  * A test with a real (iframed) window.
@@ -84,9 +39,8 @@ export const sandboxed = describeEnv(() => []);
 export const realWin = describeEnv(() => [new RealWinFixture()]);
 
 /**
- * Returns a wrapped version of Mocha's describe(), it() and only() methods
- * that also sets up the provided fixtures and returns the corresponding
- * environment objects of each fixture to the test method.
+ * Returns a wrapped version of Vitest's describe() that sets up and tears down
+ * the provided fixtures for each test.
  * @param {function(!Object):!Array<?Fixture>} factory
  */
 function describeEnv(factory) {
@@ -97,7 +51,6 @@ function describeEnv(factory) {
    */
   const templateFunc = function (name, fn, describeFunc) {
     const fixtures = factory().filter((fixture) => fixture && fixture.isOn());
-    fixtures.push(new SandboxFixture());
 
     return describeFunc(name, function () {
       const env = Object.create(null);
@@ -166,40 +119,6 @@ class Fixture {
 }
 
 /** @implements {Fixture} */
-class SandboxFixture {
-  constructor() {
-    /** @private {boolean} */
-    this.sandboxOwner_ = false;
-  }
-
-  /** @override */
-  isOn() {
-    return true;
-  }
-
-  /** @override */
-  setup(env) {
-    // Sandbox.
-    let sandbox = global.sandbox;
-    if (!sandbox) {
-      sandbox = global.sandbox = sinon.createSandbox();
-      this.sandboxOwner_ = true;
-    }
-    env.sandbox = sandbox;
-  }
-
-  /** @override */
-  teardown(env) {
-    // Sandbox.
-    if (this.sandboxOwner_) {
-      env.sandbox.restore();
-      delete global.sandbox;
-      this.sandboxOwner_ = false;
-    }
-  }
-}
-
-/** @implements {Fixture} */
 class RealWinFixture {
   /** @override */
   isOn() {
@@ -232,7 +151,6 @@ class RealWinFixture {
 
   /** @override */
   teardown(env) {
-    // TODO(dvoytenko): test that window is returned in a good condition.
     if (env.iframe.parentNode) {
       env.iframe.parentNode.removeChild(env.iframe);
     }

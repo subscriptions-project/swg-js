@@ -28,19 +28,16 @@ import {analyticsEventToGoogleAnalyticsEvent} from './event-type-mapping';
 
 describes.realWin('GoogleAnalyticsEventListener', (env) => {
   let win;
-  let winMock;
+  let gaSpy;
+  let gtagSpy;
   let eventManager;
   let deps;
   let listener;
   let gtmEventPushFn;
 
   beforeEach(() => {
-    sandbox.stub(self.console, 'log');
-    gtmEventPushFn = sandbox.spy();
-  });
-
-  afterEach(() => {
-    self.console.log.restore();
+    vi.spyOn(self.console, 'log').mockImplementation(() => {});
+    gtmEventPushFn = vi.fn();
   });
 
   function setupEnvironment(wind, callStart, addDataLayer) {
@@ -50,11 +47,12 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
         push: gtmEventPushFn,
       };
     }
-    winMock = sandbox.mock(win);
+    gaSpy = win.ga ? vi.spyOn(win, 'ga') : null;
+    gtagSpy = win.gtag ? vi.spyOn(win, 'gtag') : null;
     eventManager = new ClientEventManager(Promise.resolve());
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(win);
-    sandbox.stub(deps, 'eventManager').returns(eventManager);
+    vi.spyOn(deps, 'win').mockReturnValue(win);
+    vi.spyOn(deps, 'eventManager').mockReturnValue(eventManager);
     listener = new GoogleAnalyticsEventListener(deps);
     if (callStart) {
       listener.start();
@@ -73,16 +71,15 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     const gaEvent = analyticsEventToGoogleAnalyticsEvent(
       AnalyticsEvent.IMPRESSION_OFFERS
     );
-    expectEventLoggedToGa(gaEvent);
-    expectEventLoggedToGtag(gaEvent);
     eventManager.logEvent({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.SWG_CLIENT,
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.be.calledOnce;
-    winMock.verify();
+    expect(gtmEventPushFn).toHaveBeenCalledTimes(1);
+    expectEventLoggedToGa(gaEvent);
+    expectEventLoggedToGtag(gaEvent);
   });
 
   it('Should log ga event on valid event (ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLICK)', async () => {
@@ -97,16 +94,15 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     const gaEvent = analyticsEventToGoogleAnalyticsEvent(
       AnalyticsEvent.ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLICK
     );
-    expectEventLoggedToGa(gaEvent);
-    expectEventLoggedToGtag(gaEvent);
     eventManager.logEvent({
       eventType: AnalyticsEvent.ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLICK,
       eventOriginator: EventOriginator.SWG_CLIENT,
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.be.calledOnce;
-    winMock.verify();
+    expect(gtmEventPushFn).toHaveBeenCalledTimes(1);
+    expectEventLoggedToGa(gaEvent);
+    expectEventLoggedToGtag(gaEvent);
   });
 
   it('Should log contribution pay complete', async () => {
@@ -122,8 +118,6 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
       SubscriptionFlows.CONTRIBUTE
     );
-    expectEventLoggedToGa(gaEvent);
-    expectEventLoggedToGtag(gaEvent);
     eventManager.logEvent({
       eventType: AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
       eventOriginator: EventOriginator.SWG_CLIENT,
@@ -134,8 +128,9 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.be.calledOnce;
-    winMock.verify();
+    expect(gtmEventPushFn).toHaveBeenCalledTimes(1);
+    expectEventLoggedToGa(gaEvent);
+    expectEventLoggedToGtag(gaEvent);
   });
 
   it('Should log subscription pay complete', async () => {
@@ -151,8 +146,6 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
       SubscriptionFlows.SUBSCRIBE
     );
-    expectEventLoggedToGa(gaEvent);
-    expectEventLoggedToGtag(gaEvent);
     eventManager.logEvent({
       eventType: AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
       eventOriginator: EventOriginator.SWG_CLIENT,
@@ -163,8 +156,9 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.be.calledOnce;
-    winMock.verify();
+    expect(gtmEventPushFn).toHaveBeenCalledTimes(1);
+    expectEventLoggedToGa(gaEvent);
+    expectEventLoggedToGtag(gaEvent);
   });
 
   it('Should log subscription pay complete with EventParams as additionalParams', async () => {
@@ -180,8 +174,6 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
       SubscriptionFlows.CONTRIBUTE
     );
-    expectEventLoggedToGa(gaEvent);
-    expectEventLoggedToGtag(gaEvent);
     const eventParams = new EventParams();
     eventParams.setSubscriptionFlow(SubscriptionFlows.CONTRIBUTE);
     eventParams.setIsUserRegistered(true);
@@ -192,8 +184,9 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.be.calledOnce;
-    winMock.verify();
+    expect(gtmEventPushFn).toHaveBeenCalledTimes(1);
+    expectEventLoggedToGa(gaEvent);
+    expectEventLoggedToGtag(gaEvent);
   });
 
   it('Should log with additional gaParams and gtagParams', async () => {
@@ -212,17 +205,6 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       eventCategory: 'TEST CATEGORY',
       eventLabel: 'TEST LABEL',
     });
-    expectEventLoggedToGa(gaEventWithParams);
-    winMock
-      .expects('gtag')
-      .withExactArgs('event', gaEvent.eventAction, {
-        'event_category': 'TEST CATEGORY',
-        'survey_question': 'TEST QUESTION',
-        'survey_answer_category': 'TEST CATEGORY',
-        'event_label': 'TEST LABEL',
-        'non_interaction': gaEvent.nonInteraction,
-      })
-      .once();
 
     const eventParams = {
       googleAnalyticsParameters: {
@@ -241,7 +223,7 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     );
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.be.calledWith({
+    expect(gtmEventPushFn).toHaveBeenCalledWith({
       'event': gaEvent.eventAction,
       'event_category': 'TEST CATEGORY',
       'survey_question': 'TEST QUESTION',
@@ -250,7 +232,15 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       'non_interaction': gaEvent.nonInteraction,
       'configurationId': '',
     });
-    winMock.verify();
+    expectEventLoggedToGa(gaEventWithParams);
+    expect(gtagSpy).toHaveBeenCalledTimes(1);
+    expect(gtagSpy).toHaveBeenCalledWith('event', gaEvent.eventAction, {
+      'event_category': 'TEST CATEGORY',
+      'survey_question': 'TEST QUESTION',
+      'survey_answer_category': 'TEST CATEGORY',
+      'event_label': 'TEST LABEL',
+      'non_interaction': gaEvent.nonInteraction,
+    });
   });
 
   it('Should log with cta mode param', async () => {
@@ -266,16 +256,6 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       AnalyticsEvent.IMPRESSION_NEWSLETTER_OPT_IN
     );
 
-    expectEventLoggedToGa(gaEvent);
-    winMock
-      .expects('gtag')
-      .withExactArgs('event', gaEvent.eventAction, {
-        'event_category': gaEvent.eventCategory,
-        'event_label': gaEvent.eventLabel,
-        'non_interaction': gaEvent.nonInteraction,
-        'cta_mode': 'inline',
-      })
-      .once();
     eventManager.logEvent({
       eventType: AnalyticsEvent.IMPRESSION_NEWSLETTER_OPT_IN,
       eventOriginator: EventOriginator.SWG_CLIENT,
@@ -285,7 +265,7 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.be.calledWith({
+    expect(gtmEventPushFn).toHaveBeenCalledWith({
       'event': gaEvent.eventAction,
       'event_category': gaEvent.eventCategory,
       'event_label': gaEvent.eventLabel,
@@ -293,7 +273,14 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       'configurationId': '',
       'cta_mode': 'inline',
     });
-    winMock.verify();
+    expectEventLoggedToGa(gaEvent);
+    expect(gtagSpy).toHaveBeenCalledTimes(1);
+    expect(gtagSpy).toHaveBeenCalledWith('event', gaEvent.eventAction, {
+      'event_category': gaEvent.eventCategory,
+      'event_label': gaEvent.eventLabel,
+      'non_interaction': gaEvent.nonInteraction,
+      'cta_mode': 'inline',
+    });
   });
 
   it('Should not log pay complete when missing subscriptionFlow', async () => {
@@ -305,16 +292,15 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       /* callStart= */ true,
       /* addDataLayer= */ true
     );
-    winMock.expects('ga').never();
-    winMock.expects('gtag').never();
     eventManager.logEvent({
       eventType: AnalyticsEvent.ACTION_PAYMENT_COMPLETE,
       eventOriginator: EventOriginator.SWG_CLIENT,
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.not.have.been.called;
-    winMock.verify();
+    expect(gtmEventPushFn).not.toHaveBeenCalled();
+    expect(gaSpy).not.toHaveBeenCalled();
+    expect(gtagSpy).not.toHaveBeenCalled();
   });
 
   it('Should not log on invalid event (IMPRESSION_REGWALL)', async () => {
@@ -326,16 +312,15 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       /* callStart= */ true,
       /* addDataLayer= */ true
     );
-    winMock.expects('ga').never();
-    winMock.expects('gtag').never();
     eventManager.logEvent({
       eventType: AnalyticsEvent.IMPRESSION_REGWALL,
       eventOriginator: EventOriginator.SWG_CLIENT,
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.not.have.been.called;
-    winMock.verify();
+    expect(gtmEventPushFn).not.toHaveBeenCalled();
+    expect(gaSpy).not.toHaveBeenCalled();
+    expect(gtagSpy).not.toHaveBeenCalled();
   });
 
   it('Should not log to ga if not present', async () => {
@@ -349,7 +334,6 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     const gaEvent = analyticsEventToGoogleAnalyticsEvent(
       AnalyticsEvent.IMPRESSION_OFFERS
     );
-    expectEventLoggedToGtag(gaEvent);
     eventManager.logEvent({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.SWG_CLIENT,
@@ -357,9 +341,9 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     await eventManager.lastAction_;
 
     // Expect that a TypeError hasn't been thrown.
-    expect(self.console.log).to.not.have.been.called;
-    expect(gtmEventPushFn).to.be.called;
-    winMock.verify();
+    expect(self.console.log).not.toHaveBeenCalled();
+    expect(gtmEventPushFn).toHaveBeenCalled();
+    expectEventLoggedToGtag(gaEvent);
   });
 
   it('Should not log to gtag if not present', async () => {
@@ -373,7 +357,6 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     const gaEvent = analyticsEventToGoogleAnalyticsEvent(
       AnalyticsEvent.IMPRESSION_OFFERS
     );
-    expectEventLoggedToGa(gaEvent);
     eventManager.logEvent({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.SWG_CLIENT,
@@ -381,9 +364,9 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     await eventManager.lastAction_;
 
     // Expect that a TypeError hasn't been thrown.
-    expect(self.console.log).to.not.have.been.called;
-    expect(gtmEventPushFn).to.be.called;
-    winMock.verify();
+    expect(self.console.log).not.toHaveBeenCalled();
+    expect(gtmEventPushFn).toHaveBeenCalled();
+    expectEventLoggedToGa(gaEvent);
   });
 
   it('Should not log to gtm if not present', async () => {
@@ -398,8 +381,6 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     const gaEvent = analyticsEventToGoogleAnalyticsEvent(
       AnalyticsEvent.IMPRESSION_OFFERS
     );
-    expectEventLoggedToGtag(gaEvent);
-    expectEventLoggedToGa(gaEvent);
     eventManager.logEvent({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.SWG_CLIENT,
@@ -407,9 +388,10 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
     await eventManager.lastAction_;
 
     // Expect that a TypeError hasn't been thrown.
-    expect(self.console.log).to.not.have.been.called;
-    expect(gtmEventPushFn).to.not.have.been.called;
-    winMock.verify();
+    expect(self.console.log).not.toHaveBeenCalled();
+    expect(gtmEventPushFn).not.toHaveBeenCalled();
+    expectEventLoggedToGtag(gaEvent);
+    expectEventLoggedToGa(gaEvent);
   });
 
   it('Should not log if start has not been called', async () => {
@@ -421,86 +403,85 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
       /* callStart= */ false,
       /* addDataLayer= */ true
     );
-    winMock.expects('ga').never();
-    winMock.expects('gtag').never();
     eventManager.logEvent({
       eventType: AnalyticsEvent.IMPRESSION_OFFERS,
       eventOriginator: EventOriginator.SWG_CLIENT,
     });
     await eventManager.lastAction_;
 
-    expect(gtmEventPushFn).to.not.have.been.called;
-    winMock.verify();
+    expect(gtmEventPushFn).not.toHaveBeenCalled();
+    expect(gaSpy).not.toHaveBeenCalled();
+    expect(gtagSpy).not.toHaveBeenCalled();
   });
 
   it('Should be ga eligible', async () => {
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         ga: () => {},
         gtag: () => {},
       })
     );
-    expect(GoogleAnalyticsEventListener.isGaEligible(deps)).to.be.true;
-    deps.win.restore();
-    sandbox.stub(deps, 'win').returns(
+    expect(GoogleAnalyticsEventListener.isGaEligible(deps)).toBe(true);
+    deps.win.mockRestore();
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         ga: () => {},
       })
     );
-    expect(GoogleAnalyticsEventListener.isGaEligible(deps)).to.be.true;
+    expect(GoogleAnalyticsEventListener.isGaEligible(deps)).toBe(true);
   });
 
   it('Should be ga ineligible without valid ga', async () => {
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         gtag: () => {},
       })
     );
-    expect(GoogleAnalyticsEventListener.isGaEligible(deps)).to.be.false;
-    deps.win.restore();
+    expect(GoogleAnalyticsEventListener.isGaEligible(deps)).toBe(false);
+    deps.win.mockRestore();
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(Object.assign({}, env.win));
-    expect(GoogleAnalyticsEventListener.isGaEligible(deps)).to.be.false;
+    vi.spyOn(deps, 'win').mockReturnValue(Object.assign({}, env.win));
+    expect(GoogleAnalyticsEventListener.isGaEligible(deps)).toBe(false);
   });
 
   it('Should be gtag eligible', async () => {
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         ga: () => {},
         gtag: () => {},
       })
     );
-    expect(GoogleAnalyticsEventListener.isGtagEligible(deps)).to.be.true;
-    deps.win.restore();
+    expect(GoogleAnalyticsEventListener.isGtagEligible(deps)).toBe(true);
+    deps.win.mockRestore();
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         gtag: () => {},
       })
     );
-    expect(GoogleAnalyticsEventListener.isGtagEligible(deps)).to.be.true;
+    expect(GoogleAnalyticsEventListener.isGtagEligible(deps)).toBe(true);
   });
 
   it('Should be gtag ineligible without valid gtag', async () => {
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         ga: () => {},
       })
     );
-    expect(GoogleAnalyticsEventListener.isGtagEligible(deps)).to.be.false;
-    deps.win.restore();
+    expect(GoogleAnalyticsEventListener.isGtagEligible(deps)).toBe(false);
+    deps.win.mockRestore();
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(Object.assign({}, env.win));
-    expect(GoogleAnalyticsEventListener.isGtagEligible(deps)).to.be.false;
+    vi.spyOn(deps, 'win').mockReturnValue(Object.assign({}, env.win));
+    expect(GoogleAnalyticsEventListener.isGtagEligible(deps)).toBe(false);
   });
 
   it('Should be gtm eligible', async () => {
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         ga: () => {},
         gtag: () => {},
@@ -509,58 +490,57 @@ describes.realWin('GoogleAnalyticsEventListener', (env) => {
         },
       })
     );
-    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).to.be.true;
+    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).toBe(true);
 
-    deps.win.restore();
+    deps.win.mockRestore();
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         dataLayer: {
           push: () => {},
         },
       })
     );
-    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).to.be.true;
+    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).toBe(true);
   });
 
   it('Should be gtm ineligible without valid dataLayer', async () => {
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         ga: () => {},
         gtag: () => {},
       })
     );
-    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).to.be.false;
+    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).toBe(false);
 
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(
+    vi.spyOn(deps, 'win').mockReturnValue(
       Object.assign({}, env.win, {
         ga: () => {},
         gtag: () => {},
         dataLayer: {},
       })
     );
-    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).to.be.false;
+    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).toBe(false);
 
-    deps.win.restore();
+    deps.win.mockRestore();
     deps = new MockDeps();
-    sandbox.stub(deps, 'win').returns(Object.assign({}, env.win));
-    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).to.be.false;
+    vi.spyOn(deps, 'win').mockReturnValue(Object.assign({}, env.win));
+    expect(GoogleAnalyticsEventListener.isGtmEligible(deps)).toBe(false);
   });
 
   function expectEventLoggedToGa(gaEvent) {
-    winMock.expects('ga').withExactArgs('send', 'event', gaEvent).once();
+    expect(gaSpy).toHaveBeenCalledTimes(1);
+    expect(gaSpy).toHaveBeenCalledWith('send', 'event', gaEvent);
   }
 
   function expectEventLoggedToGtag(gaEvent) {
-    winMock
-      .expects('gtag')
-      .withExactArgs('event', gaEvent.eventAction, {
-        'event_category': gaEvent.eventCategory,
-        'event_label': gaEvent.eventLabel,
-        'non_interaction': gaEvent.nonInteraction,
-      })
-      .once();
+    expect(gtagSpy).toHaveBeenCalledTimes(1);
+    expect(gtagSpy).toHaveBeenCalledWith('event', gaEvent.eventAction, {
+      'event_category': gaEvent.eventCategory,
+      'event_label': gaEvent.eventLabel,
+      'non_interaction': gaEvent.nonInteraction,
+    });
   }
 });

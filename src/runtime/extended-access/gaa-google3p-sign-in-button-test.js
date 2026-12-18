@@ -32,20 +32,18 @@ const GOOGLE_3P_AUTH_URL = 'https://fabulous-3p-authserver.glitch.me/auth';
 describes.realWin('GaaGoogle3pSignInButton', () => {
   const allowedOrigins = [location.origin];
 
-  let clock;
-
   beforeEach(() => {
     // Mock clock.
-    clock = sandbox.useFakeTimers();
+    vi.useFakeTimers();
 
     // Mock query string.
-    sandbox.stub(QueryStringUtils, 'getQueryString');
-    QueryStringUtils.getQueryString.returns('?lang=en');
+    vi.spyOn(QueryStringUtils, 'getQueryString').mockImplementation(() => {});
+    QueryStringUtils.getQueryString.mockReturnValue('?lang=en');
 
     // Mock console.warn method.
-    sandbox.stub(self.console, 'warn');
+    vi.spyOn(self.console, 'warn').mockImplementation(() => {});
 
-    sandbox.stub(self, 'open');
+    vi.spyOn(self, 'open').mockImplementation(() => {});
     // Makes sure no div elements on the test dom exist.
     const elements = self.document.getElementsByTagName('div');
     while (elements[0]) {
@@ -55,10 +53,10 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
 
   afterEach(() => {
     if (self.postMessage.restore) {
-      self.postMessage.restore();
+      self.postMessage.mockRestore();
     }
 
-    QueryStringUtils.getQueryString.restore();
+    QueryStringUtils.getQueryString.mockRestore();
 
     // Remove the injected style from GaaGoogle3pSignInButton.show.
     for (const style of [...self.document.head.querySelectorAll('style')]) {
@@ -66,7 +64,6 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
     }
 
     self.document.getElementById(GOOGLE_3P_SIGN_IN_BUTTON_ID)?.remove();
-    self.console.warn.restore();
   });
 
   describe('show', () => {
@@ -89,17 +86,17 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
       });
 
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Wait for post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
-      expect(self.postMessage).to.be.calledWith(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_ERROR,
           stamp: POST_MESSAGE_STAMP,
@@ -129,10 +126,10 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
         });
 
         // Wait for promises and intervals to resolve.
-        clock.tick(100);
+        vi.advanceTimersByTime(100);
         await tick(10);
 
-        expect(self.console.warn).to.have.been.calledWithExactly(
+        expect(self.console.warn).toHaveBeenCalledWith(
           `[swg-gaa.js:GaaGoogle3pSignInButton.show]: You specified an invalid origin: ${invalidOrigin}`
         );
       }
@@ -140,39 +137,39 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
 
     it('renders third party Google Sign-In button', async () => {
       GaaGoogle3pSignInButton.show({allowedOrigins}, GOOGLE_3P_AUTH_URL);
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const buttonDiv = self.document.querySelector(
         '#' + GOOGLE_3P_SIGN_IN_BUTTON_ID
       );
-      assert(buttonDiv);
-      expect(buttonDiv.tabIndex).to.equal(0);
-      expect(typeof buttonDiv.onclick).to.equal('function');
+      expect(buttonDiv).toBeTruthy();
+      expect(buttonDiv.tabIndex).toBe(0);
+      expect(typeof buttonDiv.onclick).toBe('function');
     });
 
     it('renders supported i18n languages', async () => {
-      QueryStringUtils.getQueryString.returns('?lang=pt-br');
+      QueryStringUtils.getQueryString.mockReturnValue('?lang=pt-br');
 
       GaaGoogle3pSignInButton.show({allowedOrigins}, GOOGLE_3P_AUTH_URL);
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['pt-br']
       );
     });
 
     it('renders English by default, if "lang" URL param is missing', async () => {
-      QueryStringUtils.getQueryString.returns('?');
+      QueryStringUtils.getQueryString.mockReturnValue('?');
 
       GaaGoogle3pSignInButton.show({allowedOrigins}, GOOGLE_3P_AUTH_URL);
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       const styleEl = self.document.querySelector('style');
-      expect(styleEl.textContent).to.contain(
+      expect(styleEl.textContent).toContain(
         I18N_STRINGS.SHOWCASE_REGWALL_GOOGLE_SIGN_IN_BUTTON['en']
       );
     });
@@ -183,7 +180,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
         allowedOrigins,
         authorizationUrl: GOOGLE_3P_AUTH_URL,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Send intro post message.
@@ -194,7 +191,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
 
       // Click button.
       self.document.getElementById(GOOGLE_3P_SIGN_IN_BUTTON_ID).click();
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Send user post message.
@@ -204,17 +201,17 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
       });
 
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Wait for `postMessage` to be relayed to parent.
       await new Promise((resolve) => {
-        sandbox.stub(self.parent, 'postMessage').callsFake(() => {
+        vi.spyOn(self.parent, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
-      expect(self.parent.postMessage).to.be.calledWithExactly(
+      expect(self.parent.postMessage).toHaveBeenCalledWith(
         {
           stamp: POST_MESSAGE_STAMP,
           command: POST_MESSAGE_COMMAND_USER,
@@ -229,7 +226,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
         allowedOrigins,
         authorizationUrl: GOOGLE_3P_AUTH_URL,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Send intro post message.
@@ -239,7 +236,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
       });
 
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Click button.
@@ -247,13 +244,13 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
 
       // Wait for button click post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
       // Expect button click post message.
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_3P_BUTTON_CLICK,
           stamp: POST_MESSAGE_STAMP,
@@ -269,7 +266,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
         authorizationUrl: GOOGLE_3P_AUTH_URL,
         redirectMode: true,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Send intro post message.
@@ -279,7 +276,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
       });
 
       // Wait for promises and intervals to resolve.
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Click button.
@@ -287,13 +284,13 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
 
       // Wait for button click post message.
       await new Promise((resolve) => {
-        sandbox.stub(self, 'postMessage').callsFake(() => {
+        vi.spyOn(self, 'postMessage').mockImplementation(() => {
           resolve();
         });
       });
 
       // Expect button click post message.
-      expect(self.postMessage).to.be.calledWithExactly(
+      expect(self.postMessage).toHaveBeenCalledWith(
         {
           command: POST_MESSAGE_COMMAND_3P_BUTTON_CLICK,
           stamp: POST_MESSAGE_STAMP,
@@ -308,7 +305,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
         allowedOrigins,
         authorizationUrl: GOOGLE_3P_AUTH_URL,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Send intro post message.
@@ -319,13 +316,15 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
 
       // Click button.
       self.document.getElementById(GOOGLE_3P_SIGN_IN_BUTTON_ID).click();
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Wait for `open` to be called.
-      await new Promise((resolve) => void self.open.callsFake(resolve));
+      await new Promise(
+        (resolve) => void self.open.mockImplementation(resolve)
+      );
 
-      expect(self.open).to.have.been.calledWithExactly(GOOGLE_3P_AUTH_URL);
+      expect(self.open).toHaveBeenCalledWith(GOOGLE_3P_AUTH_URL);
     });
 
     it('should open an authorizationUrl in the same window when redirectMode is true', async () => {
@@ -335,7 +334,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
         authorizationUrl: GOOGLE_3P_AUTH_URL,
         redirectMode: true,
       });
-      clock.tick(100);
+      vi.advanceTimersByTime(100);
       await tick(10);
 
       // Send intro post message.
@@ -348,22 +347,21 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
       self.document.getElementById(GOOGLE_3P_SIGN_IN_BUTTON_ID).click();
 
       // Wait for timeout to complete.
-      clock.tickAsync(100);
+      vi.advanceTimersByTimeAsync(100);
 
       // Wait for `open` to be called.
-      await new Promise((resolve) => void self.open.callsFake(resolve));
-
-      expect(self.open).to.have.been.calledWithExactly(
-        GOOGLE_3P_AUTH_URL,
-        '_parent'
+      await new Promise(
+        (resolve) => void self.open.mockImplementation(resolve)
       );
+
+      expect(self.open).toHaveBeenCalledWith(GOOGLE_3P_AUTH_URL, '_parent');
     });
   });
 
   describe('gaaNotifySignIn', () => {
     it('posts message when passed a user', () => {
       self.opener = self;
-      sandbox.stub(self, 'postMessage');
+      vi.spyOn(self, 'postMessage').mockImplementation(() => {});
       const gaaUser = {
         email: 'email',
         familyName: 'familyName',
@@ -384,7 +382,7 @@ describes.realWin('GaaGoogle3pSignInButton', () => {
       };
       GaaGoogle3pSignInButton.gaaNotifySignIn({gaaUser});
 
-      expect(self.postMessage).to.have.been.calledWithExactly({
+      expect(self.postMessage).toHaveBeenCalledWith({
         stamp: POST_MESSAGE_STAMP,
         command: POST_MESSAGE_COMMAND_USER,
         gaaUser,

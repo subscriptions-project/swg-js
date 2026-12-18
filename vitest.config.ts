@@ -41,6 +41,9 @@ export default defineConfig({
       screenshotFailures: false,
     },
     globals: true,
+    restoreMocks: true,
+    clearMocks: true,
+    unstubGlobals: true,
     include: ['src/**/*-test.{js,ts}'],
     setupFiles: ['test/_init_tests.js'],
     sequence: {
@@ -55,12 +58,6 @@ export default defineConfig({
     // unhandled promise rejections; continue failing on uncaught exceptions.
     onUnhandledError(error) {
       if (error.type === 'Unhandled Rejection') {
-        return false;
-      }
-      return undefined;
-    },
-    onConsoleLog(log) {
-      if (log.includes('Module "util" has been externalized')) {
         return false;
       }
       return undefined;

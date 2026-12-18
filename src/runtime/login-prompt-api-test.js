@@ -22,13 +22,10 @@ import {PageConfig} from '../model/page-config';
 describes.realWin('LoginPromptApi', (env) => {
   let win;
   let runtime;
-  let activitiesMock;
-  let callbacksMock;
   let pageConfig;
   let loginPromptApi;
   let resultResolver;
   let port;
-  let dialogManagerMock;
   const productId = 'pub1:label1';
   const publicationId = 'pub1';
 
@@ -36,9 +33,6 @@ describes.realWin('LoginPromptApi', (env) => {
     win = env.win;
     pageConfig = new PageConfig(productId);
     runtime = new ConfiguredRuntime(win, pageConfig);
-    activitiesMock = sandbox.mock(runtime.activities());
-    callbacksMock = sandbox.mock(runtime.callbacks());
-    dialogManagerMock = sandbox.mock(runtime.dialogManager());
     port = new MockActivityPort();
     port.onResizeRequest = () => {};
     port.whenReady = () => Promise.resolve();
@@ -50,50 +44,81 @@ describes.realWin('LoginPromptApi', (env) => {
     port.acceptResult = () => resultPromise;
   });
 
-  afterEach(() => {
-    activitiesMock.verify();
-    callbacksMock.verify();
-    dialogManagerMock.verify();
-  });
-
   it('should start the flow correctly', async () => {
-    callbacksMock.expects('triggerFlowStarted').once();
-    callbacksMock.expects('triggerFlowCanceled').never();
-    activitiesMock
-      .expects('openIframe')
-      .withExactArgs(
-        sandbox.match((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/loginiframe?_=_',
-        {
-          _client: 'SwG 0.0.0',
-          publicationId,
-          productId,
-          userConsent: true,
-        }
-      )
-      .resolves(port);
+    const triggerFlowStartedSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowStarted'
+    );
+    const triggerFlowCanceledSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowCanceled'
+    );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
 
     resultResolver();
-    dialogManagerMock.expects('completeView').once();
 
-    loginPromptApi.start();
+    const startPromise = loginPromptApi.start();
     await loginPromptApi.openViewPromise;
+    await startPromise;
+
+    expect(triggerFlowStartedSpy).toHaveBeenCalledTimes(1);
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledWith(
+      expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
+      'https://news.google.com/swg/ui/v1/loginiframe?_=_',
+      {
+        _client: 'SwG 0.0.0',
+        publicationId,
+        productId,
+        userConsent: true,
+      }
+    );
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should handle cancel', async () => {
-    callbacksMock.expects('triggerFlowCanceled').once();
-    activitiesMock.expects('openIframe').resolves(port);
+    const triggerFlowCanceledSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowCanceled'
+    );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
 
     resultResolver(Promise.reject(new DOMException('cancel', 'AbortError')));
-    dialogManagerMock.expects('completeView').once();
-    await expect(loginPromptApi.start()).to.be.rejectedWith(/cancel/);
+    await expect(loginPromptApi.start()).rejects.toThrow(/cancel/);
+
+    expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should handle failure', async () => {
-    callbacksMock.expects('triggerFlowCanceled').never();
-    activitiesMock.expects('openIframe').resolves(port);
+    const triggerFlowCanceledSpy = vi.spyOn(
+      runtime.callbacks(),
+      'triggerFlowCanceled'
+    );
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    const completeViewSpy = vi
+      .spyOn(runtime.dialogManager(), 'completeView')
+      .mockImplementation(() => {});
+
     resultResolver(Promise.reject(new Error('broken')));
-    dialogManagerMock.expects('completeView').once();
-    await expect(loginPromptApi.start()).to.be.rejectedWith(/broken/);
+    await expect(loginPromptApi.start()).rejects.toThrow(/broken/);
+
+    expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(completeViewSpy).toHaveBeenCalledTimes(1);
   });
 });

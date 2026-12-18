@@ -29,15 +29,15 @@ describes.realWin('Types', (env) => {
     it('check defaultStyle for restricted attributes', () => {
       const defaultStyles = st.defaultStyles;
 
-      expect(defaultStyles.width).to.equal(undefined);
-      expect(defaultStyles.left).to.equal(undefined);
-      expect(defaultStyles['margin-left']).to.equal(undefined);
+      expect(defaultStyles.width).toBe(undefined);
+      expect(defaultStyles.left).toBe(undefined);
+      expect(defaultStyles['margin-left']).toBe(undefined);
     });
 
     it('setStyle', () => {
       const element = doc.createElement('div');
       st.setStyle(element, 'width', '1px');
-      expect(element.style.width).to.equal('1px');
+      expect(element.style.width).toBe('1px');
     });
 
     it('setStyles', () => {
@@ -46,22 +46,22 @@ describes.realWin('Types', (env) => {
         width: '101px',
         height: '102px',
       });
-      expect(element.style.width).to.equal('101px');
-      expect(element.style.height).to.equal('102px');
+      expect(element.style.width).toBe('101px');
+      expect(element.style.height).toBe('102px');
     });
 
     it('getStyle handles missing property', () => {
       const element = doc.createElement('div');
       const style = st.getStyle(element, 'invalid-property');
-      expect(style).to.equal('');
+      expect(style).toBe('');
     });
 
     it('resetAllStyles', () => {
       const element = doc.createElement('div');
       st.resetAllStyles(element);
-      expect(element.style.objectFit).to.equal('fill');
-      expect(element.style.opacity).to.equal('1');
-      expect(element.style.display).to.equal('block');
+      expect(element.style.objectFit).toBe('fill');
+      expect(element.style.opacity).toBe('1');
+      expect(element.style.display).toBe('block');
     });
   });
 });

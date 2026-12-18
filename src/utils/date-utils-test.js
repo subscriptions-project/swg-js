@@ -38,33 +38,33 @@ describe('toTimestamp', () => {
   it('should create a timestamp', () => {
     const millis = 819199441032;
     const stamp = toTimestamp(millis);
-    expect(stamp).to.not.be.null;
-    expect(stamp.getSeconds()).to.equal(819199441);
-    expect(stamp.getNanos()).to.equal(32000000);
+    expect(stamp).not.toBeNull();
+    expect(stamp.getSeconds()).toBe(819199441);
+    expect(stamp.getNanos()).toBe(32000000);
   });
 
   it('should populate integers', () => {
     const stamp = toTimestamp(Date.now());
-    expect(isInteger(stamp.getSeconds())).to.be.true;
-    expect(isInteger(stamp.getNanos())).to.be.true;
+    expect(isInteger(stamp.getSeconds())).toBe(true);
+    expect(isInteger(stamp.getNanos())).toBe(true);
   });
 });
 
 describe('convertPotentialTimestampToSeconds', () => {
   it('returns seconds if seconds are provided', () => {
-    expect(
-      convertPotentialTimestampToSeconds(EXAMPLE_TIME_IN_SECONDS)
-    ).to.equal(EXAMPLE_TIME_IN_SECONDS);
+    expect(convertPotentialTimestampToSeconds(EXAMPLE_TIME_IN_SECONDS)).toBe(
+      EXAMPLE_TIME_IN_SECONDS
+    );
   });
   it('converts milliseconds to seconds', () => {
     expect(
       convertPotentialTimestampToSeconds(EXAMPLE_TIME_IN_MILLISECONDS)
-    ).to.equal(EXAMPLE_TIME_IN_SECONDS);
+    ).toBe(EXAMPLE_TIME_IN_SECONDS);
   });
   it('converts microseconds to seconds', () => {
     expect(
       convertPotentialTimestampToSeconds(EXAMPLE_TIME_IN_MICROSECONDS)
-    ).to.equal(EXAMPLE_TIME_IN_SECONDS);
+    ).toBe(EXAMPLE_TIME_IN_SECONDS);
   });
 });
 
@@ -72,16 +72,16 @@ describe('convertPotentialTimestampToMilliseconds', () => {
   it('converts seconds to milliseconds ', () => {
     expect(
       convertPotentialTimestampToMilliseconds(EXAMPLE_TIME_IN_SECONDS)
-    ).to.equal(EXAMPLE_TIME_IN_MILLISECONDS_CONVERTED_FROM_SECONDS);
+    ).toBe(EXAMPLE_TIME_IN_MILLISECONDS_CONVERTED_FROM_SECONDS);
   });
   it('returns milliseconds if milliseconds are provided', () => {
     expect(
       convertPotentialTimestampToMilliseconds(EXAMPLE_TIME_IN_MILLISECONDS)
-    ).to.equal(EXAMPLE_TIME_IN_MILLISECONDS);
+    ).toBe(EXAMPLE_TIME_IN_MILLISECONDS);
   });
   it('converts microseconds to milliseconds', () => {
     expect(
       convertPotentialTimestampToMilliseconds(EXAMPLE_TIME_IN_MICROSECONDS)
-    ).to.equal(EXAMPLE_TIME_IN_MILLISECONDS);
+    ).toBe(EXAMPLE_TIME_IN_MILLISECONDS);
   });
 });
