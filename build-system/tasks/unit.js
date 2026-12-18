@@ -18,12 +18,11 @@
 const app = require('../server/test-server').app;
 const args = require('./args');
 const config = require('../config');
-const gulp = require('gulp-help')(require('gulp'));
+const http = require('node:http');
 const Karma = require('karma').Server;
 const karmaDefault = require('./karma.conf');
 const log = require('fancy-log');
 const shuffleSeed = require('shuffle-seed');
-const webserver = require('gulp-webserver');
 const {globSync} = require('glob');
 const {green, yellow, cyan, red} = require('ansi-colors');
 const {isCiBuild} = require('../ci');
@@ -76,8 +75,8 @@ function printArgvMessages() {
 
   log(
     green('Run'),
-    cyan('gulp help'),
-    green('to see a list of all test flags.')
+    cyan('npm test -- --help'),
+    green('or see build-system/tasks/unit.js for test flags.')
   );
   log(green('⤷ Use'), cyan('--nohelp'), green('to silence these messages.'));
 
@@ -129,7 +128,7 @@ function getUnitTestsToRun(c) {
     log(
       yellow('Running tests in randomized order.'),
       yellow('To rerun same ordering, use command'),
-      cyan('gulp unit'),
+      cyan('npm test --'),
       cyan(`--seed=${seed}`)
     );
     testFiles = shuffleSeed.shuffle(testFiles, seed);
@@ -207,27 +206,21 @@ function runTests() {
   }
 
   // Run fake-server to test XHR responses.
-  const server = gulp.src(process.cwd()).pipe(
-    webserver({
-      port: 31862,
-      host: 'localhost',
-      directoryListing: true,
-      middleware: [app],
-    }).on('kill', () => {
-      log(yellow('Shutting down test responses server on localhost:31862'));
-      process.nextTick(() => {
-        process.exit();
-      });
-    })
-  );
+  const server = http.createServer(app).listen(31862, 'localhost');
   log(yellow('Started test responses server on localhost:31862'));
 
   new Karma(c, (exitCode) => {
-    server.emit('kill');
-    if (exitCode) {
-      log(red('ERROR:'), yellow('Karma test failed with exit code', exitCode));
-      process.exit(exitCode);
-    }
+    log(yellow('Shutting down test responses server on localhost:31862'));
+    server.close(() => {
+      if (exitCode) {
+        log(
+          red('ERROR:'),
+          yellow('Karma test failed with exit code', exitCode)
+        );
+      }
+      process.exit(exitCode || 0);
+    });
+    server.closeAllConnections();
   }).start();
 }
 
@@ -239,21 +232,10 @@ async function unit() {
 module.exports = {
   unit,
 };
-unit.description = 'Runs tests';
-unit.flags = {
-  'headless': '  Runs the browser in headless mode',
-  'coverage': '  Run tests in code coverage mode',
-  'verbose': '  With logging enabled',
-  'testnames': '  Lists the name of each test being run',
-  'w': '  Watches for changes in files, runs corresponding test(s)',
-  'safari': '  Runs tests on Safari',
-  'firefox': '  Runs tests on Firefox',
-  'edge': '  Runs tests on Edge',
-  'ie': '  Runs tests on IE',
-  'compiled':
-    '  Changes integration tests to use production JS ' +
-    'binaries for execution',
-  'grep': '  Runs tests that match the pattern',
-  'files': '  Runs tests for specific files',
-  'nohelp': '  Silence help messages that are printed prior to test run',
-};
+
+if (require.main === module) {
+  unit().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

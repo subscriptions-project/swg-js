@@ -15,12 +15,21 @@
  */
 'use strict';
 
-require('./assets');
-require('./builders');
-require('./changelog');
-require('./check-rules');
-require('./compile');
-require('./export-to-es');
-require('./lint');
-require('./serve');
-require('./unit');
+const fs = require('node:fs');
+
+/**
+ * Clean up the build artifacts.
+ */
+function clean() {
+  for (const dir of ['dist', 'build']) {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+}
+
+module.exports = {
+  clean,
+};
+
+if (require.main === module) {
+  clean();
+}

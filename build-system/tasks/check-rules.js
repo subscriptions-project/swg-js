@@ -15,11 +15,11 @@
  */
 'use strict';
 
-const gulp = require('gulp-help')(require('gulp'));
+const fs = require('node:fs');
 const log = require('fancy-log');
 const path = require('path');
 const srcGlobs = require('../config').presubmitGlobs;
-const through2 = require('through2');
+const {expandGlobs} = require('./helpers');
 
 const {red, blue} = require('ansi-colors');
 
@@ -358,40 +358,38 @@ function isMissingTerms(file) {
 function checkRules() {
   let forbiddenFound = false;
   let missingRequirements = false;
-  return gulp
-    .src(srcGlobs)
-    .pipe(
-      through2.obj((file, enc, cb) => {
-        forbiddenFound = hasAnyTerms(file) || forbiddenFound;
-        missingRequirements = isMissingTerms(file) || missingRequirements;
-        cb();
-      })
-    )
-    .on('end', () => {
-      if (forbiddenFound) {
-        log(
-          blue(
-            'Please remove these usages or consult with the Subscribe' +
-              ' with Google team.'
-          )
-        );
-      }
-      if (missingRequirements) {
-        log(
-          blue(
-            'Adding these terms (e.g. by adding a required LICENSE ' +
-              'to the file)'
-          )
-        );
-      }
-      if (forbiddenFound || missingRequirements) {
-        process.exit(1);
-      }
-    });
+  const files = expandGlobs(srcGlobs);
+  for (const relative of files) {
+    const file = {
+      path: path.resolve(relative),
+      relative,
+      contents: fs.readFileSync(relative),
+    };
+    forbiddenFound = hasAnyTerms(file) || forbiddenFound;
+    missingRequirements = isMissingTerms(file) || missingRequirements;
+  }
+  if (forbiddenFound) {
+    log(
+      blue(
+        'Please remove these usages or consult with the Subscribe' +
+          ' with Google team.'
+      )
+    );
+  }
+  if (missingRequirements) {
+    log(
+      blue('Adding these terms (e.g. by adding a required LICENSE to the file)')
+    );
+  }
+  if (forbiddenFound || missingRequirements) {
+    process.exit(1);
+  }
 }
 
 module.exports = {
   checkRules,
 };
-checkRules.description =
-  'Run validation against files to check for forbidden and required terms';
+
+if (require.main === module) {
+  checkRules();
+}

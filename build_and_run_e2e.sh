@@ -10,9 +10,9 @@ wait
 # Run E2E tests and report failures.
 status=0
 if [[ "$1" == "update-screenshots" ]]; then
-    npx gulp e2e --update-screenshots || ((status++))
+    node build-system/tasks/e2e.js --update-screenshots || ((status++))
 else
-    npx gulp e2e || ((status++))
+    node build-system/tasks/e2e.js || ((status++))
 fi
 
 exit $status

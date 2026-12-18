@@ -18,6 +18,7 @@
 const fs = require('fs-extra');
 const log = require('fancy-log');
 
+const {globSync} = require('glob');
 const {green, cyan} = require('ansi-colors');
 const {isCiBuild} = require('../ci');
 
@@ -45,6 +46,26 @@ function endBuildStep(stepName, targetName, startTime) {
 }
 
 /**
+ * Expands an array of positive and negated (`!pattern`) globs into sorted
+ * relative file paths.
+ *
+ * @param {!Array<string>} globs
+ * @return {!Array<string>}
+ */
+function expandGlobs(globs) {
+  const positive = [];
+  const ignore = [];
+  for (const pattern of globs) {
+    if (pattern.startsWith('!')) {
+      ignore.push(pattern.slice(1));
+    } else {
+      positive.push(pattern);
+    }
+  }
+  return globSync(positive, {ignore, nodir: true}).sort();
+}
+
+/**
  * Creates directory in sync manner.
  *
  * @param {string} path
@@ -61,5 +82,6 @@ function mkdirSync(path) {
 
 module.exports = {
   endBuildStep,
+  expandGlobs,
   mkdirSync,
 };

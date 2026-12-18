@@ -35,11 +35,10 @@ async function e2e() {
 module.exports = {
   e2e,
 };
-e2e.description = 'Run e2e tests';
-e2e.flags = {
-  'tag':
-    ' Filter test modules by tags. Only tests that have the specified will be' +
-    ' loaded',
-  'skiptags':
-    ' Skips tests that have the specified tag or tags (comma separated).',
-};
+
+if (require.main === module) {
+  e2e().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

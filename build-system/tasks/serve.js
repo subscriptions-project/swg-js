@@ -16,47 +16,177 @@
 'use strict';
 
 const args = require('./args');
+const fs = require('node:fs');
 const log = require('fancy-log');
-const nodemon = require('nodemon');
-const {green} = require('ansi-colors');
+const path = require('node:path');
+const {cyan, green, red} = require('ansi-colors');
+const {EventEmitter} = require('node:events');
 
-const host = args.host || 'localhost';
-const port = args.port || process.env.PORT || 8000;
-const useHttps = args.https != undefined;
-const quiet = args.quiet != undefined;
-const publicationId = args.publicationId || 'scenic-2017.appspot.com';
+const rootDir = path.resolve(__dirname, '../..');
+const host = args.host || process.env.SERVE_HOST || 'localhost';
+const port = Number(
+  args.port || process.env.SERVE_PORT || process.env.PORT || 8000
+);
+const quiet = args.quiet != undefined || process.env.SERVE_QUIET === 'true';
+const publicationId =
+  args.publicationId || process.env.SERVE_PUBID || 'scenic-2017.appspot.com';
+
+let activeServer = null;
 
 /**
- * Starts a simple http server at the repository root
+ * Simple HTML directory listing middleware for browsing `/examples`, `/demos`, etc.
+ * @param {string} baseDir
+ * @return {function(!Object, !Object, function())}
  */
-function serve(done) {
-  startServer();
-  done();
+function directoryListingMiddleware(baseDir) {
+  return (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next();
+      return;
+    }
+    let urlPath;
+    try {
+      urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+    } catch {
+      next();
+      return;
+    }
+    const fullPath = path.resolve(baseDir, '.' + urlPath);
+    if (fullPath !== baseDir && !fullPath.startsWith(baseDir + path.sep)) {
+      next();
+      return;
+    }
+    let stat;
+    try {
+      stat = fs.statSync(fullPath);
+    } catch {
+      next();
+      return;
+    }
+    if (!stat.isDirectory()) {
+      next();
+      return;
+    }
+    const indexPath = path.join(fullPath, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      next();
+      return;
+    }
+    const entries = fs
+      .readdirSync(fullPath, {withFileTypes: true})
+      .filter((entry) => !entry.name.startsWith('.'))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const baseHref = urlPath.endsWith('/') ? urlPath : urlPath + '/';
+    const escapeHtml = (str) =>
+      str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    const items = entries
+      .map((entry) => {
+        const suffix = entry.isDirectory() ? '/' : '';
+        const name = entry.name + suffix;
+        return `<li><a href="${encodeURI(baseHref + name)}">${escapeHtml(name)}</a></li>`;
+      })
+      .join('\n');
+    const safeTitle = escapeHtml(urlPath);
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.end(
+      `<!doctype html><html><head><meta charset="utf-8"><title>Index of ${safeTitle}</title></head>` +
+        `<body><h1>Index of ${safeTitle}</h1><ul>${items}</ul></body></html>`
+    );
+  };
 }
 
-function startServer({jsTarget} = {}) {
-  return nodemon({
-    script: require.resolve('../server/server.js'),
-    watch: [require.resolve('../server/server.js')],
-    env: {
-      'NODE_ENV': 'development',
-      'SERVE_PORT': port,
-      'SERVE_HOST': host,
-      'SERVE_USEHTTPS': useHttps,
-      'SERVE_PROCESS_ID': process.pid,
-      'SERVE_QUIET': quiet,
-      'SERVE_PUBID': publicationId,
-      'SERVE_JS_TARGET': jsTarget,
+/**
+ * Starts the Vite dev server with Express sample-pub/demo middleware.
+ *
+ * @param {{jsTarget?: string}=} options
+ * @return {!Promise<!Object>}
+ */
+async function startViteServer({jsTarget} = {}) {
+  process.env.NODE_ENV = process.env.NODE_ENV || 'development';
+  process.env.SERVE_PUBID = publicationId;
+  if (jsTarget) {
+    process.env.SERVE_JS_TARGET = jsTarget;
+  }
+
+  const app = require('../server/server-app');
+  const {createServer} = await import('vite');
+
+  const server = await createServer({
+    configFile: false,
+    root: rootDir,
+    appType: 'custom',
+    logLevel: quiet ? 'silent' : 'info',
+    server: {
+      host,
+      port,
+      strictPort: true,
     },
-  }).once('quit', stopServer);
+    plugins: [
+      {
+        name: 'swg-dev-server',
+        configureServer(viteServer) {
+          viteServer.middlewares.use(app);
+          return () => {
+            viteServer.middlewares.use(directoryListingMiddleware(rootDir));
+          };
+        },
+      },
+    ],
+  });
+
+  await server.listen();
+  activeServer = server;
+  if (!quiet) {
+    log(green('Server started at'), cyan(`http://${host}:${port}/`));
+  }
+  return server;
 }
 
 /**
- * Stops the currently running server
+ * Starts the server and returns an EventEmitter that emits `'start'` once ready
+ * (preserving compatibility with test/e2e/globals.js).
+ *
+ * @param {{jsTarget?: string}=} options
+ * @return {!EventEmitter}
  */
-function stopServer() {
+function startServer(options = {}) {
+  const emitter = new EventEmitter();
+  startViteServer(options)
+    .then(() => {
+      emitter.emit('start');
+    })
+    .catch((err) => {
+      log(red('Failed to start server:'), err);
+      emitter.emit('error', err);
+      process.exit(1);
+    });
+  return emitter;
+}
+
+/**
+ * Stops the currently running server.
+ * @return {!Promise<void>}
+ */
+async function stopServer() {
   log(green('Shutting down server'));
-  process.exit();
+  if (activeServer) {
+    const server = activeServer;
+    activeServer = null;
+    await server.close();
+  }
+}
+
+/**
+ * Starts the dev server.
+ * @return {!Promise<!Object>}
+ */
+function serve() {
+  return startViteServer();
 }
 
 module.exports = {
@@ -64,15 +194,19 @@ module.exports = {
   startServer,
   stopServer,
 };
-serve.description = 'Serves content in root dir over ' + getHost() + '/';
-serve.flags = {
-  'host': '  Hostname or IP address to bind to (default: localhost)',
-  'port': '  Specifies alternative port (default: 8000)',
-  'https': '  Use HTTPS server (default: false)',
-  'quiet': '  Do not log HTTP requests (default: false)',
-  'publicationId': '  Sample publicationId',
-};
 
-function getHost() {
-  return (useHttps ? 'https' : 'http') + '://' + host + ':' + port;
+if (require.main === module) {
+  serve()
+    .then(() => {
+      const shutdown = async () => {
+        await stopServer();
+        process.exit(0);
+      };
+      process.once('SIGINT', shutdown);
+      process.once('SIGTERM', shutdown);
+    })
+    .catch((err) => {
+      log(red('Failed to start server:'), err);
+      process.exit(1);
+    });
 }

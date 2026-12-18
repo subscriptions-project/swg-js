@@ -15,13 +15,14 @@
  */
 'use strict';
 
-const $$ = require('gulp-load-plugins')();
 const autoprefixer = require('autoprefixer');
 const cssnanoDecl = require('cssnano');
 const fs = require('fs-extra');
+const log = require('fancy-log');
 const os = require('os');
 const postcss = require('postcss');
 const postcssImport = require('postcss-import');
+const {red} = require('ansi-colors');
 
 // NOTE: see https://github.com/ai/browserslist#queries for `browsers` list
 const cssprefixer = autoprefixer({
@@ -78,7 +79,7 @@ exports.jsifyCssAsync = async (filename, options = {}) => {
 
   // Log warnings.
   for (const warning of result.warnings()) {
-    $$.util.log($$.util.colors.red(warning.toString()));
+    log(red(warning.toString()));
   }
 
   // Add source URLs.

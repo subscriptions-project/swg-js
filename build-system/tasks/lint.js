@@ -18,141 +18,16 @@
 
 const args = require('./args');
 const config = require('../config');
-const eslint = require('../../third_party/gulp-eslint');
-const eslintIfFixed = require('gulp-eslint-if-fixed');
-const fs = require('fs-extra');
-const gulp = require('gulp');
-const lazypipe = require('lazypipe');
+const fs = require('node:fs');
 const log = require('fancy-log');
-const path = require('path');
-const watch = require('gulp-watch');
+const path = require('node:path');
+const {cyan, green, red, yellow} = require('ansi-colors');
+const {ESLint} = require('eslint');
+const {expandGlobs} = require('./helpers');
 const {gitDiffNameOnlyMain} = require('../git');
-const {green, yellow, cyan, red} = require('ansi-colors');
 const {isCiBuild} = require('../ci');
 
-const isWatching = args.watch || args.w || false;
-const options = {
-  fix: false,
-};
-
 const rootDir = path.dirname(path.dirname(__dirname));
-
-/**
- * Initializes the linter stream based on globs
- * @param {!Object} globs
- * @param {!Object} streamOptions
- * @return {!ReadableStream}
- */
-function initializeStream(globs, streamOptions) {
-  let stream = gulp.src(globs, streamOptions);
-  if (isWatching) {
-    const watcher = lazypipe().pipe(watch, globs);
-    stream = stream.pipe(watcher());
-  }
-  return stream;
-}
-
-/**
- * Logs a message on the same line to indicate progress
- * @param {string} message
- */
-function logOnSameLine(message) {
-  if (!isCiBuild() && process.stdout.isTTY) {
-    process.stdout.moveCursor(0, -1);
-    process.stdout.cursorTo(0);
-    process.stdout.clearLine();
-  }
-  log(message);
-}
-
-/**
- * Runs the linter on the given stream using the given options.
- * @param {string} filePath
- * @param {!ReadableStream} stream
- * @param {!Object} options
- * @return {boolean}
- */
-function runLinter(filePath, stream, options) {
-  if (!isCiBuild()) {
-    log(green('Starting linter...'));
-  }
-
-  const fixedFiles = {};
-  return stream
-    .pipe(eslint(options))
-    .pipe(
-      eslint.formatEach((msg) => {
-        logOnSameLine(msg.trim() + '\n');
-      })
-    )
-    .pipe(eslintIfFixed(filePath))
-    .pipe(
-      eslint.result((result) => {
-        if (!isCiBuild()) {
-          logOnSameLine(green('Linted: ') + result.filePath);
-        }
-        if (options.fix && result.fixed) {
-          const relativePath = path.relative(rootDir, result.filePath);
-          const status =
-            result.errorCount == 0
-              ? green('Fixed: ')
-              : yellow('Partially fixed: ');
-          logOnSameLine(status + cyan(relativePath));
-          fixedFiles[relativePath] = status;
-        }
-      })
-    )
-    .pipe(
-      eslint.results((results) => {
-        if (results.errorCount == 0 && results.warningCount == 0) {
-          if (!isCiBuild()) {
-            logOnSameLine(green('SUCCESS: ') + 'No linter warnings or errors.');
-          }
-        } else {
-          const prefix =
-            results.errorCount == 0 ? yellow('WARNING: ') : red('ERROR: ');
-          logOnSameLine(
-            prefix +
-              'Found ' +
-              results.errorCount +
-              ' error(s) and ' +
-              results.warningCount +
-              ' warning(s).'
-          );
-          if (!options.fix) {
-            log(
-              yellow('NOTE 1:'),
-              'You may be able to automatically fix some of these warnings ' +
-                '/ errors by running',
-              cyan('gulp lint --local_changes --fix'),
-              'from your local branch.'
-            );
-            log(
-              yellow('NOTE 2:'),
-              'Since this is a destructive operation (that edits your files',
-              'in-place), make sure you commit before running the command.'
-            );
-            log(
-              yellow('NOTE 3:'),
-              'If you see any',
-              cyan('prettier/prettier'),
-              'errors, read',
-              cyan(
-                'https://github.com/ampproject/amphtml/blob/master/contributing/getting-started-e2e.md#code-quality-and-style'
-              )
-            );
-          }
-        }
-        if (options.fix && Object.keys(fixedFiles).length > 0) {
-          log(green('INFO: ') + 'Summary of fixes:');
-          for (const file of Object.keys(fixedFiles)) {
-            log(fixedFiles[file] + cyan(file));
-          }
-        }
-      })
-    )
-    .pipe(eslint.failAfterError());
-}
 
 /**
  * Extracts the list of JS and TS files in this PR from the commit log.
@@ -175,7 +50,7 @@ function eslintRulesChanged() {
   return (
     gitDiffNameOnlyMain().filter((file) => {
       return (
-        path.basename(file).includes('.eslint.config.mjs') ||
+        path.basename(file).includes('eslint.config.mjs') ||
         path.dirname(file) === 'build-system/eslint-rules'
       );
     }).length > 0
@@ -183,57 +58,142 @@ function eslintRulesChanged() {
 }
 
 /**
- * Sets the list of files to be linted.
+ * Resolves the list of files to lint based on CLI arguments.
  *
- * @param {!Array<string>} files
+ * @return {!Array<string>}
  */
-function setFilesToLint(files) {
-  config.lintGlobs = config.lintGlobs
-    .filter((e) => e !== '**/*.js')
-    .concat(files);
-  if (!isCiBuild()) {
-    log(green('INFO: ') + 'Running lint on the following files:');
-    for (const file of files) {
-      log(cyan(file));
-    }
-  }
-}
-
-/**
- * Run the eslinter on the src javascript and log the output
- * @return {!Stream} Readable stream
- */
-function lint() {
-  if (args.fix) {
-    options.fix = true;
-  }
+function getFilesToLint() {
   if (args.files) {
-    setFilesToLint(args.files.split(','));
-  } else if (
+    const files = String(args.files)
+      .split(',')
+      .map((file) => file.trim())
+      .filter(Boolean);
+    if (!isCiBuild()) {
+      log(green('INFO: ') + 'Running lint on the following files:');
+      for (const file of files) {
+        log(cyan(file));
+      }
+    }
+    return files;
+  }
+
+  if (
     !eslintRulesChanged() &&
     (process.env.LOCAL_PR_CHECK || args.local_changes)
   ) {
     const scriptFiles = scriptFilesChanged();
-    if (scriptFiles.length == 0) {
+    if (scriptFiles.length === 0) {
       log(green('INFO: ') + 'No JS or TS files in this PR');
-      return Promise.resolve();
+      return [];
     }
-    setFilesToLint(scriptFiles);
+    const allowedSet = new Set(expandGlobs(config.lintGlobs));
+    const files = scriptFiles.filter((file) => allowedSet.has(file));
+    if (!isCiBuild()) {
+      log(green('INFO: ') + 'Running lint on the following files:');
+      for (const file of files) {
+        log(cyan(file));
+      }
+    }
+    return files;
   }
-  const basePath = '.';
-  const stream = initializeStream(config.lintGlobs, {base: basePath});
-  return runLinter(basePath, stream, options);
+
+  return expandGlobs(config.lintGlobs);
+}
+
+/**
+ * Runs ESLint over the configured source files.
+ * @return {!Promise<void>}
+ */
+async function lint() {
+  const fix = Boolean(args.fix);
+  const quiet = Boolean(args.quiet);
+  const files = getFilesToLint();
+  if (files.length === 0) {
+    return;
+  }
+
+  if (!isCiBuild()) {
+    log(green('Starting linter...'));
+  }
+
+  const eslint = new ESLint({fix});
+  const results = await eslint.lintFiles(files);
+
+  if (fix) {
+    await ESLint.outputFixes(results);
+  }
+
+  const displayResults = quiet ? ESLint.getErrorResults(results) : results;
+  const formatter = await eslint.loadFormatter('stylish');
+  const formatted = formatter.format(displayResults);
+  if (formatted.trim()) {
+    console.log(formatted);
+  }
+
+  const fixedFiles = [];
+  let errorCount = 0;
+  let warningCount = 0;
+  for (const result of results) {
+    errorCount += result.errorCount;
+    warningCount += result.warningCount;
+    if (fix && result.output !== undefined) {
+      const relativePath = path.relative(rootDir, result.filePath);
+      const status =
+        result.errorCount === 0
+          ? green('Fixed: ')
+          : yellow('Partially fixed: ');
+      fixedFiles.push(status + cyan(relativePath));
+    }
+  }
+
+  if (fix && fixedFiles.length > 0) {
+    log(green('INFO: ') + 'Summary of fixes:');
+    for (const line of fixedFiles) {
+      log(line);
+    }
+  }
+
+  if (errorCount === 0 && (warningCount === 0 || quiet)) {
+    if (!isCiBuild()) {
+      log(green('SUCCESS: ') + 'No linter warnings or errors.');
+    }
+    return;
+  }
+
+  const prefix = errorCount === 0 ? yellow('WARNING: ') : red('ERROR: ');
+  log(
+    prefix +
+      'Found ' +
+      errorCount +
+      ' error(s) and ' +
+      warningCount +
+      ' warning(s).'
+  );
+  if (!fix) {
+    log(
+      yellow('NOTE 1:'),
+      'You may be able to automatically fix some of these warnings / errors by running',
+      cyan('npm run lint -- --local_changes --fix'),
+      'from your local branch.'
+    );
+    log(
+      yellow('NOTE 2:'),
+      'Since this is a destructive operation (that edits your files in-place), make sure you commit before running the command.'
+    );
+  }
+
+  if (errorCount > 0) {
+    process.exitCode = 1;
+  }
 }
 
 module.exports = {
   lint,
 };
 
-lint.description = 'Validates against Google Closure Linter';
-lint.flags = {
-  'w': '  Watches for changes in files, validates against the linter',
-  'fix': '  Fixes simple lint errors (spacing etc)',
-  'files': '  Lints just the specified files',
-  'local_changes': '  Lints just the files changed in the local branch',
-  'quiet': '  Suppress warnings from outputting',
-};
+if (require.main === module) {
+  lint().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
