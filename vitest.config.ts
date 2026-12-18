@@ -43,6 +43,12 @@ export default defineConfig({
     globals: true,
     include: ['src/**/*-test.{js,ts}'],
     setupFiles: ['test/_init_tests.js'],
+    sequence: {
+      shuffle: {
+        files: true,
+        tests: false,
+      },
+    },
     testTimeout: process.env.CI ? 10000 : 5000,
     hookTimeout: 5000,
     // Existing unit tests inherit Karma's behavior of ignoring background
