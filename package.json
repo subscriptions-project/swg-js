@@ -63,7 +63,7 @@
     "express": "5.3.0",
     "fancy-log": "2.0.0",
     "fs-extra": "11.4.1",
-    "glob": "14.0.9",
+    "glob": "15.0.3",
     "globals": "17.15.0",
     "hogan-express": "0.5.2",
     "jsonwebtoken": "9.0.3",
