@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ASSETS} from '../constants';
 import {AnalyticsEvent} from '../proto/api_messages';
 import {ButtonOptions, SmartButtonOptions} from '../api/subscriptions';
 import {ConfiguredRuntime} from './runtime';
 import {Deps} from './deps';
 import {Doc} from '../model/doc';
-import {I18N_STRINGS} from '../i18n/strings';
 import {SmartSubscriptionButtonApi, Theme} from './smart-button-api';
 import {createElement} from '../utils/dom';
 import {msg} from '../utils/i18n';

@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import {defineConfig} from 'vite';
-import {createViteBuildConfig} from './build-system/tasks/vite-config';
+'use strict';
 
-export default defineConfig(() => createViteBuildConfig());
+const {createViteBuildConfig} = require('./build-system/tasks/vite-config');
+
+module.exports = () => createViteBuildConfig();

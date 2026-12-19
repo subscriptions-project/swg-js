@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ActivityIframePort, ActivityPorts} from '../components/activities';
 import {ActivityResult} from 'web-activities/activity-ports';
 import {Dialog} from '../components/dialog';
-import {I18N_STRINGS} from '../i18n/strings';
 import {IFRAME_HANDSHAKE_TIMEOUT_MS} from '../utils/constants';
 import {Message} from '../proto/api_messages';
 import {View} from '../components/view';

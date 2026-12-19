@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ActivityPortDef, ActivityPorts} from '../components/activities';
 import {AnalyticsService} from './analytics-service';
 import {ArticleExperimentFlags} from './experiment-flags';
@@ -47,7 +48,6 @@ import {
   GisInteropManager,
   GisInteropManagerStates,
 } from './gis/gis-interop-manager';
-import {I18N_STRINGS} from '../i18n/strings';
 import {InlineCtaApi} from './inline-cta-api';
 import {InterventionType} from '../api/intervention-type';
 import {JsError} from './jserror';
