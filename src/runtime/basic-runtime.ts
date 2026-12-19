@@ -439,10 +439,13 @@ export class ConfiguredBasicRuntime implements Deps, BasicSubscriptions {
     this.configuredClassicRuntime_.start();
 
     // Fetch the client config.
-    this.configuredClassicRuntime_.clientConfigManager().fetchClientConfig(
-      // Wait on the entitlements to resolve before accessing the clientConfig
-      this.configuredClassicRuntime_.getEntitlements()
-    );
+    this.configuredClassicRuntime_
+      .clientConfigManager()
+      .fetchClientConfig(
+        // Wait on the entitlements to resolve before accessing the clientConfig
+        this.configuredClassicRuntime_.getEntitlements()
+      )
+      ?.catch(() => {});
 
     // Start listening to Audience Activity events.
     this.audienceActivityEventListener_ = new AudienceActivityEventListener(

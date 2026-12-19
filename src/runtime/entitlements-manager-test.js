@@ -3221,10 +3221,9 @@ describes.realWin('EntitlementsManager', (env) => {
       const actionFlowSpy = vi.mocked(
         audienceActionFlow.AudienceActionIframeFlow
       );
-      const startSpy = vi.spyOn(
-        audienceActionFlow.AudienceActionIframeFlow.prototype,
-        'start'
-      );
+      const startSpy = vi
+        .spyOn(audienceActionFlow.AudienceActionIframeFlow.prototype, 'start')
+        .mockResolvedValue();
 
       availableIntervention.show({
         isClosable: true,

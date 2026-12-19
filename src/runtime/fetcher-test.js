@@ -48,7 +48,7 @@ describes.realWin('XhrFetcher', (env) => {
     vi.spyOn(win, 'fetch').mockImplementation((url, init) => {
       fetchInit = init;
       fetchUrl = url;
-      return Promise.resolve({});
+      return Promise.resolve({text: () => Promise.resolve('{}')});
     });
     fetcher = new XhrFetcher(win);
   });
@@ -88,13 +88,13 @@ describes.realWin('XhrFetcher', (env) => {
       fetcher.fetch(sentUrl, sentInit);
     });
 
-    it('should fetch credentialed JSON', () => {
+    it('should fetch credentialed JSON', async () => {
       sentInit = {
         method: 'GET',
         headers: {'Accept': 'text/plain, application/json'},
         credentials: 'include',
       };
-      fetcher.fetchCredentialedJson(sentUrl);
+      await fetcher.fetchCredentialedJson(sentUrl);
     });
 
     it('should fetch credentialed JSON with safety prefix', async () => {

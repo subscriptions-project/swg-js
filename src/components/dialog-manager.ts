@@ -80,7 +80,7 @@ export class DialogManager {
     hidden = false,
     dialogConfig: DialogConfig = {}
   ): Promise<void> {
-    this.handleCancellations(view);
+    this.handleCancellations(view).catch(() => {});
     const dialog = await this.openDialog(hidden, dialogConfig);
     return dialog.openView(view);
   }

@@ -116,6 +116,7 @@ describes.realWin('AnalyticsService', (env) => {
     vi.spyOn(activityIframePort, 'whenReady').mockImplementation(() =>
       Promise.resolve(true)
     );
+    vi.spyOn(activityIframePort, 'execute').mockImplementation(() => {});
 
     vi.spyOn(console, 'log').mockImplementation((error) => {
       loggedErrors.push(error);

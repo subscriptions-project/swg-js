@@ -159,6 +159,13 @@ describes.realWin('BasicRuntime', (env) => {
   beforeEach(() => {
     win = env.win;
     doc = new GlobalDoc(win);
+    vi.spyOn(XhrFetcher.prototype, 'fetchCredentialedJson').mockResolvedValue(
+      {}
+    );
+    vi.spyOn(
+      EntitlementsManager.prototype,
+      'getEntitlements'
+    ).mockResolvedValue(new Entitlements());
     configuredRuntimeSpy = vi.mocked(runtime.ConfiguredRuntime);
     basicRuntime = new BasicRuntime(win);
   });
@@ -533,7 +540,7 @@ describes.realWin('BasicRuntime', (env) => {
 
       getArticleStub = vi
         .spyOn(configuredBasicRuntime.entitlementsManager(), 'getArticle')
-        .mockResolvedValue({});
+        .mockResolvedValue({clientConfig: {}});
     });
 
     it('should create a SwG classic ConfiguredRuntime', async () => {
@@ -731,17 +738,18 @@ describes.realWin('BasicRuntime', (env) => {
         ActivityResultCode.OK,
         {'jwt': 'abc', 'usertoken': 'xyz'},
         'MODE',
-        'https://example.com',
+        'https://news.google.com',
         true,
         true
       );
       port.acceptResult = () => Promise.resolve(result);
+      vi.spyOn(Toast.prototype, 'open').mockImplementation(() => {});
 
-      handler(port);
+      await handler(port);
 
       const data = await acceptPortResultData(
         port,
-        'https://example.com',
+        'https://news.google.com',
         true,
         false
       );
@@ -1217,6 +1225,9 @@ describes.realWin('BasicConfiguredRuntime', (env) => {
       setTimeout: (callback) => callback(),
       addEventListener: () => {},
     });
+    vi.spyOn(XhrFetcher.prototype, 'fetchCredentialedJson').mockResolvedValue(
+      {}
+    );
     pageConfig = new PageConfig('pub1:label1', true);
   });
 
@@ -2112,6 +2123,10 @@ describes.realWin('BasicConfiguredRuntime', (env) => {
   describe('GisInteropManager integration', () => {
     beforeEach(() => {
       win.addEventListener = vi.fn();
+      vi.spyOn(
+        EntitlementsManager.prototype,
+        'getEntitlements'
+      ).mockResolvedValue(new Entitlements());
     });
 
     it('should instantiate GisInteropManager by default', () => {

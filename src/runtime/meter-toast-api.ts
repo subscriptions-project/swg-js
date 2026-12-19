@@ -204,7 +204,6 @@ export class MeterToastApi {
             .error(
               '[swg.js]: Error occurred during meter toast handling: ' + reason
             );
-          throw reason;
         }
       });
 
