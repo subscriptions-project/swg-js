@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ActivityIframePort, ActivityPorts} from '../components/activities';
 import {
   AnalyticsContext,
@@ -29,7 +30,6 @@ import {ClientEvent} from '../api/client-event-manager-api';
 import {ClientEventManager} from './client-event-manager';
 import {Deps} from './deps';
 import {Doc} from '../model/doc';
-import {I18N_STRINGS} from '../i18n/strings';
 import {INTERNAL_RUNTIME_VERSION} from '../constants';
 import {createElement} from '../utils/dom';
 import {feUrl} from './services';

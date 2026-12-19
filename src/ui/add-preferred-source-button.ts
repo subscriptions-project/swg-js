@@ -15,6 +15,7 @@
  */
 
 import './material-web-components';
+import * as I18N_STRINGS from '../i18n/strings';
 import {
   AddPreferredSourceStatus,
   AnalyticsEvent,
@@ -22,7 +23,6 @@ import {
 } from '../proto/api_messages';
 import {Deps} from '../runtime/deps';
 import {GOOGLE_G_LOGO_IMAGE_DATA} from '../utils/assets';
-import {I18N_STRINGS} from '../i18n/strings';
 import {
   PreferredSourceButtonLabel,
   PreferredSourceButtonOptions,

@@ -21,7 +21,7 @@ export default defineConfig({
   plugins: [
     {
       name: 'transform-gpay-cjs-require',
-      transform(code, id) {
+      transform(code: string, id: string) {
         if (id.includes('/third_party/gpay/')) {
           return code.replace(
             /const\s*(\{[\s\S]*?\})\s*=\s*require\((['"][^'"]+['"])\);/g,
@@ -56,7 +56,7 @@ export default defineConfig({
     hookTimeout: 5000,
     // Existing unit tests inherit Karma's behavior of ignoring background
     // unhandled promise rejections; continue failing on uncaught exceptions.
-    onUnhandledError(error) {
+    onUnhandledError(error: {type?: string}) {
       if (error.type === 'Unhandled Rejection') {
         return false;
       }

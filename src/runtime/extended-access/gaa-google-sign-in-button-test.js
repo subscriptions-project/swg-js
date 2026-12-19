@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../../i18n/strings';
 import {GOOGLE_SIGN_IN_BUTTON_ID} from './html-templates';
 import {GaaGoogleSignInButton} from './';
-import {I18N_STRINGS} from '../../i18n/strings';
 import {
   POST_MESSAGE_COMMAND_ERROR,
   POST_MESSAGE_COMMAND_GSI_BUTTON_CLICK,

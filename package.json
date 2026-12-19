@@ -41,7 +41,6 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
-    "@rollup/plugin-commonjs": "25.0.8",
     "@rollup/plugin-replace": "6.1.0",
     "@types/google-publisher-tag": "1.20261109.1",
     "@types/node": "25.9.13",
@@ -76,7 +75,7 @@
     "rollup-plugin-visualizer": "6.0.11",
     "terser": "5.51.4",
     "typescript": "5.9.3",
-    "vite": "7.3.8",
+    "vite": "8.4.2",
     "vitest": "5.1.2"
   },
   "overrides": {

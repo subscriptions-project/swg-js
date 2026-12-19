@@ -21,12 +21,12 @@
 //
 // Thanks!
 
+import * as I18N_STRINGS from '../../i18n/strings';
 import {
   GOOGLE_SIGN_IN_IFRAME_STYLES,
   SIGN_IN_WITH_GOOGLE_BUTTON_ID,
 } from './html-templates';
 import {GoogleIdentityV1Def} from './interfaces';
-import {I18N_STRINGS} from '../../i18n/strings';
 import {JwtHelper} from '../../utils/jwt';
 import {
   POST_MESSAGE_COMMAND_ERROR,

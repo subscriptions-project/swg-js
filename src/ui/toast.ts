@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ActivityPorts} from '../components/activities';
 import {Deps} from '../runtime/deps';
 import {Doc} from '../model/doc';
-import {I18N_STRINGS} from '../i18n/strings';
 import {createElement} from '../utils/dom';
 import {msg} from '../utils/i18n';
 import {resetStyles, setImportantStyles} from '../utils/style';
