@@ -75,7 +75,7 @@
     "request": "2.88.2",
     "rollup-plugin-visualizer": "6.0.11",
     "terser": "5.51.4",
-    "typescript": "5.9.3",
+    "typescript": "7.0.2",
     "vite": "7.3.8",
     "vitest": "5.1.2"
   },
