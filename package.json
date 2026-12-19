@@ -70,7 +70,7 @@
     "minimist": "1.2.8",
     "playwright": "1.66.0",
     "postcss": "8.5.35",
-    "postcss-import": "16.2.0",
+    "postcss-import": "17.0.1",
     "prettier": "3.8.3",
     "request": "2.88.2",
     "rollup-plugin-visualizer": "6.0.11",
