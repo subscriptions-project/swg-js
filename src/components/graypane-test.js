@@ -64,11 +64,16 @@ describes.realWin('Graypane', (env) => {
   });
 
   it('should show w/animation', async () => {
+    const timers = [];
+    win.setTimeout = (cb) => timers.push(cb);
     graypane.attach();
     const p = graypane.show(ANIMATE);
     expect(getStyle(element, 'display')).toBe('block');
     expect(getStyle(element, 'opacity')).toBe('0');
 
+    while (timers.length) {
+      timers.shift()();
+    }
     await p;
     expect(getStyle(element, 'opacity')).toBe('1');
   });
@@ -81,6 +86,8 @@ describes.realWin('Graypane', (env) => {
   });
 
   it('should hide w/animation', async () => {
+    const timers = [];
+    win.setTimeout = (cb) => timers.push(cb);
     graypane.attach();
     graypane.show(NO_ANIMATE);
     const p = graypane.hide(ANIMATE);
@@ -88,6 +95,9 @@ describes.realWin('Graypane', (env) => {
     expect(getStyle(element, 'display')).toBe('block');
     expect(getStyle(element, 'opacity')).toBe('1');
 
+    while (timers.length) {
+      timers.shift()();
+    }
     await p;
     expect(getStyle(element, 'display')).toBe('none');
     expect(getStyle(element, 'opacity')).toBe('0');
