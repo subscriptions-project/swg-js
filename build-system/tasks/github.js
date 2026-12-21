@@ -15,8 +15,6 @@
  */
 'use strict';
 
-const GITHUB_ACCESS_TOKEN =
-  process.env.GITHUB_ACCESS_TOKEN || process.env.GITHUB_TOKEN;
 const GITHUB_BASE = 'https://api.github.com/repos/subscriptions-project/swg-js';
 
 /**
@@ -25,27 +23,36 @@ const GITHUB_BASE = 'https://api.github.com/repos/subscriptions-project/swg-js';
 exports.githubRequest = async (req) => {
   const url = new URL(GITHUB_BASE + req.path);
   if (req.qs) {
-    url.search = new URLSearchParams(req.qs).toString();
+    for (const [key, value] of Object.entries(req.qs)) {
+      if (value !== undefined) {
+        url.searchParams.set(key, String(value));
+      }
+    }
   }
+  const token = process.env.GITHUB_ACCESS_TOKEN || process.env.GITHUB_TOKEN;
   const res = await fetch(url, {
     headers: {
       'Accept': 'application/vnd.github.v3+json',
-      ...(GITHUB_ACCESS_TOKEN && {
-        'Authorization': `Bearer ${GITHUB_ACCESS_TOKEN}`,
-      }),
+      ...(token && {'Authorization': `Bearer ${token}`}),
       'User-Agent': 'swg-changelog-task',
-      ...(req.json && {'Content-Type': 'application/json'}),
+      ...(req.json !== undefined && {'Content-Type': 'application/json'}),
     },
-    body: req.json ? JSON.stringify(req.json) : undefined,
+    body: req.json !== undefined ? JSON.stringify(req.json) : undefined,
     method: req.method || 'GET',
   });
-  const body = await res.json();
+  const text = await res.text();
   if (!res.ok) {
+    let errorBody = text;
+    try {
+      errorBody = JSON.parse(text);
+    } catch {
+      // Keep raw response text if error body is not JSON.
+    }
     throw new Error(
       `Failed calling ${url.pathname}${url.search}\nError: ${
         res.status
-      }\n${JSON.stringify(body, null, 2)}`
+      }\n${JSON.stringify(errorBody, null, 2)}`
     );
   }
-  return body;
+  return res.status === 204 || !text ? undefined : JSON.parse(text);
 };
