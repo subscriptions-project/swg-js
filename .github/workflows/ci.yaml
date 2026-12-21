@@ -33,6 +33,9 @@ jobs:
       - name: Check types
         run: npx tsc --project tsconfig.json
 
+      - name: Test build-system
+        run: npm run test:build-system
+
   e2e:
     runs-on: ubuntu-latest
 
