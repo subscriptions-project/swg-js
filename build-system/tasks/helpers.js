@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const fs = require('fs-extra');
+const fs = require('node:fs');
 const log = require('fancy-log');
 
 const {globSync} = require('glob');

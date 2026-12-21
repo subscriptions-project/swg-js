@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const fs = require('fs-extra');
+const fs = require('node:fs');
 const jsifyCssAsync = require('./jsify-css').jsifyCssAsync;
 const pathLib = require('path');
 const {endBuildStep, mkdirSync} = require('./helpers');
@@ -52,11 +52,12 @@ async function assets(options = {}) {
   ]);
 
   // Copy SVGs.
-  fs.copySync('assets/loader.svg', pathLib.join(outDir, 'loader.svg'), {
-    overwrite: true,
+  fs.cpSync('assets/loader.svg', pathLib.join(outDir, 'loader.svg'), {
+    force: true,
   });
-  fs.copySync('assets/i18n/', pathLib.join(outDir, 'i18n'), {
-    overwrite: true,
+  fs.cpSync('assets/i18n', pathLib.join(outDir, 'i18n'), {
+    recursive: true,
+    force: true,
   });
 }
 
