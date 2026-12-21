@@ -116,7 +116,7 @@ async function lint() {
     log(green('Starting linter...'));
   }
 
-  const eslint = new ESLint({fix});
+  const eslint = new ESLint({fix, concurrency: 'auto'});
   const results = await eslint.lintFiles(files);
 
   if (fix) {

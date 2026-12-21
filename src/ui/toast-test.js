@@ -139,7 +139,7 @@ describes.realWin('Toast', (env) => {
     vi.spyOn(win, 'matchMedia').mockImplementation((query) => ({
       matches: query === '(min-width: 641px) and (min-height: 641px)',
     }));
-    const transitionSpy = vi.mocked(animation.transition);
+    const transitionSpy = vi.mocked(animation.transition).mockResolvedValue();
     const publisherToast = new Toast(runtime, src, args, 'publisher-toast');
 
     await publisherToast.open();
@@ -171,7 +171,7 @@ describes.realWin('Toast', (env) => {
 
   it('should animate mobile publisher toast with translateY', async () => {
     vi.spyOn(win, 'matchMedia').mockImplementation(() => ({matches: false}));
-    const transitionSpy = vi.mocked(animation.transition);
+    const transitionSpy = vi.mocked(animation.transition).mockResolvedValue();
     const publisherToast = new Toast(runtime, src, args, 'publisher-toast');
 
     await publisherToast.open();
@@ -205,7 +205,7 @@ describes.realWin('Toast', (env) => {
     vi.spyOn(win, 'matchMedia').mockImplementation((query) => ({
       matches: query === '(min-width: 641px) and (min-height: 641px)',
     }));
-    const transitionSpy = vi.mocked(animation.transition);
+    const transitionSpy = vi.mocked(animation.transition).mockResolvedValue();
     const swgToast = new Toast(runtime, src, args, 'swg-toast');
 
     await swgToast.open();
@@ -228,7 +228,7 @@ describes.realWin('Toast', (env) => {
       matches:
         query === '(min-width: 641px) and (min-height: 641px)' && isDesktop,
     }));
-    const transitionSpy = vi.mocked(animation.transition);
+    const transitionSpy = vi.mocked(animation.transition).mockResolvedValue();
     const publisherToast = new Toast(runtime, src, args, 'publisher-toast');
 
     await publisherToast.open();
@@ -264,7 +264,7 @@ describes.realWin('Toast', (env) => {
     vi.spyOn(win, 'matchMedia').mockImplementation((query) => ({
       matches: query === '(min-width: 641px) and (min-height: 641px)',
     }));
-    const transitionSpy = vi.mocked(animation.transition);
+    const transitionSpy = vi.mocked(animation.transition).mockResolvedValue();
     const slToast = new Toast(
       runtime,
       src,

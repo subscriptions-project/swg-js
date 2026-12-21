@@ -329,6 +329,7 @@ describes.realWin('AnalyticsService', (env) => {
     });
 
     it('should not wait forever when things seem functional', async () => {
+      vi.useFakeTimers();
       // This sends another event and waits for it to be sent
       eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
@@ -339,7 +340,9 @@ describes.realWin('AnalyticsService', (env) => {
       // Tests will not automatically inform analytics service when they are
       // done logging the way a real setup would (no inner iframe for tests).
       // So waiting should trigger a timeout error and resolve the promise.
-      await analyticsService.getLoggingPromise();
+      const loggingPromise = analyticsService.getLoggingPromise();
+      await vi.advanceTimersByTimeAsync(500);
+      await loggingPromise;
       expect(loggedErrors.length).toBe(1);
     });
 
