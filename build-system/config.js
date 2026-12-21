@@ -28,7 +28,6 @@ module.exports = {
     '!test/coverage/**/*.*',
     '!test/describes.js',
     '!build-system/extern.js',
-    '!vite.config.js',
   ],
   jsonGlobs: [
     '**/*.json',
