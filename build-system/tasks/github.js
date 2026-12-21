@@ -15,45 +15,44 @@
  */
 'use strict';
 
-const requestWithCallback = require('request');
-const {promisify} = require('node:util');
-
-const request = promisify(requestWithCallback);
-
-const GITHUB_ACCESS_TOKEN =
-  process.env.GITHUB_ACCESS_TOKEN || process.env.GITHUB_TOKEN;
 const GITHUB_BASE = 'https://api.github.com/repos/subscriptions-project/swg-js';
 
 /**
- * @param {!{path: string, qs: Object, json: Object, method?: string}} req
+ * @param {!{path: string, qs?: Object, json?: Object, method?: string}} req
  */
-exports.githubRequest = (req) => {
-  return request({
-    url: GITHUB_BASE + req.path,
-    qs: req.qs || {},
+exports.githubRequest = async (req) => {
+  const url = new URL(GITHUB_BASE + req.path);
+  if (req.qs) {
+    for (const [key, value] of Object.entries(req.qs)) {
+      if (value !== undefined) {
+        url.searchParams.set(key, String(value));
+      }
+    }
+  }
+  const token = process.env.GITHUB_ACCESS_TOKEN || process.env.GITHUB_TOKEN;
+  const res = await fetch(url, {
     headers: {
       'Accept': 'application/vnd.github.v3+json',
-      'Authorization': `Bearer ${GITHUB_ACCESS_TOKEN}`,
+      ...(token && {'Authorization': `Bearer ${token}`}),
       'User-Agent': 'swg-changelog-task',
+      ...(req.json !== undefined && {'Content-Type': 'application/json'}),
     },
-    json: req.json,
+    body: req.json !== undefined ? JSON.stringify(req.json) : undefined,
     method: req.method || 'GET',
-  }).then((res) => {
-    if (res.statusCode >= 400) {
-      throw new Error(
-        `Failed calling ${res.request.path}\nError: ${
-          res.statusCode
-        }\n${JSON.stringify(res.body, null, 2)}`
-      );
-    }
-
-    // If request has already transformed this into an object, we
-    // don't need to parse
-    if (typeof res.body === 'object') {
-      return res.body;
-    }
-    if (typeof res.body === 'string') {
-      return JSON.parse(res.body);
-    }
   });
+  const text = await res.text();
+  if (!res.ok) {
+    let errorBody = text;
+    try {
+      errorBody = JSON.parse(text);
+    } catch {
+      // Keep raw response text if error body is not JSON.
+    }
+    throw new Error(
+      `Failed calling ${url.pathname}${url.search}\nError: ${
+        res.status
+      }\n${JSON.stringify(errorBody, null, 2)}`
+    );
+  }
+  return res.status === 204 || !text ? undefined : JSON.parse(text);
 };
