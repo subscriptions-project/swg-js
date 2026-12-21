@@ -57,6 +57,7 @@ function lintConfigChanged() {
       return (
         path.basename(file) === '.oxlintrc.json' ||
         path.basename(file) === '.prettierrc' ||
+        path.basename(file) === '.prettierignore' ||
         path.dirname(file) === 'build-system/oxlint-rules'
       );
     }).length > 0
