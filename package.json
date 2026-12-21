@@ -50,7 +50,7 @@
     "autoprefixer": "10.7.1",
     "cookie-parser": "1.4.7",
     "cssnano": "10.1.1",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "eslint-plugin-google-camelcase": "0.0.2",
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-sort-imports-es6-autofix": "0.6.0",
