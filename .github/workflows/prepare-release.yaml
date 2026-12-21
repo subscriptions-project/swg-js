@@ -44,7 +44,7 @@ jobs:
           set -euo pipefail
 
           # Fetch the latest published (non-draft, non-prerelease) release tag.
-          latest_tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
+          latest_tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q '.tagName // empty')"
           if [[ -z "$latest_tag" ]]; then
             echo "::error::Could not determine latest release tag." >&2
             exit 1
@@ -52,6 +52,10 @@ jobs:
 
           # Determine the next version by incrementing the final numeric segment.
           if [[ -n "$VERSION_OVERRIDE" ]]; then
+            if [[ "$VERSION_OVERRIDE" == -* || "$VERSION_OVERRIDE" =~ [[:space:]] ]]; then
+              echo "::error::Invalid version override: $VERSION_OVERRIDE" >&2
+              exit 1
+            fi
             version="$VERSION_OVERRIDE"
           else
             prefix="${latest_tag%.*}"
@@ -63,8 +67,11 @@ jobs:
             version="${prefix}.$((10#$last + 1))"
           fi
 
+          # Pin both the changelog range and release target to the checked-out HEAD.
+          target_sha="$(git rev-parse HEAD)"
+
           # Collect first-parent commit subjects since the latest release tag.
-          commits="$(git log "${latest_tag}..HEAD" --first-parent --pretty=format:'  - %s')"
+          commits="$(git log "${latest_tag}..${target_sha}" --first-parent --pretty=format:'  - %s')"
           if [[ -z "$commits" ]]; then
             echo "::error::No new commits found since ${latest_tag}." >&2
             exit 1
@@ -74,9 +81,8 @@ jobs:
             "$version" "$latest_tag" "$GITHUB_REPOSITORY" "$latest_tag" "$commits")"
 
           create_args=(
-            "$version"
             --repo "$GITHUB_REPOSITORY"
-            --target main
+            --target "$target_sha"
             --title "SwG Release ${version}"
             --notes "$changelog"
             --prerelease
@@ -87,7 +93,7 @@ jobs:
             status="Draft pre-release"
           fi
 
-          release_url="$(gh release create "${create_args[@]}")"
+          release_url="$(gh release create "${create_args[@]}" -- "$version")"
           echo "Created ${status} ${version}: ${release_url}"
 
           printf '## SwG Release `%s`\n\n- **Tag:** `%s`\n- **Status:** %s\n- **GitHub Release:** [SwG Release %s](%s)\n\n---\n\n%s\n' \

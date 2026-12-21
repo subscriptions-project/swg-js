@@ -73,7 +73,7 @@ function swgjs_install() {
 
 # Triggers the Prepare Release GitHub Actions workflow to create a pre-release.
 function swgjs_publish() {
-  gh workflow run prepare-release.yaml --repo subscriptions-project/swg-js
+  gh workflow run prepare-release.yaml --repo subscriptions-project/swg-js "$@"
 }
 
 
