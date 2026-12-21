@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ActivityIframeView} from '../ui/activity-iframe-view';
 import {CloseWindowRequest} from '../proto/api_messages';
 import {Doc, resolveDoc} from '../model/doc';
 import {FriendlyIframe} from './friendly-iframe';
 import {Graypane} from './graypane';
-import {I18N_STRINGS} from '../i18n/strings';
 import {LoadingView} from '../ui/loading-view';
 import {UI_CSS} from '../ui/ui-css';
 import {View} from './view';

@@ -24,6 +24,7 @@
  * 4) Close the prompt that initiated the flow.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ActionToIframeMapping, parseUrl} from '../utils/url';
 import {ActivityIframeView} from '../ui/activity-iframe-view';
 import {
@@ -45,7 +46,6 @@ import {DialogManager} from '../components/dialog-manager';
 import {EntitlementsManager} from './entitlements-manager';
 import {GisLoginFlow} from './gis/gis-login-flow';
 import {GisMode, getGisMode} from './gis/gis-utils';
-import {I18N_STRINGS} from '../i18n/strings';
 import {InterventionResult} from '../api/available-intervention';
 import {InterventionType} from '../api/intervention-type';
 import {Message} from '../proto/api_messages';

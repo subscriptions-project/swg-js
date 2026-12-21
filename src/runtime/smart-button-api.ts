@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ActivityPorts} from '../components/activities';
 import {Deps} from './deps';
-import {I18N_STRINGS} from '../i18n/strings';
 import {SmartBoxMessage} from '../proto/api_messages';
 import {SmartButtonOptions} from '../api/subscriptions';
 import {createElement} from '../utils/dom';

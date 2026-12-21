@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ActionTimestamps, ActionsTimestamps} from './frequency-capping-utils';
 import {
   AnalyticsEvent,
@@ -26,7 +27,6 @@ import {ClientConfig} from '../model/client-config';
 import {ClientConfigManager} from '../runtime/client-config-manager';
 import {Deps} from '../runtime/deps';
 import {GoogleAnalyticsEventListener} from '../runtime/google-analytics-event-listener';
-import {I18N_STRINGS} from '../i18n/strings';
 import {Intervention, PromptPreference} from '../runtime/intervention';
 import {InterventionType} from '../api/intervention-type';
 import {PageConfig} from '../model/page-config';

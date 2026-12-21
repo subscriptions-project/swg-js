@@ -13,7 +13,7 @@ import globals from "globals";
 import tsParser from "@typescript-eslint/parser";
 import localRules from "./build-system/eslint-rules/index.js";
 export default defineConfig([{
-    files: ["**/*.js", "**/*.ts", "**/*.cjs", "**/*.mjs"],
+    files: ["**/*.js", "**/*.ts", "**/*.cjs", "**/*.mjs", "**/*.mts"],
     plugins: {
         "@typescript-eslint": typescriptEslint,
         "google-camelcase": googleCamelcase,

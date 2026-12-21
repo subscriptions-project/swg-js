@@ -18,7 +18,7 @@
 /** @const  */
 module.exports = {
   lintGlobs: [
-    '**/*.{js,ts}',
+    '**/*.{js,ts,mts}',
     '!**/*.extern.js',
     '!src/api/*.js', // Avoid "unused" prefixes in APIs.
     '!src/proto/*.js', // Auto generated code,
@@ -28,7 +28,6 @@ module.exports = {
     '!test/coverage/**/*.*',
     '!test/describes.js',
     '!build-system/extern.js',
-    '!vite.config.js',
   ],
   jsonGlobs: [
     '**/*.json',
