@@ -77,9 +77,6 @@
     "vite": "8.4.2",
     "vitest": "5.1.2"
   },
-  "overrides": {
-    "serialize-javascript": "^7.0.3"
-  },
   "cloud-repo-tools": {
     "requiresKeyFile": true,
     "requiresProjectId": true
