@@ -5,7 +5,7 @@
   "description": "Subscribe with Google",
   "main": "index.js",
   "engines": {
-    "node": "^24.0.0"
+    "node": "^26.0.0"
   },
   "author": "Subscribe with Google Authors",
   "license": "Apache-2.0",
@@ -43,7 +43,7 @@
     "@playwright/test": "1.66.0",
     "@rollup/plugin-replace": "6.1.0",
     "@types/google-publisher-tag": "1.20261109.1",
-    "@types/node": "25.9.13",
+    "@types/node": "26.6.12",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "ansi-colors": "4.1.3",
