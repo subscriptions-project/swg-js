@@ -15,56 +15,37 @@
  */
 'use strict';
 
+const GITHUB_ACCESS_TOKEN =
+  process.env.GITHUB_ACCESS_TOKEN || process.env.GITHUB_TOKEN;
 const GITHUB_BASE = 'https://api.github.com/repos/subscriptions-project/swg-js';
 
 /**
  * @param {!{path: string, qs?: Object, json?: Object, method?: string}} req
- * @return {!Promise<*>}
  */
 exports.githubRequest = async (req) => {
   const url = new URL(GITHUB_BASE + req.path);
   if (req.qs) {
-    for (const [key, value] of Object.entries(req.qs)) {
-      if (value !== undefined) {
-        url.searchParams.set(key, String(value));
-      }
-    }
+    url.search = new URLSearchParams(req.qs).toString();
   }
-
-  const token = process.env.GITHUB_ACCESS_TOKEN || process.env.GITHUB_TOKEN;
-  const headers = {
-    'Accept': 'application/vnd.github.v3+json',
-    'User-Agent': 'swg-changelog-task',
-  };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  const fetchOptions = {
+  const res = await fetch(url, {
+    headers: {
+      'Accept': 'application/vnd.github.v3+json',
+      ...(GITHUB_ACCESS_TOKEN && {
+        'Authorization': `Bearer ${GITHUB_ACCESS_TOKEN}`,
+      }),
+      'User-Agent': 'swg-changelog-task',
+      ...(req.json && {'Content-Type': 'application/json'}),
+    },
+    body: req.json ? JSON.stringify(req.json) : undefined,
     method: req.method || 'GET',
-    headers,
-  };
-  if (req.json !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    fetchOptions.body = JSON.stringify(req.json);
-  }
-
-  const res = await fetch(url, fetchOptions);
-  const text = await res.text();
-
+  });
+  const body = await res.json();
   if (!res.ok) {
-    let errorBody = text;
-    try {
-      errorBody = JSON.parse(text);
-    } catch {
-      // Keep raw response text if error body is not JSON.
-    }
     throw new Error(
       `Failed calling ${url.pathname}${url.search}\nError: ${
         res.status
-      }\n${JSON.stringify(errorBody, null, 2)}`
+      }\n${JSON.stringify(body, null, 2)}`
     );
   }
-
-  return text ? JSON.parse(text) : undefined;
+  return body;
 };
