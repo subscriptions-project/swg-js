@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../../i18n/strings';
 import {GOOGLE_3P_SIGN_IN_BUTTON_ID} from './html-templates';
 import {GaaGoogle3pSignInButton} from './';
-import {I18N_STRINGS} from '../../i18n/strings';
 import {
   POST_MESSAGE_COMMAND_3P_BUTTON_CLICK,
   POST_MESSAGE_COMMAND_ERROR,
