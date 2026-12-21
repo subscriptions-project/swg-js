@@ -89,23 +89,40 @@ nodeTest.describe('jsify-css', () => {
 });
 
 nodeTest.describe('assets task', () => {
-  nodeTest.it('compiles CSS assets and copies SVGs into dist/', async () => {
-    await assets();
+  nodeTest.it(
+    'compiles CSS assets and copies SVGs into the output directory',
+    async (t) => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swg-assets-'));
+      t.after(() => fs.rmSync(tmpDir, {recursive: true, force: true}));
+      const outDir = path.join(tmpDir, 'dist');
 
-    for (const file of [
-      'dist/swg-button.css',
-      'dist/swg-mini-prompt.css',
-      'dist/loader.svg',
-      'dist/i18n/b-en-lt.svg',
-    ]) {
-      assert.ok(fs.existsSync(file), `Expected ${file} to exist`);
-      assert.ok(fs.statSync(file).size > 0, `Expected ${file} to be non-empty`);
+      await assets({outDir});
+
+      for (const file of [
+        'swg-button.css',
+        'swg-mini-prompt.css',
+        'loader.svg',
+        path.join('i18n', 'b-en-lt.svg'),
+      ]) {
+        const filePath = path.join(outDir, file);
+        assert.ok(fs.existsSync(filePath), `Expected ${file} to exist`);
+        assert.ok(
+          fs.statSync(filePath).size > 0,
+          `Expected ${file} to be non-empty`
+        );
+      }
+
+      const buttonCss = fs.readFileSync(
+        path.join(outDir, 'swg-button.css'),
+        'utf8'
+      );
+      const miniPromptCss = fs.readFileSync(
+        path.join(outDir, 'swg-mini-prompt.css'),
+        'utf8'
+      );
+      assert.ok(!buttonCss.includes('sourceURL'));
+      assert.ok(!miniPromptCss.includes('sourceURL'));
+      assert.ok(!miniPromptCss.includes('margin-block:'));
     }
-
-    const buttonCss = fs.readFileSync('dist/swg-button.css', 'utf8');
-    const miniPromptCss = fs.readFileSync('dist/swg-mini-prompt.css', 'utf8');
-    assert.ok(!buttonCss.includes('sourceURL'));
-    assert.ok(!miniPromptCss.includes('sourceURL'));
-    assert.ok(!miniPromptCss.includes('margin-block:'));
-  });
+  );
 });

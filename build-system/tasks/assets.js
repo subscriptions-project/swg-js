@@ -20,24 +20,44 @@ const jsifyCssAsync = require('./jsify-css').jsifyCssAsync;
 const pathLib = require('path');
 const {endBuildStep, mkdirSync} = require('./helpers');
 
-async function assets() {
+/**
+ * Compiles CSS assets and copies SVGs into the output directory.
+ *
+ * @param {{outDir?: string}=} options
+ * @return {!Promise<void>}
+ */
+async function assets(options = {}) {
+  const outDir = options.outDir || 'dist';
+
   // Make directories.
-  mkdirSync('dist');
-  mkdirSync('dist/i18n');
+  mkdirSync(outDir);
+  mkdirSync(pathLib.join(outDir, 'i18n'));
 
   // Compile CSS.
   await Promise.all([
-    compileCss('assets/swg-button.css', 'dist/swg-button.css', {
-      sourceMap: false,
-    }),
-    compileCss('assets/swg-mini-prompt.css', 'dist/swg-mini-prompt.css', {
-      sourceMap: false,
-    }),
+    compileCss(
+      'assets/swg-button.css',
+      pathLib.join(outDir, 'swg-button.css'),
+      {
+        sourceMap: false,
+      }
+    ),
+    compileCss(
+      'assets/swg-mini-prompt.css',
+      pathLib.join(outDir, 'swg-mini-prompt.css'),
+      {
+        sourceMap: false,
+      }
+    ),
   ]);
 
   // Copy SVGs.
-  fs.copySync('assets/loader.svg', 'dist/loader.svg', {overwrite: true});
-  fs.copySync('assets/i18n/', 'dist/i18n/', {overwrite: true});
+  fs.copySync('assets/loader.svg', pathLib.join(outDir, 'loader.svg'), {
+    overwrite: true,
+  });
+  fs.copySync('assets/i18n/', pathLib.join(outDir, 'i18n'), {
+    overwrite: true,
+  });
 }
 
 /**

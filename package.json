@@ -19,7 +19,7 @@
     "start-local": "node build-system/tasks/dev.js",
     "dev": "node build-system/tasks/dev.js",
     "test": "vitest run",
-    "test:build-system": "node --test 'build-system/**/*-test.js'",
+    "test:build-system": "node --test \"build-system/**/*-test.js\"",
     "e2e": "playwright test",
     "coverage": "vitest run --coverage",
     "presubmit": "npm run check && npm run test:build-system && npm test",
