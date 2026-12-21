@@ -24,8 +24,13 @@
  */
 
 const app = (module.exports = require('express').Router());
-const jsonwebtoken = require('jsonwebtoken');
-const {encrypt, decrypt, fromBase64, toBase64} = require('../utils/crypto');
+const {
+  decodeJwtPayload,
+  decrypt,
+  encrypt,
+  fromBase64,
+  toBase64,
+} = require('../utils/crypto');
 
 const PUBLICATION_ID = process.env.SERVE_PUBID || 'scenic-2017.appspot.com';
 
@@ -203,7 +208,7 @@ app.post('/token', (req, res) => {
         throw new Error('Broken JWT example. Not prod code.');
       }
       // TODO: Use `verify()` instead of `decode()`.
-      const jwt = jsonwebtoken.decode(jwtStr);
+      const jwt = decodeJwtPayload(jwtStr);
       if (jwt['iss'] != 'https://accounts.google.com') {
         throw new Error('Unsupported iss: ' + jwt['iss']);
       }
