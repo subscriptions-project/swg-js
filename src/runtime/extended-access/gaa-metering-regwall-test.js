@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../../i18n/strings';
 import {AnalyticsEvent} from '../../proto/api_messages';
 import {
   GOOGLE_3P_SIGN_IN_BUTTON_ID,
@@ -24,7 +25,6 @@ import {
   SIGN_IN_WITH_GOOGLE_BUTTON_ID,
 } from './html-templates';
 import {GaaMeteringRegwall} from './';
-import {I18N_STRINGS} from '../../i18n/strings';
 import {JwtHelper} from '../../utils/jwt';
 import {
   POST_MESSAGE_COMMAND_3P_BUTTON_CLICK,

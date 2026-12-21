@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../../i18n/strings';
 import {GaaSignInWithGoogleButton} from './';
-import {I18N_STRINGS} from '../../i18n/strings';
 import {JwtHelper} from '../../utils/jwt';
 import {
   POST_MESSAGE_COMMAND_ERROR,

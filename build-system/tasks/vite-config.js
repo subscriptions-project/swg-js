@@ -56,12 +56,10 @@ const BUILDS = {
  * @return {!Promise<!Object>}
  */
 async function createViteBuildConfig(options = {}) {
-  const [{default: commonjs}, {default: replace}, {visualizer}] =
-    await Promise.all([
-      import('@rollup/plugin-commonjs'),
-      import('@rollup/plugin-replace'),
-      import('rollup-plugin-visualizer'),
-    ]);
+  const [{default: replace}, {visualizer}] = await Promise.all([
+    import('@rollup/plugin-replace'),
+    import('rollup-plugin-visualizer'),
+  ]);
 
   const target = options.target || args.target || 'classic';
   const buildSpec = BUILDS[target];
@@ -86,32 +84,12 @@ async function createViteBuildConfig(options = {}) {
   );
 
   const plugins = [
-    commonjs({
-      transformMixedEsModules: true,
-    }),
     replace({
       delimiters: ['const ', ' = '],
       include: ['./src/constants.ts'],
       preventAssignment: false,
       values: replacementValues,
     }),
-    // Wrap generated code in outer function to avoid leaking into global scope.
-    // b/293444391.
-    {
-      name: 'add-outer-iife',
-      apply: 'build',
-      generateBundle(bundleOptions, bundle) {
-        if (bundleOptions.format !== 'iife') {
-          return;
-        }
-        const chunks = Object.values(bundle).filter(
-          (entry) => entry.type === 'chunk' && entry.code
-        );
-        for (const chunk of chunks) {
-          chunk.code = `(() => { ${chunk.code} })();\n`;
-        }
-      },
-    },
   ];
 
   const emitEsm = Boolean(buildSpec.esm && !unminified);
@@ -183,6 +161,10 @@ async function createViteBuildConfig(options = {}) {
     {
       format: 'iife',
       entryFileNames: outputName,
+      // Wrap generated code in outer function to avoid leaking into global scope.
+      // b/293444391.
+      banner: '(() => { ',
+      footer: '\n})();',
       plugins: emitEsm ? [createEsmOutputPlugin(false)] : [],
     },
   ];
@@ -199,7 +181,7 @@ async function createViteBuildConfig(options = {}) {
     target: 'ios12',
     sourcemap: true,
     minify: unminified ? false : 'terser',
-    rollupOptions: {
+    rolldownOptions: {
       input: buildSpec.input,
       preserveEntrySignatures: emitEsm ? 'allow-extension' : undefined,
       output: outputs,

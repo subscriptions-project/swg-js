@@ -66,6 +66,12 @@ async function buildI18nStrings() {
       `Missing 'en' (locale="en-US") translation for: ${messagesMissingEn.join(', ')}`
     );
   }
+  const exports = Object.entries(localesPerMessage)
+    .map(
+      ([name, translations]) =>
+        `export const ${name} = ${JSON.stringify(translations, null, 2)};`
+    )
+    .join('\n\n');
   const js = `
 /**
  * Copyright 2018 The Subscribe with Google Authors. All Rights Reserved.
@@ -86,7 +92,7 @@ async function buildI18nStrings() {
 // NOTE: Please don't edit this file directly!
 //   This guide describes how to change i18n strings in Swgjs: go/swg-showcase-i18n
 
-export const I18N_STRINGS = ${JSON.stringify(localesPerMessage, null, 2)};
+${exports}
 `;
   await fs.writeFile(__dirname + '/../../src/i18n/strings.ts', js);
 }
