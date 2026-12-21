@@ -194,7 +194,12 @@ describes.realWin('InlineCtaApi', (env) => {
 
       inlineCtaApi.clearInlineCta_(newsletterSnippet);
 
-      expect(newsletterSnippet.firsChild).toBe(undefined);
+      expect(newsletterSnippet.firstChild).toBeNull();
+
+      // Calling again when empty should be a safe no-op.
+      expect(() =>
+        inlineCtaApi.clearInlineCta_(newsletterSnippet)
+      ).not.toThrow();
     });
   });
 
@@ -500,6 +505,34 @@ describes.realWin('InlineCtaApi', (env) => {
         gisInteropManagerMock.setCompleteLoginCallback
       ).toHaveBeenCalledWith(null);
       expect(gisInteropManagerMock.redirectOk).toHaveBeenCalledTimes(1);
+    });
+
+    it('handles CompleteAudienceActionResponse without user token', async () => {
+      setEntitlements();
+      setArticleResponse([NEWSLETTER_INTERVENTION]);
+      const storageSetSpy = vi.spyOn(storage, 'set');
+      await inlineCtaApi.attachInlineCtasWithAttribute({});
+
+      const clearSpy = vi
+        .spyOn(entitlementsManager, 'clear')
+        .mockResolvedValue(null);
+      getEntitlementsSpy.mockResolvedValue(null);
+      const response = new CompleteAudienceActionResponse();
+      response.setActionCompleted(true);
+      response.setAlreadyCompleted(false);
+      messageMap[response.label()](response);
+
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).not.toHaveBeenCalledWith(
+        StorageKeys.USER_TOKEN,
+        expect.anything(),
+        true
+      );
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.READ_TIME,
+        EXPECTED_TIME_STRING,
+        false
+      );
     });
 
     it('handleSurveyDataTransferRequest called on SurveyDataTransferRequest', async () => {

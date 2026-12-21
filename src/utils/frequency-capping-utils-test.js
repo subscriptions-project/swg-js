@@ -239,6 +239,24 @@ describes.realWin('Frequency Capping utils', () => {
       expect(logEventSpy).not.toHaveBeenCalled();
     });
 
+    it('returns the first CTA when only anyPromptFrequencyCap is valid and global cap is unset', async () => {
+      const result = getFrequencyCappedOrchestration(
+        eventManager,
+        ORCHESTRATION,
+        ACTION_TIMESTAMPS,
+        INTERVENTION_FUNNEL,
+        {
+          globalFrequencyCap: {},
+          anyPromptFrequencyCap: {
+            frequencyCapDuration: {seconds: globalFrequencyCapDurationSeconds},
+          },
+        }
+      );
+
+      expect(result).toBe(CONTRIBUTION_ORCHESTRATION);
+      expect(logEventSpy).not.toHaveBeenCalled();
+    });
+
     it('returns the second CTA if the prompt frequency cap is met for the first CTA', async () => {
       const actionTimestamps = {
         [CONTRIBUTION_ID]: {

@@ -146,8 +146,19 @@ describes.realWin('AnalyticsService', (env) => {
       const txId = 'tx-id-101';
       analyticsService.setTransactionId(txId);
       expect(analyticsService.getTransactionId()).toBe(txId);
+      // Setting the same transaction ID again should not log a new tx event.
+      const logSwgEventSpy = vi.spyOn(runtime.eventManager(), 'logSwgEvent');
+      analyticsService.setTransactionId(txId);
+      expect(logSwgEventSpy).not.toHaveBeenCalled();
       expect(analyticsService.getContext().getUrl()).toBe(URL);
       expect(analyticsService.getContext().getIsLockedContent()).toBe(true);
+    });
+
+    it('returns 0 load event start delay when timing diff is not positive', () => {
+      vi.spyOn(analyticsService, 'getPerformanceEntryList_').mockReturnValue([
+        {loadEventStart: 10, unloadEventEnd: 10},
+      ]);
+      expect(analyticsService.getLoadEventStartDelay_()).toBe(0);
     });
 
     it('should close', () => {
@@ -608,6 +619,9 @@ describes.realWin('AnalyticsService', (env) => {
 
     it('can remove labels', () => {
       analyticsService.addLabels(['L1', 'L2']);
+      expect(analyticsService.context_.getLabelList()).toEqual(['L1', 'L2']);
+
+      analyticsService.removeLabels([]);
       expect(analyticsService.context_.getLabelList()).toEqual(['L1', 'L2']);
 
       analyticsService.removeLabels(['L2', 'L2', 'L3']);

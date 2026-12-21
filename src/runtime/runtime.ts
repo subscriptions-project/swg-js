@@ -991,16 +991,14 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     this.analyticsService_.start();
 
     // Auto update internal things tracking the user's current SKU.
-    if (entitlements) {
-      try {
-        const skus = entitlements.entitlements.map(
-          (entitlement) => entitlement.getSku() || 'unknown subscriptionToken'
-        );
-        if (skus.length > 0) {
-          this.analyticsService_.setSku(skus.join(','));
-        }
-      } catch {}
-    }
+    try {
+      const skus = entitlements.entitlements.map(
+        (entitlement) => entitlement.getSku() || 'unknown subscriptionToken'
+      );
+      if (skus.length > 0) {
+        this.analyticsService_.setSku(skus.join(','));
+      }
+    } catch {}
 
     const experiment = await this.entitlementsManager_
       .getExperimentConfigFlags()

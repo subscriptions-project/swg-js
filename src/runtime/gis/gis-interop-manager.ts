@@ -83,6 +83,22 @@ function hasSwgUserToken(ev: MessageEvent): boolean {
 }
 
 export class GisInteropManager {
+  private static readonly STATE_HANDLERS: Record<
+    GisInteropManagerStates,
+    (this: GisInteropManager, ev: MessageEvent) => void
+  > = {
+    [GisInteropManagerStates.WAITING_FOR_PING]:
+      GisInteropManager.prototype.handleWaitingForPingState,
+    [GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME]:
+      GisInteropManager.prototype.handleLoadingCommunicationIframeState,
+    [GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED]:
+      GisInteropManager.prototype.handleCommunicationIframeEstablishedState,
+    [GisInteropManagerStates.YIELDED]:
+      GisInteropManager.prototype.handleCommunicationIframeEstablishedState,
+    [GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS]:
+      GisInteropManager.prototype.handleTokenUpdateInProgressState,
+  };
+
   private state = GisInteropManagerStates.WAITING_FOR_PING;
   // UUID for the connection between swg.js and gis.js. Established in initial PING from gis.js.
   private sessionId?: string;
@@ -181,22 +197,7 @@ export class GisInteropManager {
   }
 
   private messageHandler(ev: MessageEvent) {
-    if (this.state === GisInteropManagerStates.WAITING_FOR_PING) {
-      this.handleWaitingForPingState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
-    ) {
-      this.handleLoadingCommunicationIframeState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED ||
-      this.state === GisInteropManagerStates.YIELDED
-    ) {
-      this.handleCommunicationIframeEstablishedState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS
-    ) {
-      this.handleTokenUpdateInProgressState(ev);
-    }
+    GisInteropManager.STATE_HANDLERS[this.state].call(this, ev);
   }
 
   private handleWaitingForPingState(e: MessageEvent) {

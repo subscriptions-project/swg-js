@@ -43,6 +43,7 @@ import {MockActivityPort} from '../../test/mock-activity-port';
 import {OffersFlow} from './offers-flow';
 import {PageConfig} from '../model/page-config';
 import {PageConfigResolver} from '../model/page-config-resolver';
+import {StorageKeys} from '../utils/constants';
 import {Toast} from '../ui/toast';
 import {UiPredicates} from '../model/client-config';
 import {XhrFetcher} from './fetcher';
@@ -111,6 +112,7 @@ describes.realWin('installBasicRuntime', (env) => {
     const runtime1 = getBasicRuntime();
     installBasicRuntime(win);
     expect(getBasicRuntime()).toBe(runtime1);
+    expect(win.SWG_BASIC.getDiagnostics()).toEqual({isGisReady: false});
   });
 
   it('handles recursive calls after installation', async () => {
@@ -196,6 +198,19 @@ describes.realWin('BasicRuntime', (env) => {
       expect(
         configuredRuntimeSpy.mock.calls[0][2].enableDefaultMeteringHandler
       ).toBe(true);
+    });
+
+    it('should not register default login callback in init if custom callback was already set', async () => {
+      const customLoginCallback = vi.fn();
+      basicRuntime.setOnLoginRequest(customLoginCallback);
+      const setOnLoginRequestSpy = vi.spyOn(basicRuntime, 'setOnLoginRequest');
+
+      basicRuntime.init({
+        ...DEFAULT_INIT_PARAMS,
+      });
+
+      await basicRuntime.configured_(true);
+      expect(setOnLoginRequestSpy).not.toHaveBeenCalled();
     });
 
     it('should try to check the page config resolver after initial configuration', async () => {
@@ -1045,6 +1060,49 @@ describes.realWin('BasicRuntime', (env) => {
       });
     });
 
+    it('should extract configurationId from audienceActions when multiple actions exist and no interventions funnel', async () => {
+      vi.spyOn(pageConfig, 'isLocked').mockReturnValue(false);
+      const subscriptionButton = createElement(doc.getRootNode(), 'button', {
+        'swg-standard-button': 'subscription',
+      });
+      doc.getBody().appendChild(subscriptionButton);
+
+      vi.spyOn(
+        configuredBasicRuntime.clientConfigManager(),
+        'shouldEnableButton'
+      ).mockResolvedValue(true);
+
+      getArticleStub.mockResolvedValue({
+        audienceActions: {
+          actions: [
+            {
+              type: InterventionType.TYPE_SUBSCRIPTION,
+              configurationId: 'sub_config_id_1',
+            },
+            {
+              type: InterventionType.TYPE_SUBSCRIPTION,
+              configurationId: 'sub_config_id_2',
+            },
+          ],
+        },
+        experimentConfig: {
+          experimentFlags: ['multi_instance_monetary_cta_experiment'],
+        },
+      });
+
+      const showOffersSpy = vi
+        .spyOn(configuredBasicRuntime.configuredClassicRuntime(), 'showOffers')
+        .mockImplementation(() => {});
+
+      await basicRuntime.setupButtons();
+      await subscriptionButton.click();
+
+      expect(showOffersSpy).toHaveBeenCalledWith({
+        isClosable: true,
+        configurationId: 'sub_config_id_1',
+      });
+    });
+
     it('should not call attach on all buttons if buttons should be disabled', async () => {
       // Set up buttons on the doc.
       const subscriptionButton = createElement(doc.getRootNode(), 'button', {
@@ -1176,6 +1234,7 @@ describes.realWin('BasicConfiguredRuntime', (env) => {
 
     it('should store creationTimestamp', () => {
       expect(configuredBasicRuntime.creationTimestamp()).toBe(0);
+      expect(() => configuredBasicRuntime.init()).not.toThrow();
     });
 
     it('should store and doc and win', () => {
@@ -1925,6 +1984,35 @@ describes.realWin('BasicConfiguredRuntime', (env) => {
       expect(toast.src_).toContain('flavor=custom');
       expect(toast.src_).toContain(
         `customText=${encodeURIComponent('No membership found')}`
+      );
+    });
+
+    it('should handle EntitlementsResponse with jwt and no usertoken', async () => {
+      const port = new MockActivityPort();
+      port.acceptResult = () => {
+        const result = new ActivityResult();
+        result.data = {jwt: 'jwt-without-usertoken'};
+        result.origin = 'https://news.google.com';
+        result.originVerified = true;
+        result.secureChannel = true;
+        return Promise.resolve(result);
+      };
+      const storageSetSpy = vi.spyOn(configuredBasicRuntime.storage(), 'set');
+      const pushNextSpy = vi
+        .spyOn(
+          configuredBasicRuntime.entitlementsManager(),
+          'pushNextEntitlements'
+        )
+        .mockImplementation(() => {});
+      vi.spyOn(Toast.prototype, 'open').mockImplementation(() => {});
+
+      await configuredBasicRuntime.entitlementsResponseHandler(port);
+
+      expect(pushNextSpy).toHaveBeenCalledWith('jwt-without-usertoken');
+      expect(storageSetSpy).not.toHaveBeenCalledWith(
+        StorageKeys.USER_TOKEN,
+        expect.anything(),
+        true
       );
     });
 

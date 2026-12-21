@@ -193,6 +193,37 @@ describes.realWin('PayClient', (env) => {
         'disableNgbf': true,
       },
     });
+
+    // Starting a second time reuses the initialized PaymentsAsyncClient.
+    payClient.start({'paymentArgs': {'a': 2}});
+    expect(payClientStubs.create).toHaveBeenCalledTimes(1);
+    expect(payClientStubs.loadPaymentData).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts without setting redirectVerifier when verifier is null', () => {
+    redirectVerifierHelperResults.verifier = null;
+    payClient.start({'paymentArgs': {'a': 1}});
+    expect(payClientStubs.loadPaymentData).toHaveBeenCalledWith({
+      'paymentArgs': {'a': 1},
+      'i': {
+        'disableNative': true,
+        'disableNgbf': true,
+      },
+    });
+  });
+
+  it('accepts redirect response when no original request is present', async () => {
+    win.location.hash = ENCODED_WA_RES_REDIRECT_HASH;
+    payClient = new PayClient(runtime);
+    let responsePromise;
+    payClient.onResponse((res) => {
+      responsePromise = res;
+    });
+    const resObj = Object.assign({}, INTEGR_DATA_OBJ);
+    responseHandler(Promise.resolve(resObj));
+    const data = await responsePromise;
+    expect(data).toEqual(INTEGR_DATA_OBJ);
+    expect(data.paymentRequest).toBeUndefined();
   });
 
   it('should force redirect mode', async () => {

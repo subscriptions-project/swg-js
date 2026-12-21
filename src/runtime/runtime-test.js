@@ -1014,6 +1014,7 @@ describes.realWin('Runtime', (env) => {
         .spyOn(XhrFetcher.prototype, 'fetchCredentialedJson')
         .mockImplementation(() => Promise.resolve(article));
       runtime = new ConfiguredRuntime(new GlobalDoc(win), config);
+      expect(() => runtime.init()).not.toThrow();
       await runtime.getEntitlements();
       expect(xhrFetchStub).toHaveBeenCalledTimes(1);
     });

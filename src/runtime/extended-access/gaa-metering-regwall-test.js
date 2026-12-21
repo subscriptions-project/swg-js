@@ -473,6 +473,12 @@ describes.realWin('GaaMeteringRegwall', () => {
         iframeUrl: GSI_IFRAME_URL,
       });
 
+      // Non-matching postMessage stamp is ignored.
+      postMessage({
+        stamp: 'other-stamp',
+        command: POST_MESSAGE_COMMAND_ERROR,
+      });
+
       // Send intro post message.
       postMessage({
         stamp: POST_MESSAGE_STAMP,
@@ -1174,6 +1180,21 @@ describes.realWin('GaaMeteringRegwall', () => {
       expect(GaaMeteringRegwall.getPublisherNameFromPageConfig_()).toBe(
         PUBLISHER_NAME
       );
+    });
+
+    it('ignores microdata publisher name elements with empty content', () => {
+      self.document.head.innerHTML = '';
+      const el = self.document.createElement('div');
+      el.innerHTML =
+        '<div itemscope itemtype="http://schema.org/Organization" itemprop="publisher">' +
+        '<meta itemprop="name" content=""/>' +
+        '</div>';
+      self.document.body.appendChild(el);
+
+      expect(
+        GaaMeteringRegwall.getPublisherNameFromMicrodataPageConfig_()
+      ).toBeUndefined();
+      el.remove();
     });
   });
 });

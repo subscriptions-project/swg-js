@@ -78,7 +78,7 @@ export class MeterToastApi {
    */
   private onConsumeCallbackHandled_ = false;
   private scrollEventListener_: (() => void) | null = null;
-  private sendCloseRequestFunction_ = () => {};
+  private sendCloseRequestFunction_: (() => void) | null = null;
 
   constructor(
     private readonly deps_: Deps,
@@ -233,7 +233,7 @@ export class MeterToastApi {
         scrollTimeout = this.win_.setTimeout(() => {
           // If the scroll is longer than 100, close the toast.
           if (Math.abs(this.win_./*REVIEW*/ pageYOffset - start) > 100) {
-            this.sendCloseRequestFunction_();
+            this.sendCloseRequestFunction_!();
           }
         }, 100);
       };
@@ -257,9 +257,17 @@ export class MeterToastApi {
    * Removes the event listeners that close the iframe and make the body visible.
    */
   removeCloseEventListener(): void {
-    this.win_.removeEventListener('click', this.sendCloseRequestFunction_);
-    this.win_.removeEventListener('touchstart', this.sendCloseRequestFunction_);
-    this.win_.removeEventListener('mousedown', this.sendCloseRequestFunction_);
+    if (this.sendCloseRequestFunction_) {
+      this.win_.removeEventListener('click', this.sendCloseRequestFunction_);
+      this.win_.removeEventListener(
+        'touchstart',
+        this.sendCloseRequestFunction_
+      );
+      this.win_.removeEventListener(
+        'mousedown',
+        this.sendCloseRequestFunction_
+      );
+    }
     if (this.isMobile_()) {
       const $body = this.win_.document.body;
       setStyle($body, 'overflow', 'visible');
@@ -341,8 +349,6 @@ export class MeterToastApi {
    * Shows the toast of 'no entitlement found' on activity iFrame view.
    */
   showNoEntitlementFoundToast(): void {
-    if (this.activityIframeView_) {
-      this.activityIframeView_.execute(new EntitlementsResponse());
-    }
+    this.activityIframeView_.execute(new EntitlementsResponse());
   }
 }

@@ -212,9 +212,7 @@ export class EntitlementsManager {
       this.responsePromise_ = this.getEntitlementsFlow_(params);
     }
     const response = await this.responsePromise_;
-    if (response.isReadyToPay != null) {
-      this.analyticsService_.setReadyToPay(response.isReadyToPay);
-    }
+    this.analyticsService_.setReadyToPay(response.isReadyToPay);
     return response;
   }
 
@@ -554,9 +552,7 @@ export class EntitlementsManager {
     const signedData = json['signedEntitlements'];
     const decryptedDocumentKey = json['decryptedDocumentKey'];
     const swgUserToken = json['swgUserToken'];
-    if (swgUserToken) {
-      this.saveSwgUserToken_(swgUserToken);
-    }
+    this.saveSwgUserToken_(swgUserToken);
     if (signedData) {
       const entitlements = this.getValidJwtEntitlements_(
         signedData,

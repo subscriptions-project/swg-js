@@ -92,21 +92,20 @@ export class MiniPromptApi {
     autoPromptType: AutoPromptType;
     clickCallback?: () => void;
   }): void {
+    const {autoPromptType} = options;
     if (
-      options.autoPromptType !== AutoPromptType.CONTRIBUTION &&
-      options.autoPromptType !== AutoPromptType.SUBSCRIPTION
+      autoPromptType !== AutoPromptType.CONTRIBUTION &&
+      autoPromptType !== AutoPromptType.SUBSCRIPTION
     ) {
       return;
     }
 
     const theme = this.clientConfigManager_.getTheme();
     const lang = this.clientConfigManager_.getLanguage();
-    let textContent = '';
-    if (options.autoPromptType === AutoPromptType.CONTRIBUTION) {
-      textContent = msg(I18N_STRINGS.CONTRIBUTION_BUTTON, lang);
-    } else if (options.autoPromptType === AutoPromptType.SUBSCRIPTION) {
-      textContent = msg(I18N_STRINGS.SUBSCRIPTION_BUTTON, lang);
-    }
+    const textContent =
+      autoPromptType === AutoPromptType.CONTRIBUTION
+        ? msg(I18N_STRINGS.CONTRIBUTION_BUTTON, lang)
+        : msg(I18N_STRINGS.SUBSCRIPTION_BUTTON, lang);
 
     // Create all the elements for the mini prompt.
     /** @const {!Element} */
@@ -141,7 +140,7 @@ export class MiniPromptApi {
 
     // Handle events and logging for the various sub-components.
     const clickFun = () => {
-      this.logClick_(options.autoPromptType);
+      this.logClick_(autoPromptType);
       if (typeof options.clickCallback === 'function') {
         options.clickCallback();
       }
@@ -151,58 +150,49 @@ export class MiniPromptApi {
 
     const closeFun = () => {
       setStyle(miniPromptDiv, 'visibility', 'hidden');
-      this.logClose_(options.autoPromptType);
+      this.logClose_(autoPromptType);
     };
     closeContainerDiv.addEventListener('click', closeFun);
 
-    this.logImpression_(options.autoPromptType);
+    this.logImpression_(autoPromptType);
   }
 
   /**
    * Logs an impression of the mini prompt.
    */
-  private logImpression_(autoPromptType: AutoPromptType): void {
-    let event;
-    if (autoPromptType === AutoPromptType.CONTRIBUTION) {
-      event = AnalyticsEvent.IMPRESSION_SWG_CONTRIBUTION_MINI_PROMPT;
-    } else if (autoPromptType === AutoPromptType.SUBSCRIPTION) {
-      event = AnalyticsEvent.IMPRESSION_SWG_SUBSCRIPTION_MINI_PROMPT;
-    }
-
-    if (event) {
-      this.eventManager_.logSwgEvent(event, false);
-    }
+  private logImpression_(
+    autoPromptType: AutoPromptType.CONTRIBUTION | AutoPromptType.SUBSCRIPTION
+  ): void {
+    const event =
+      autoPromptType === AutoPromptType.CONTRIBUTION
+        ? AnalyticsEvent.IMPRESSION_SWG_CONTRIBUTION_MINI_PROMPT
+        : AnalyticsEvent.IMPRESSION_SWG_SUBSCRIPTION_MINI_PROMPT;
+    this.eventManager_.logSwgEvent(event, false);
   }
 
   /**
    * Logs a click of the mini prompt.
    */
-  private logClick_(autoPromptType: AutoPromptType): void {
-    let event;
-    if (autoPromptType === AutoPromptType.CONTRIBUTION) {
-      event = AnalyticsEvent.ACTION_SWG_CONTRIBUTION_MINI_PROMPT_CLICK;
-    } else if (autoPromptType === AutoPromptType.SUBSCRIPTION) {
-      event = AnalyticsEvent.ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLICK;
-    }
-
-    if (event) {
-      this.eventManager_.logSwgEvent(event, true);
-    }
+  private logClick_(
+    autoPromptType: AutoPromptType.CONTRIBUTION | AutoPromptType.SUBSCRIPTION
+  ): void {
+    const event =
+      autoPromptType === AutoPromptType.CONTRIBUTION
+        ? AnalyticsEvent.ACTION_SWG_CONTRIBUTION_MINI_PROMPT_CLICK
+        : AnalyticsEvent.ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLICK;
+    this.eventManager_.logSwgEvent(event, true);
   }
 
   /**
    * Logs a user initiated dismissal of the mini prompt.
    */
-  private logClose_(autoPromptType: AutoPromptType) {
-    let event;
-    if (autoPromptType === AutoPromptType.CONTRIBUTION) {
-      event = AnalyticsEvent.ACTION_SWG_CONTRIBUTION_MINI_PROMPT_CLOSE;
-    } else if (autoPromptType === AutoPromptType.SUBSCRIPTION) {
-      event = AnalyticsEvent.ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLOSE;
-    }
-
-    if (event) {
-      this.eventManager_.logSwgEvent(event, true);
-    }
+  private logClose_(
+    autoPromptType: AutoPromptType.CONTRIBUTION | AutoPromptType.SUBSCRIPTION
+  ) {
+    const event =
+      autoPromptType === AutoPromptType.CONTRIBUTION
+        ? AnalyticsEvent.ACTION_SWG_CONTRIBUTION_MINI_PROMPT_CLOSE
+        : AnalyticsEvent.ACTION_SWG_SUBSCRIPTION_MINI_PROMPT_CLOSE;
+    this.eventManager_.logSwgEvent(event, true);
   }
 }

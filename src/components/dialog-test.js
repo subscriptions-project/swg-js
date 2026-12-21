@@ -18,6 +18,7 @@ import {ArticleExperimentFlags} from '../runtime/experiment-flags';
 import {CloseWindowRequest} from '../proto/api_messages';
 import {Dialog} from './dialog';
 import {GlobalDoc} from '../model/doc';
+import {View} from './view';
 import {getStyle} from '../utils/style';
 import {setExperimentsStringForTesting} from '../runtime/experiments';
 
@@ -689,6 +690,46 @@ describes.realWin('Dialog', (env) => {
         expect(lastMessage).toEqual(new CloseWindowRequest());
 
         element.src = null;
+      });
+
+      it('does not throw when clicking graypane on a view without execute', async () => {
+        class SimpleView extends View {
+          getElement() {
+            return element;
+          }
+          init(d) {
+            return Promise.resolve(d);
+          }
+          whenComplete() {
+            return Promise.resolve();
+          }
+          shouldFadeBody() {
+            return true;
+          }
+          hasLoadingIndicator() {
+            return false;
+          }
+          shouldAnimateFade() {
+            return true;
+          }
+        }
+        const simpleView = new SimpleView();
+        simpleView.resized();
+
+        dialog = new Dialog(
+          globalDoc,
+          'en',
+          {},
+          {},
+          {closeOnBackgroundClick: true},
+          Promise.resolve(true)
+        );
+        const el = dialog.graypane_.getElement();
+        const openedDialog = await dialog.open(NO_ANIMATE);
+        await openedDialog.openView(simpleView);
+
+        expect(() => el.click()).not.toThrow();
+        expect(lastMessage).toBeNull();
       });
     });
 

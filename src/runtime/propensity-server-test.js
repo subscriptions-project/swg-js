@@ -194,6 +194,15 @@ describes.realWin('PropensityServer', (env) => {
       expect(queries['extrainfo']).toBe(JSON.stringify(eventParam));
       expect(capturedRequest.credentials).toBe('include');
       expect(capturedRequest.method).toBe('GET');
+
+      // Sending a second event without parameters omits extrainfo and reuses cached clientId.
+      capturedUrl = null;
+      defaultEvent.additionalParameters = undefined;
+      registeredCallback(defaultEvent);
+      const secondQueries = parseQueryString(capturedUrl.split('?')[1]);
+      expect('extrainfo' in secondQueries).toBe(false);
+      expect(secondQueries['cookie']).toBe('aaaaaa');
+
       defaultEvent.additionalParameters = defaultParameters;
     });
 
