@@ -17,8 +17,13 @@
 /*eslint-env node*/
 'use strict';
 
-const jsonwebtoken = require('jsonwebtoken');
-const {decrypt, encrypt, fromBase64, toBase64} = require('./utils/crypto');
+const {
+  decodeJwtPayload,
+  decrypt,
+  encrypt,
+  fromBase64,
+  toBase64,
+} = require('./utils/crypto');
 
 const app = (module.exports = require('express').Router());
 app.use(require('cookie-parser')());
@@ -181,7 +186,7 @@ app.post('/signin', (req, res) => {
   }
   if (idToken) {
     // TODO(dvoytenko): verify token as well.
-    const jwt = jsonwebtoken.decode(idToken);
+    const jwt = decodeJwtPayload(idToken);
     email = jwt['email'];
   }
   setUserInfoInCookies_(res, email);

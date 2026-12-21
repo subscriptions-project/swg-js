@@ -16,7 +16,7 @@
 'use strict';
 
 const args = require('./args');
-const fs = require('fs-extra');
+const fs = require('node:fs');
 
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const packageVersion = packageJson.version;
