@@ -30,8 +30,6 @@
     "serve": "node build-system/tasks/serve.js",
     "clean": "node build-system/tasks/clean.js",
     "assets": "node build-system/tasks/assets.js",
-    "changelog": "node build-system/tasks/changelog.js",
-    "publish-release": "node build-system/tasks/publish.js",
     "build-i18n": "node build-system/tasks/build-i18n.js && node build-system/tasks/lint.js --fix --files='src/i18n/strings.ts'",
     "postinstall": "npm audit --omit=dev --omit=optional || true"
   },

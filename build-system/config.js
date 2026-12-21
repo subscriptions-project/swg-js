@@ -43,5 +43,4 @@ module.exports = {
     '!third_party/**/*.*',
     '!test/coverage/**/*.*',
   ],
-  changelogIgnoreFileTypes: /\.md|\.json|\.yaml|LICENSE|CONTRIBUTORS$/,
 };
