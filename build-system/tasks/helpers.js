@@ -16,11 +16,29 @@
 'use strict';
 
 const fs = require('node:fs');
-const log = require('fancy-log');
-
-const {globSync} = require('glob');
-const {green, cyan} = require('ansi-colors');
+const path = require('node:path');
 const {isCiBuild} = require('../ci');
+const {styleText} = require('node:util');
+
+const blue = (text) => styleText('blue', String(text));
+const cyan = (text) => styleText('cyan', String(text));
+const gray = (text) => styleText('gray', String(text));
+const green = (text) => styleText('green', String(text));
+const red = (text) => styleText('red', String(text));
+const yellow = (text) => styleText('yellow', String(text));
+
+/**
+ * Logs a message prefixed with an `[HH:MM:SS]` timestamp.
+ *
+ * @param {...*} args
+ */
+function log(...args) {
+  const now = new Date();
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':');
+  console.log(`[${gray(time)}]`, ...args);
+}
 
 /**
  * Stops the timer for the given build step and prints the execution time,
@@ -50,29 +68,47 @@ function endBuildStep(stepName, targetName, startTime) {
  * relative file paths.
  *
  * @param {!Array<string>} globs
+ * @param {string=} cwd
  * @return {!Array<string>}
  */
-function expandGlobs(globs) {
+function expandGlobs(globs, cwd = '.') {
   const positive = [];
-  const ignore = [];
+  const exclude = [];
   for (const pattern of globs) {
     if (pattern.startsWith('!')) {
-      ignore.push(pattern.slice(1));
+      const negated = pattern.slice(1);
+      exclude.push(negated);
+      // Also exclude the directory itself so `fs.globSync` prunes subtrees
+      // like `node_modules/` instead of traversing them.
+      if (/\/\*\*\/\*(\.\*)?$/.test(negated)) {
+        exclude.push(negated.replace(/\/\*\*\/\*(\.\*)?$/, ''));
+      }
     } else {
       positive.push(pattern);
     }
   }
-  return globSync(positive, {ignore, nodir: true}).sort();
+  const files = new Set();
+  for (const entry of fs.globSync(positive, {
+    cwd,
+    exclude,
+    withFileTypes: true,
+  })) {
+    if (entry.isFile()) {
+      const rel = path.relative(cwd, path.join(entry.parentPath, entry.name));
+      files.add(rel.split(path.sep).join('/'));
+    }
+  }
+  return Array.from(files).sort();
 }
 
 /**
  * Creates directory in sync manner.
  *
- * @param {string} path
+ * @param {string} dirPath
  */
-function mkdirSync(path) {
+function mkdirSync(dirPath) {
   try {
-    fs.mkdirSync(path);
+    fs.mkdirSync(dirPath);
   } catch (e) {
     if (e.code != 'EEXIST') {
       throw e;
@@ -81,7 +117,13 @@ function mkdirSync(path) {
 }
 
 module.exports = {
+  blue,
+  cyan,
   endBuildStep,
   expandGlobs,
+  green,
+  log,
   mkdirSync,
+  red,
+  yellow,
 };

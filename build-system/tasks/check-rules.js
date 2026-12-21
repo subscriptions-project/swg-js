@@ -16,12 +16,9 @@
 'use strict';
 
 const fs = require('node:fs');
-const log = require('fancy-log');
 const path = require('path');
 const srcGlobs = require('../config').presubmitGlobs;
-const {expandGlobs} = require('./helpers');
-
-const {red, blue} = require('ansi-colors');
+const {blue, expandGlobs, log, red} = require('./helpers');
 
 const dedicatedCopyrightNoteSources = /(\.js|\.css|\.go)$/;
 

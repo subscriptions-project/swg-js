@@ -18,11 +18,10 @@
 const autoprefixer = require('autoprefixer');
 const cssnanoDecl = require('cssnano');
 const fs = require('node:fs');
-const log = require('fancy-log');
 const os = require('os');
 const postcss = require('postcss');
 const postcssImport = require('postcss-import');
-const {red} = require('ansi-colors');
+const {log, red} = require('./helpers');
 
 // Match the JS bundle target (`target: 'ios12'` in vite-config.js).
 const BROWSERS = ['ios_saf >= 12'];

@@ -16,10 +16,8 @@
 'use strict';
 
 const args = require('./args');
-const log = require('fancy-log');
 const {BUILDS, createViteBuildConfig} = require('./vite-config');
-const {cyan, green, red} = require('ansi-colors');
-const {endBuildStep} = require('./helpers');
+const {cyan, endBuildStep, green, log, red} = require('./helpers');
 const {resolveConfig} = require('./compile-config');
 
 /**

@@ -17,9 +17,8 @@
 
 const args = require('./args');
 const fs = require('node:fs');
-const log = require('fancy-log');
 const path = require('node:path');
-const {cyan, green, red} = require('ansi-colors');
+const {cyan, green, log, red} = require('./helpers');
 const {EventEmitter} = require('node:events');
 
 const rootDir = path.resolve(__dirname, '../..');

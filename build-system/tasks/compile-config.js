@@ -17,6 +17,7 @@
 
 const args = require('./args');
 const internalRuntimeVersion = require('./internal-version').VERSION;
+const {cyan, green, red} = require('./helpers');
 
 const ASSETS = '/assets';
 const FRONTEND = 'https://news.google.com';
@@ -25,7 +26,6 @@ const PAY_ENVIRONMENT = 'SANDBOX';
 const PLAY_ENVIRONMENT = 'STAGING';
 const ADS_SERVER = 'https://pubads.g.doubleclick.net';
 const EXPERIMENTS = '';
-const {red, cyan, green} = require('ansi-colors');
 
 const overrides = {};
 
