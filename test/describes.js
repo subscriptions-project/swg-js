@@ -188,9 +188,12 @@ function doNotLoadExternalResourcesInTest(win) {
     const setAttribute = element.setAttribute;
     const getAttribute = element.getAttribute;
     element.setAttribute = function (name, value) {
-      if (String(name).toLowerCase() === 'src' && value !== 'about:blank') {
-        element.fakeSrc = String(value);
-        return;
+      if (String(name).toLowerCase() === 'src') {
+        if (String(value) !== 'about:blank') {
+          element.fakeSrc = String(value);
+          return;
+        }
+        element.fakeSrc = '';
       }
       return setAttribute.apply(this, arguments);
     };

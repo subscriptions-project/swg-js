@@ -205,7 +205,7 @@ describes.realWin('Toast', (env) => {
     vi.spyOn(win, 'matchMedia').mockImplementation((query) => ({
       matches: query === '(min-width: 641px) and (min-height: 641px)',
     }));
-    const transitionSpy = vi.mocked(animation.transition);
+    const transitionSpy = vi.mocked(animation.transition).mockResolvedValue();
     const swgToast = new Toast(runtime, src, args, 'swg-toast');
 
     await swgToast.open();

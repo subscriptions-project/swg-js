@@ -24,6 +24,7 @@ function testRand(maxVal) {
   let maxFound = -Infinity;
   let minFound = Infinity;
   let allExpectedLength = true;
+  let allInRange = true;
 
   for (let i = NUM_ROUNDS; i > 0; i--) {
     const vals = getRandomInts(NUM_PER_ROUND, maxVal);
@@ -31,16 +32,21 @@ function testRand(maxVal) {
       allExpectedLength = false;
     }
     for (let j = 0; j < NUM_PER_ROUND; j++) {
-      if (vals[j] > maxFound) {
-        maxFound = vals[j];
+      const val = vals[j];
+      if (typeof val !== 'number' || !(val >= 0 && val < maxVal)) {
+        allInRange = false;
       }
-      if (vals[j] < minFound) {
-        minFound = vals[j];
+      if (val > maxFound) {
+        maxFound = val;
+      }
+      if (val < minFound) {
+        minFound = val;
       }
     }
   }
 
   expect(allExpectedLength).toBe(true);
+  expect(allInRange).toBe(true);
   expect(minFound).toBeGreaterThanOrEqual(0);
   expect(maxFound).toBeLessThan(maxVal);
 
