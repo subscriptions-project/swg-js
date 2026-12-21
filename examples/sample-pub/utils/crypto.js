@@ -50,3 +50,24 @@ exports.toBase64 = (s) => Buffer.from(s).toString('base64');
  * @return {string}
  */
 exports.fromBase64 = (s) => Buffer.from(s, 'base64').toString();
+
+/**
+ * Decodes a JWT payload without verifying its signature.
+ *
+ * @param {string} token
+ * @return {?Object<string, *>}
+ */
+exports.decodeJwtPayload = (token) => {
+  if (typeof token !== 'string') {
+    return null;
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) {
+    return null;
+  }
+  try {
+    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+};

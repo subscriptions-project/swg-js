@@ -17,39 +17,26 @@
 
 const autoprefixer = require('autoprefixer');
 const cssnanoDecl = require('cssnano');
-const fs = require('fs-extra');
+const fs = require('node:fs');
 const log = require('fancy-log');
 const os = require('os');
 const postcss = require('postcss');
 const postcssImport = require('postcss-import');
 const {red} = require('ansi-colors');
 
-// NOTE: see https://github.com/ai/browserslist#queries for `browsers` list
+// Match the JS bundle target (`target: 'ios12'` in vite-config.js).
+const BROWSERS = ['ios_saf >= 12'];
+
 const cssprefixer = autoprefixer({
-  overrideBrowserslist: [
-    'last 5 ChromeAndroid versions',
-    'last 5 iOS versions',
-    'last 3 FirefoxAndroid versions',
-    'last 5 Android versions',
-    'last 2 ExplorerMobile versions',
-    'last 2 OperaMobile versions',
-    'last 2 OperaMini versions',
-  ],
+  overrideBrowserslist: BROWSERS,
 });
 
-// See http://cssnano.co/optimisations/ for full list.
-// We try and turn off any optimization that is marked unsafe.
+// See https://cssnano.github.io/cssnano/docs/what-are-optimisations/ for the
+// full list. The default preset already excludes unsafe optimizations
+// (discardUnused, reduceIdents, zindex), and we disable convertValues as well.
 const cssnano = cssnanoDecl({
-  autoprefixer: false,
-  convertValues: false,
-  discardUnused: false,
-  // `mergeIdents` this is only unsafe if you rely on those animation names in JavaScript.
-  mergeIdents: true,
-  reduceIdents: false,
-  zindex: false,
-  svgo: {
-    encode: true,
-  },
+  browserslist: {query: BROWSERS},
+  disable: ['convertValues'],
 });
 
 /**

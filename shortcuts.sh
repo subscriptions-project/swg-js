@@ -71,31 +71,9 @@ function swgjs_install() {
 }
 
 
-# Publishes a Swgjs release, in pre-release mode.
-#
-# This publishes a Swgjs release, in pre-release mode.
-# The output includes the release's version number (ex: 0.1.22.123).
-# You will use this in a few places, like the "Release title" and "Version tag".
+# Triggers the Prepare Release GitHub Actions workflow to create a pre-release.
 function swgjs_publish() {
-  swgjs_install
-
-  # Get the freshest branch possible.
-  # Also temporarily disable warnings
-  # about the branch being detached,
-  # since we don't plan on committing
-  # any changes to it.
-  cd $SWGJS_PATH
-  git fetch team
-  git -c advice.detachedHead=false checkout team/main
-
-  # Get changelog
-  npm run publish-release
-
-  # Return to previous branch
-  git checkout -
-
-  # Return to previous directory
-  cd -
+  gh workflow run prepare-release.yaml --repo subscriptions-project/swg-js "$@"
 }
 
 
