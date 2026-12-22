@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-import {EventEmitter} from 'node:events';
-import {createServer} from 'vite';
 import {cyan, green, log, red} from './helpers.js';
 import args from './args.js';
+import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -100,12 +99,13 @@ function directoryListingMiddleware(baseDir) {
 }
 
 /**
- * Starts the Vite dev server with Express sample-pub/demo middleware.
+ * Creates the Express dev server app with sample-pub/sample-sp routes, static
+ * file serving from the repository root, and directory listings.
  *
- * @param {{jsTarget?: string}=} options
+ * @param {{baseDir?: string, jsTarget?: string}=} options
  * @return {!Promise<!Object>}
  */
-async function startViteServer({jsTarget} = {}) {
+export async function createDevApp({baseDir = rootDir, jsTarget} = {}) {
   process.env.NODE_ENV = process.env.NODE_ENV || 'development';
   process.env.SERVE_PUBID = publicationId;
   if (jsTarget) {
@@ -114,59 +114,49 @@ async function startViteServer({jsTarget} = {}) {
 
   const {default: app} = await import('../server/server-app.js');
 
-  const server = await createServer({
-    configFile: false,
-    root: rootDir,
-    appType: 'custom',
-    logLevel: quiet ? 'silent' : 'info',
-    optimizeDeps: {
-      noDiscovery: true,
-    },
-    server: {
-      host,
-      port,
-      strictPort: true,
-    },
-    plugins: [
-      {
-        name: 'swg-dev-server',
-        configureServer(viteServer) {
-          viteServer.middlewares.use(app);
-          return () => {
-            viteServer.middlewares.use(directoryListingMiddleware(rootDir));
-          };
-        },
-      },
-    ],
-  });
-
-  await server.listen();
-  activeServer = server;
-  if (!quiet) {
-    log(green('Server started at'), cyan(`http://${host}:${port}/`));
-  }
+  const server = express();
+  server.use(app);
+  server.use(express.static(baseDir));
+  server.use(directoryListingMiddleware(baseDir));
   return server;
 }
 
 /**
- * Starts the server and returns an EventEmitter that emits `'start'` once ready
- * (preserving compatibility with test/e2e/globals.js).
+ * Starts the Express dev server.
  *
- * @param {{jsTarget?: string}=} options
- * @return {!EventEmitter}
+ * @param {{
+ *   baseDir?: string,
+ *   host?: string,
+ *   jsTarget?: string,
+ *   port?: number,
+ *   quiet?: boolean,
+ * }=} options
+ * @return {!Promise<!Object>}
  */
-export function startServer(options = {}) {
-  const emitter = new EventEmitter();
-  startViteServer(options)
-    .then(() => {
-      emitter.emit('start');
-    })
-    .catch((err) => {
-      log(red('Failed to start server:'), err);
-      emitter.emit('error', err);
-      process.exit(1);
+export async function serve({
+  baseDir = rootDir,
+  host: serveHost = host,
+  jsTarget,
+  port: servePort = port,
+  quiet: isQuiet = quiet,
+} = {}) {
+  const serverApp = await createDevApp({baseDir, jsTarget});
+
+  const httpServer = await new Promise((resolve, reject) => {
+    const listener = serverApp.listen(servePort, serveHost, () => {
+      resolve(listener);
     });
-  return emitter;
+    listener.once('error', reject);
+  });
+
+  activeServer = httpServer;
+  const address = httpServer.address();
+  const boundPort =
+    typeof address === 'object' && address ? address.port : servePort;
+  if (!isQuiet) {
+    log(green('Server started at'), cyan(`http://${serveHost}:${boundPort}/`));
+  }
+  return httpServer;
 }
 
 /**
@@ -174,20 +164,16 @@ export function startServer(options = {}) {
  * @return {!Promise<void>}
  */
 export async function stopServer() {
-  log(green('Shutting down server'));
-  if (activeServer) {
-    const server = activeServer;
-    activeServer = null;
-    await server.close();
+  if (!activeServer) {
+    return;
   }
-}
-
-/**
- * Starts the dev server.
- * @return {!Promise<!Object>}
- */
-export function serve() {
-  return startViteServer();
+  log(green('Shutting down server'));
+  const server = activeServer;
+  activeServer = null;
+  server.closeAllConnections?.();
+  await new Promise((resolve, reject) => {
+    server.close((err) => (err ? reject(err) : resolve()));
+  });
 }
 
 if (import.meta.main) {
