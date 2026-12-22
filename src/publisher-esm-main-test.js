@@ -14,19 +14,19 @@
  * limitations under the License.
  */
 
-const {installPublisherRuntimeMock, logMock, preferredSourceMock} = vi.hoisted(
+const {createPublisherApiMock, logMock, preferredSourceMock} = vi.hoisted(
   () => {
     const preferredSourceMock = {init: vi.fn()};
     return {
       preferredSourceMock,
-      installPublisherRuntimeMock: vi.fn(() => preferredSourceMock),
+      createPublisherApiMock: vi.fn(() => preferredSourceMock),
       logMock: vi.fn(),
     };
   }
 );
 
 vi.mock('./runtime/publisher-runtime', () => ({
-  installPublisherRuntime: installPublisherRuntimeMock,
+  createPublisherApi: createPublisherApiMock,
 }));
 
 vi.mock('./utils/log', () => ({
@@ -34,15 +34,13 @@ vi.mock('./utils/log', () => ({
 }));
 
 describe('publisher-esm-main entry point', () => {
-  it('logs runtime version, installs passive publisher runtime, and exports preferredSource', async () => {
+  it('logs runtime version, creates publisher API without global install, and exports preferredSource', async () => {
     const mod = await import('./publisher-esm-main');
 
     expect(logMock).toHaveBeenCalledWith(
       expect.stringContaining('Publisher Runtime:')
     );
-    expect(installPublisherRuntimeMock).toHaveBeenCalledWith(self, {
-      autoStart: false,
-    });
+    expect(createPublisherApiMock).toHaveBeenCalledWith(self);
     expect(mod.preferredSource).toBe(preferredSourceMock);
   });
 });

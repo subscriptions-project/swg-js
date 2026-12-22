@@ -20,12 +20,10 @@
  */
 
 import {INTERNAL_RUNTIME_VERSION} from './constants';
-import {installPublisherRuntime} from './runtime/publisher-runtime';
+import {createPublisherApi} from './runtime/publisher-runtime';
 import {log} from './utils/log';
 
 log(`Publisher Runtime: ${INTERNAL_RUNTIME_VERSION}`);
 
-const preferredSource = installPublisherRuntime(self, {
-  autoStart: false,
-});
+const preferredSource = createPublisherApi(self);
 export {preferredSource};
