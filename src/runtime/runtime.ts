@@ -72,7 +72,7 @@ import {injectStyleSheet} from '../utils/dom';
 import {isBoolean} from '../utils/types';
 import {isSecure} from '../utils/url';
 import {processGisCredentialInternal} from './gis/gis-utils';
-import {queryStringHasFreshGaaParams} from './extended-access';
+import {queryStringHasFreshGaaParams} from './extended-access/utils';
 import {resolveDoc} from '../model/doc';
 import {setExperiment} from './experiments';
 import {showcaseEventToAnalyticsEvents} from './event-type-mapping';

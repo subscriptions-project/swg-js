@@ -48,7 +48,7 @@ import {base64UrlEncodeFromBytes, utf8EncodeSync} from '../utils/bytes';
 import {feArgs, feUrl} from './services';
 import {getTimestamps, getVisitFrequency} from '../utils/cta-utils';
 import {hash} from '../utils/string';
-import {queryStringHasFreshGaaParams} from './extended-access';
+import {queryStringHasFreshGaaParams} from './extended-access/utils';
 import {serviceUrl} from './services';
 import {toTimestamp} from '../utils/date-utils';
 import {warn} from '../utils/log';
