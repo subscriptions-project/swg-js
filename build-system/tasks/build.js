@@ -34,27 +34,6 @@ function getTargets() {
 }
 
 /**
- * Expands targets into concrete `(target, format, spec)` build entries.
- * @return {!Array<{target: string, format: 'iife' | 'es', spec: !Object}>}
- */
-function getBuildEntries() {
-  const entries = [];
-  for (const target of getTargets()) {
-    const buildSpec = BUILDS[target];
-    if (!buildSpec) {
-      throw new Error(
-        `Unknown build target "${target}". Expected one of: ${Object.keys(BUILDS).join(', ')}`
-      );
-    }
-    entries.push({target, format: 'iife', spec: buildSpec});
-    if (buildSpec.esm) {
-      entries.push({target, format: 'es', spec: buildSpec.esm});
-    }
-  }
-  return entries;
-}
-
-/**
  * Builds SwG bundles with Vite. Defaults to unminified development bundles
  * (`dist/*.max.js`); pass `--minified` for production minified bundles.
  *
@@ -65,22 +44,23 @@ async function build(options = {}) {
   const {build: viteBuild} = await import('vite');
   const watchMode = Boolean(options.watch || args.watch || args.w);
   const minified = Boolean(options.minified || args.minified);
-  const entries = getBuildEntries();
+  const targets = getTargets();
   const config = resolveConfig();
 
   if (!watchMode) {
     await Promise.all(
-      entries.map(async ({target, format, spec}) => {
+      targets.map(async (target) => {
         const startTime = Date.now();
         const viteConfig = await createViteBuildConfig({
           target,
-          format,
           unminified: !minified,
           logLevel: 'warn',
           config,
         });
         await viteBuild(viteConfig);
-        const output = minified ? spec.output() : spec.devOutput;
+        const output = minified
+          ? BUILDS[target].output()
+          : BUILDS[target].devOutput;
         endBuildStep('Compiled', output, startTime);
       })
     );
@@ -88,15 +68,16 @@ async function build(options = {}) {
   }
 
   const watchers = await Promise.all(
-    entries.map(async ({target, format, spec}) => {
+    targets.map(async (target) => {
       const viteConfig = await createViteBuildConfig({
         target,
-        format,
         unminified: !minified,
         watch: true,
         config,
       });
-      const output = minified ? spec.output() : spec.devOutput;
+      const output = minified
+        ? BUILDS[target].output()
+        : BUILDS[target].devOutput;
 
       const watcher = await viteBuild(viteConfig);
       await new Promise((resolve, reject) => {

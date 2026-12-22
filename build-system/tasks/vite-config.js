@@ -40,12 +40,13 @@ const BUILDS = {
     devOutput: 'publisher.max.js',
     output: () => args.minifiedPublisherName || 'publisher.js',
     input: './src/publisher-main.ts',
-    esm: {
-      devOutput: 'publisher.max.mjs',
-      output: () =>
-        (args.minifiedPublisherName || 'publisher.js').replace(/\.js$/, '.mjs'),
-      input: './src/publisher-esm-main.ts',
-    },
+  },
+  publisherEsm: {
+    devOutput: 'publisher.max.mjs',
+    output: () =>
+      (args.minifiedPublisherName || 'publisher.js').replace(/\.js$/, '.mjs'),
+    input: './src/publisher-esm-main.ts',
+    format: 'es',
   },
 };
 
@@ -54,7 +55,6 @@ const BUILDS = {
  *
  * @param {{
  *   target?: string,
- *   format?: 'iife' | 'es',
  *   unminified?: boolean,
  *   watch?: boolean,
  *   config?: !Object<string, string>,
@@ -73,12 +73,6 @@ async function createViteBuildConfig(options = {}) {
     throw new Error(
       `Unknown build target "${target}". Expected one of: ${Object.keys(BUILDS).join(', ')}`
     );
-  }
-
-  const format = options.format || 'iife';
-  const entrySpec = format === 'es' ? buildSpec.esm : buildSpec;
-  if (!entrySpec) {
-    throw new Error(`Build target "${target}" does not support ESM output.`);
   }
 
   const unminified =
@@ -141,21 +135,21 @@ async function createViteBuildConfig(options = {}) {
     );
   }
 
-  const outputName = unminified ? entrySpec.devOutput : entrySpec.output();
-  const output =
-    format === 'es'
-      ? {
-          format: 'es',
-          entryFileNames: outputName,
-        }
-      : {
-          format: 'iife',
-          entryFileNames: outputName,
-          // Wrap generated code in outer function to avoid leaking into global scope.
-          // b/293444391.
-          banner: '(() => { ',
-          footer: '\n})();',
-        };
+  const isEsm = buildSpec.format === 'es';
+  const outputName = unminified ? buildSpec.devOutput : buildSpec.output();
+  const output = isEsm
+    ? {
+        format: 'es',
+        entryFileNames: outputName,
+      }
+    : {
+        format: 'iife',
+        entryFileNames: outputName,
+        // Wrap generated code in outer function to avoid leaking into global scope.
+        // b/293444391.
+        banner: '(() => { ',
+        footer: '\n})();',
+      };
 
   const buildConfig = {
     emptyOutDir: false,
@@ -163,8 +157,8 @@ async function createViteBuildConfig(options = {}) {
     sourcemap: true,
     minify: unminified ? false : 'terser',
     rolldownOptions: {
-      input: entrySpec.input,
-      preserveEntrySignatures: format === 'es' ? 'allow-extension' : undefined,
+      input: buildSpec.input,
+      preserveEntrySignatures: isEsm ? 'allow-extension' : undefined,
       output,
     },
   };
