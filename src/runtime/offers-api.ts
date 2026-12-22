@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-import {Fetcher} from './fetcher';
-import {Offer} from '../api/offer';
-import {PageConfig} from '../model/page-config';
 import {serviceUrl} from './services';
+import type {Fetcher} from './fetcher';
+import type {Offer} from '../api/offer';
+import type {PageConfig} from '../model/page-config';
 
 export class OffersApi {
   constructor(

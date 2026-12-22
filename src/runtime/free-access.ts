@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import {FreeAccessApi} from '../api/free-access-api';
 import {LocationProvider} from './location-provider';
+import type {FreeAccessApi} from '../api/free-access-api';
 
 export class FreeAccess implements FreeAccessApi {
   private static readonly GOOGLE_REFERERS_PREFIX_LIST = [

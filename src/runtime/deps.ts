@@ -14,20 +14,20 @@
  * limitations under the License.
  */
 
-import {ActivityPorts} from '../components/activities';
-import {AnalyticsService} from './analytics-service';
-import {Callbacks} from './callbacks';
-import {ClientConfigManager} from './client-config-manager';
-import {ClientEventManager} from './client-event-manager';
-import {Config} from '../api/subscriptions';
-import {DialogManager} from '../components/dialog-manager';
-import {Doc} from '../model/doc';
-import {EntitlementsManager} from './entitlements-manager';
-import {GisInteropManager} from './gis/gis-interop-manager';
-import {JsError} from './jserror';
-import {PageConfig} from '../model/page-config';
-import {PayClient} from './pay-client';
-import {Storage} from './storage';
+import type {ActivityPorts} from '../components/activities';
+import type {AnalyticsService} from './analytics-service';
+import type {Callbacks} from './callbacks';
+import type {ClientConfigManager} from './client-config-manager';
+import type {ClientEventManager} from './client-event-manager';
+import type {Config} from '../api/subscriptions';
+import type {DialogManager} from '../components/dialog-manager';
+import type {Doc} from '../model/doc';
+import type {EntitlementsManager} from './entitlements-manager';
+import type {GisInteropManager} from './gis/gis-interop-manager';
+import type {JsError} from './jserror';
+import type {PageConfig} from '../model/page-config';
+import type {PayClient} from './pay-client';
+import type {Storage} from './storage';
 
 export interface Deps {
   doc(): Doc;

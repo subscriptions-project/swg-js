@@ -15,11 +15,14 @@
  */
 
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPorts} from '../components/activities';
 import {AnalyticsEvent} from '../proto/api_messages';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
-import {
+import {SubscriptionLinkingCompleteResponse} from '../proto/api_messages';
+import {Toast} from '../ui/toast';
+import {feArgs, feUrl} from './services';
+import type {ActivityPorts} from '../components/activities';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
+import type {
   LinkSubscriptionRequest,
   LinkSubscriptionResult,
   LinkSubscriptionsRequest,
@@ -27,10 +30,7 @@ import {
   SubscriptionLinkRequest,
   SubscriptionLinkResult,
 } from '../api/subscriptions';
-import {PageConfig} from '../model/page-config';
-import {SubscriptionLinkingCompleteResponse} from '../proto/api_messages';
-import {Toast} from '../ui/toast';
-import {feArgs, feUrl} from './services';
+import type {PageConfig} from '../model/page-config';
 
 export class SubscriptionLinkingFlow {
   private readonly activityPorts_: ActivityPorts;

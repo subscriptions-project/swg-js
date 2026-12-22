@@ -15,14 +15,11 @@
  */
 
 import * as I18N_STRINGS from '../i18n/strings';
-import {ActivityIframeView} from '../ui/activity-iframe-view';
 import {CloseWindowRequest} from '../proto/api_messages';
-import {Doc, resolveDoc} from '../model/doc';
 import {FriendlyIframe} from './friendly-iframe';
 import {Graypane} from './graypane';
 import {LoadingView} from '../ui/loading-view';
 import {UI_CSS} from '../ui/ui-css';
-import {View} from './view';
 import {
   createElement,
   injectStyleSheet,
@@ -30,8 +27,12 @@ import {
   removeElement,
 } from '../utils/dom';
 import {msg} from '../utils/i18n';
+import {resolveDoc} from '../model/doc';
 import {setImportantStyles, setStyles} from '../utils/style';
 import {transition} from '../utils/animation';
+import type {ActivityIframeView} from '../ui/activity-iframe-view';
+import type {Doc} from '../model/doc';
+import type {View} from './view';
 
 const Z_INDEX = 2147483647;
 
@@ -251,7 +252,7 @@ export class Dialog {
   private buildIframe_(): void {
     const iframe = this.iframe_;
     const iframeBody = iframe.getBody();
-    const iframeDoc = /** @type {!HTMLDocument} */ this.iframe_.getDocument();
+    const iframeDoc = this.iframe_.getDocument();
 
     // Inject Google fonts in <HEAD> section of the iframe.
     injectStyleSheet(resolveDoc(iframeDoc), UI_CSS);

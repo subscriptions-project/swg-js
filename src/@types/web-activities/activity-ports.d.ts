@@ -64,30 +64,6 @@ declare module 'web-activities/activity-ports' {
     height?: number;
   }
 
-  /**
-   * The result of an activity. The activity implementation returns this object
-   * for a successful result, a cancelation or a failure.
-   */
-  interface ActivityResult {
-    readonly code: ActivityResultCode;
-    readonly data: unknown;
-    readonly mode: ActivityMode;
-    readonly origin: string;
-    readonly originVerified: boolean;
-    readonly secureChannel: boolean;
-    readonly ok: boolean;
-    readonly error: Error | null;
-
-    constructor(
-      code: ActivityResultCode,
-      data: unknown,
-      mode: ActivityMode,
-      origin: string,
-      originVerified: boolean,
-      secureChannel: boolean
-    );
-  }
-
   export enum ActivityMode {
     IFRAME = 'iframe',
     POPUP = 'popup',
@@ -248,7 +224,7 @@ declare module 'web-activities/activity-ports' {
    * The result of an activity. The activity implementation returns this object
    * for a successful result, a cancelation or a failure.
    */
-  export interface ActivityResult {
+  export class ActivityResult {
     readonly code: ActivityResultCode;
     readonly data: unknown;
     readonly mode: ActivityMode;

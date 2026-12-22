@@ -18,14 +18,14 @@ import {
   AnalyticsEvent,
   AudienceActivityClientLogsRequest,
 } from '../proto/api_messages';
-import {ClientEvent} from '../api/client-event-manager-api';
-import {ClientEventManager} from './client-event-manager';
-import {Deps} from './deps';
-import {Fetcher} from './fetcher';
-import {Storage} from './storage';
 import {StorageKeys} from '../utils/constants';
 import {addQueryParam} from '../utils/url';
 import {serviceUrl} from './services';
+import type {ClientEvent} from '../api/client-event-manager-api';
+import type {ClientEventManager} from './client-event-manager';
+import type {Deps} from './deps';
+import type {Fetcher} from './fetcher';
+import type {Storage} from './storage';
 
 const audienceActivityLoggingEvents = new Set<AnalyticsEvent>([
   // Keep sorted

@@ -113,4 +113,18 @@ describes.realWin('configureGoogleSignIn', () => {
     await configurePromise;
     expect(initSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('skips auth2.init() when auth instance already exists', async () => {
+    const initSpy = vi.fn();
+    self.gapi = {
+      load: (_module, cb) => cb(),
+      auth2: {
+        getAuthInstance: () => ({}),
+        init: initSpy,
+      },
+    };
+
+    await configureGoogleSignIn();
+    expect(initSpy).not.toHaveBeenCalled();
+  });
 });

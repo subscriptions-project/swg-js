@@ -15,29 +15,32 @@
  */
 
 import * as I18N_STRINGS from '../i18n/strings';
-import {ActionTimestamps, ActionsTimestamps} from './frequency-capping-utils';
-import {
-  AnalyticsEvent,
-  CtaMode,
-  EventParams,
-  SkuSelectedResponse,
-  ViewSubscriptionsResponse,
-} from '../proto/api_messages';
-import {ClientConfig} from '../model/client-config';
-import {ClientConfigManager} from '../runtime/client-config-manager';
-import {Deps} from '../runtime/deps';
+import {AnalyticsEvent, CtaMode, EventParams} from '../proto/api_messages';
 import {GoogleAnalyticsEventListener} from '../runtime/google-analytics-event-listener';
-import {Intervention, PromptPreference} from '../runtime/intervention';
 import {InterventionType} from '../api/intervention-type';
-import {PageConfig} from '../model/page-config';
 import {PayStartFlow} from '../runtime/pay-flow';
-import {ProductType, SubscriptionRequest} from '../api/subscriptions';
+import {ProductType} from '../api/subscriptions';
+import {PromptPreference} from '../runtime/intervention';
 import {READER_VISIT_ACTION_KEY, StorageKeys} from './constants';
 import {Toast} from '../ui/toast';
 import {feUrl} from '../runtime/services';
 import {msg} from './i18n';
 import {parseQueryString} from './url';
 import {pruneTimestamps} from '../runtime/storage';
+import type {
+  ActionTimestamps,
+  ActionsTimestamps,
+} from './frequency-capping-utils';
+import type {ClientConfig} from '../model/client-config';
+import type {ClientConfigManager} from '../runtime/client-config-manager';
+import type {Deps} from '../runtime/deps';
+import type {Intervention} from '../runtime/intervention';
+import type {PageConfig} from '../model/page-config';
+import type {
+  SkuSelectedResponse,
+  ViewSubscriptionsResponse,
+} from '../proto/api_messages';
+import type {SubscriptionRequest} from '../api/subscriptions';
 
 const INLINE_CTA_LABEL = 'CTA_MODE_INLINE';
 

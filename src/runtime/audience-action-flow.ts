@@ -40,15 +40,9 @@ import {
   SurveyDataTransferRequest,
 } from '../proto/api_messages';
 import {AutoPromptType} from '../api/basic-subscriptions';
-import {ClientConfigManager} from './client-config-manager';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
-import {EntitlementsManager} from './entitlements-manager';
 import {GisLoginFlow} from './gis/gis-login-flow';
 import {GisMode, getGisMode} from './gis/gis-utils';
-import {InterventionResult} from '../api/available-intervention';
 import {InterventionType} from '../api/intervention-type';
-import {Message} from '../proto/api_messages';
 import {ProductType} from '../api/subscriptions';
 import {PromptPreference} from './intervention';
 import {StorageKeys} from '../utils/constants';
@@ -62,6 +56,12 @@ import {msg} from '../utils/i18n';
 import {serviceUrl} from './services';
 import {setImportantStyles} from '../utils/style';
 import {showAlreadyOptedInToast} from '../utils/cta-utils';
+import type {ClientConfigManager} from './client-config-manager';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
+import type {EntitlementsManager} from './entitlements-manager';
+import type {InterventionResult} from '../api/available-intervention';
+import type {Message} from '../proto/api_messages';
 
 export interface AudienceActionFlow {
   start: () => Promise<void>;

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {
+import type {
   AnalyticsEvent as AnalyticsEventDef,
   EventOriginator as EventOriginatorDef,
 } from '../proto/api_messages';

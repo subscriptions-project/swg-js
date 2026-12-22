@@ -22,13 +22,7 @@
 // Thanks!
 
 import {AnalyticsEvent} from '../../proto/api_messages';
-import {Entitlements} from '../../api/entitlements';
 import {GaaMeteringRegwall} from './gaa-metering-regwall';
-import {
-  GetEntitlementsParamsExternalDef,
-  ShowcaseEvent,
-} from '../../api/subscriptions';
-import {GoogleIdentityV1Def, InitParamsDef, UserState} from './interfaces';
 import {GrantReasonType, PaywallReasonType, PaywallType} from './constants';
 import {
   QueryStringUtils,
@@ -36,9 +30,13 @@ import {
   logEvent,
   queryStringHasFreshGaaParams,
 } from './utils';
+import {ShowcaseEvent} from '../../api/subscriptions';
 import {convertPotentialTimestampToSeconds} from '../../utils/date-utils';
 import {debugLog} from '../../utils/log';
 import {parseUrl, wasReferredByGoogle} from '../../utils/url';
+import type {Entitlements} from '../../api/entitlements';
+import type {GetEntitlementsParamsExternalDef} from '../../api/subscriptions';
+import type {GoogleIdentityV1Def, InitParamsDef, UserState} from './interfaces';
 
 export class GaaMetering {
   static userState: UserState;

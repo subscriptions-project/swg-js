@@ -15,55 +15,56 @@
  */
 
 import * as I18N_STRINGS from '../i18n/strings';
-import {ActivityPortDef, ActivityPorts} from '../components/activities';
-import {AnalyticsService} from './analytics-service';
 import {ArticleExperimentFlags} from './experiment-flags';
 import {AudienceActivityEventListener} from './audience-activity-listener';
 import {AutoPromptManager} from './auto-prompt-manager';
-import {
-  AutoPromptType,
-  BasicSubscriptions,
-  ClientOptions,
-  ContentType,
-  LoginRequest,
-} from '../api/basic-subscriptions';
 import {ButtonApi, ButtonAttributeValues} from './button-api';
-import {Callbacks} from './callbacks';
-import {ClientConfigManager} from './client-config-manager';
-import {ClientEventManager} from './client-event-manager';
-import {
-  Config,
-  GisCredentialResponse,
-  OffersRequest,
-  ProcessGisCredentialResult,
-} from '../api/subscriptions';
 import {ConfiguredRuntime} from './runtime';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
-import {Doc, resolveDoc} from '../model/doc';
-import {Entitlements} from '../api/entitlements';
-import {EntitlementsManager} from './entitlements-manager';
-import {Fetcher, XhrFetcher} from './fetcher';
-import {
-  GisInteropManager,
-  GisInteropManagerStates,
-} from './gis/gis-interop-manager';
+import {ContentType} from '../api/basic-subscriptions';
+import {GisInteropManagerStates} from './gis/gis-interop-manager';
 import {InlineCtaApi} from './inline-cta-api';
 import {InterventionType} from '../api/intervention-type';
-import {JsError} from './jserror';
-import {PageConfig} from '../model/page-config';
 import {PageConfigResolver} from '../model/page-config-resolver';
 import {PageConfigWriter} from '../model/page-config-writer';
-import {PayClient} from './pay-client';
-import {Storage} from './storage';
 import {StorageKeys} from '../utils/constants';
-import {SubscribeResponse} from '../api/subscribe-response';
 import {Toast} from '../ui/toast';
+import {XhrFetcher} from './fetcher';
 import {acceptPortResultData} from '../utils/activity-utils';
 import {assert} from '../utils/log';
 import {feArgs, feOrigin, feUrl} from './services';
 import {msg} from '../utils/i18n';
 import {processGisCredentialInternal} from './gis/gis-utils';
+import {resolveDoc} from '../model/doc';
+import type {ActivityPortDef} from '../components/activities';
+import type {ActivityPorts} from '../components/activities';
+import type {AnalyticsService} from './analytics-service';
+import type {
+  AutoPromptType,
+  BasicSubscriptions,
+  ClientOptions,
+  LoginRequest,
+} from '../api/basic-subscriptions';
+import type {Callbacks} from './callbacks';
+import type {ClientConfigManager} from './client-config-manager';
+import type {ClientEventManager} from './client-event-manager';
+import type {
+  Config,
+  GisCredentialResponse,
+  OffersRequest,
+  ProcessGisCredentialResult,
+} from '../api/subscriptions';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
+import type {Doc} from '../model/doc';
+import type {Entitlements} from '../api/entitlements';
+import type {EntitlementsManager} from './entitlements-manager';
+import type {Fetcher} from './fetcher';
+import type {GisInteropManager} from './gis/gis-interop-manager';
+import type {JsError} from './jserror';
+import type {PageConfig} from '../model/page-config';
+import type {PayClient} from './pay-client';
+import type {Storage} from './storage';
+import type {SubscribeResponse} from '../api/subscribe-response';
 
 const BASIC_RUNTIME_PROP = 'SWG_BASIC';
 const BUTTON_ATTRIUBUTE = 'swg-standard-button';

@@ -836,7 +836,7 @@ describes.realWin('installPublisherRuntime', (env) => {
       );
       expect(toastOpenStub).toHaveBeenCalledTimes(1);
       const toastInstance = toastOpenStub.mock.contexts[0];
-      expect(toastInstance.src_).toMatch(/[\?&]sourceName=(&|$)/);
+      expect(toastInstance.src_).toMatch(/[?&]sourceName=(&|$)/);
     });
 
     it('should pass empty string to showToast when response.getSiteName() is empty or undefined', () => {
@@ -852,7 +852,7 @@ describes.realWin('installPublisherRuntime', (env) => {
 
       expect(toastOpenStub).toHaveBeenCalledTimes(1);
       const toastInstance = toastOpenStub.mock.contexts[0];
-      expect(toastInstance.src_).toMatch(/[\?&]sourceName=(&|$)/);
+      expect(toastInstance.src_).toMatch(/[?&]sourceName=(&|$)/);
     });
 
     it('should trigger addPreferredSource with button language and theme when attach callback is invoked', async () => {

@@ -15,9 +15,9 @@
  */
 
 import {AddPreferredSourceResponse} from '../proto/api_messages';
-import {Deps} from './deps';
 import {acceptPortResultData} from '../utils/activity-utils';
 import {feArgs, feOrigin, feUrl} from './services';
+import type {Deps} from './deps';
 
 export const ADD_PREFERRED_SOURCE_REQUEST_ID = 'addPreferredSource';
 

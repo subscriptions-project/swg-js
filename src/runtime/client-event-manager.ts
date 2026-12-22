@@ -14,25 +14,19 @@
  * limitations under the License.
  */
 
-import {
-  AnalyticsEvent,
-  EventOriginator,
-  EventParams,
-} from '../proto/api_messages';
-import {
+import {AnalyticsEvent, EventOriginator} from '../proto/api_messages';
+import {FilterResult} from '../api/client-event-manager-api';
+import {isBoolean, isEnumValue, isFunction, isObject} from '../utils/types';
+import {log} from '../utils/log';
+import type {
   ClientEvent,
   ClientEventManagerApi,
   ClientEventParams,
-  FilterResult,
 } from '../api/client-event-manager-api';
-import {isBoolean, isEnumValue, isFunction, isObject} from '../utils/types';
-import {log} from '../utils/log';
+import type {EventParams} from '../proto/api_messages';
 
 /**
- * Helper function to describe an issue with an event object
- * @param {!string} valueName
- * @param {unknown} value
- * @returns {!string}
+ * Helper function to describe an issue with an event object.
  */
 function createEventErrorMessage(valueName: string, value: unknown): string {
   return 'Event has an invalid ' + valueName + '(' + value + ')';

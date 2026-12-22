@@ -26,7 +26,6 @@ import {
   GOOGLE_SIGN_IN_IFRAME_STYLES,
   SIGN_IN_WITH_GOOGLE_BUTTON_ID,
 } from './html-templates';
-import {GoogleIdentityV1Def} from './interfaces';
 import {JwtHelper} from '../../utils/jwt';
 import {
   POST_MESSAGE_COMMAND_ERROR,
@@ -41,6 +40,7 @@ import {msg} from '../../utils/i18n';
 import {parseQueryString} from '../../utils/url';
 import {resolveDoc} from '../../model/doc';
 import {warn} from '../../utils/log';
+import type {GoogleIdentityV1Def} from './interfaces';
 
 export class GaaSignInWithGoogleButton {
   /**

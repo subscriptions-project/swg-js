@@ -14,18 +14,16 @@
  * limitations under the License.
  */
 
-import {AvailableIntervention} from './available-intervention';
-import {ClientEventManagerApi} from './client-event-manager-api';
-import {
-  DeferredAccountCreationRequest,
-  DeferredAccountCreationResponse,
-} from './deferred-account-creation';
-import {Entitlements} from './entitlements';
-import {FreeAccessApi} from './free-access-api';
-import {LoggerApi} from './logger-api';
-import {Offer} from './offer';
-import {PropensityApi} from './propensity-api';
-import {SubscribeResponse} from './subscribe-response';
+import type {AvailableIntervention} from './available-intervention';
+import type {ClientEventManagerApi} from './client-event-manager-api';
+import type {DeferredAccountCreationRequest} from './deferred-account-creation';
+import type {DeferredAccountCreationResponse} from './deferred-account-creation';
+import type {Entitlements} from './entitlements';
+import type {FreeAccessApi} from './free-access-api';
+import type {LoggerApi} from './logger-api';
+import type {Offer} from './offer';
+import type {PropensityApi} from './propensity-api';
+import type {SubscribeResponse} from './subscribe-response';
 
 export interface Subscriptions {
   /**
