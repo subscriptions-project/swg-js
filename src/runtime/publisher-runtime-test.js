@@ -24,7 +24,11 @@ import {
 } from '../proto/api_messages';
 import {AnalyticsService} from './analytics-service';
 import {ClientEventManager} from './client-event-manager';
-import {PublisherRuntime, installPublisherRuntime} from './publisher-runtime';
+import {
+  PublisherRuntime,
+  createPublisherApi,
+  installPublisherRuntime,
+} from './publisher-runtime';
 import {Toast} from '../ui/toast';
 
 describes.realWin('installPublisherRuntime', (env) => {
@@ -92,26 +96,27 @@ describes.realWin('installPublisherRuntime', (env) => {
     script.remove();
   });
 
-  it('should return the public API directly and via .ready() promise', async () => {
+  it('should return the public API directly and expose it on PREFERRED_SOURCE.api', () => {
     win.PREFERRED_SOURCE = undefined;
     const api = installPublisherRuntime(win);
-    const promiseApi = await win.PREFERRED_SOURCE.ready();
 
     expect(Object.keys(api)).toEqual(['init', 'addPreferredSource']);
     expect(typeof api.init).toBe('function');
     expect(typeof api.addPreferredSource).toBe('function');
-    expect(promiseApi).toBe(api);
+    expect(win.PREFERRED_SOURCE.api).toBe(api);
   });
 
-  it('should suppress auto-init when options.autoStart is false', () => {
+  it('createPublisherApi creates the API without auto-init or setting window.PREFERRED_SOURCE', () => {
     const pubInitStub = vi
       .spyOn(PublisherRuntime.prototype, 'init')
       .mockImplementation(() => {});
     win.PREFERRED_SOURCE = undefined;
 
-    installPublisherRuntime(win, {autoStart: false});
+    const api = createPublisherApi(win);
 
+    expect(Object.keys(api)).toEqual(['init', 'addPreferredSource']);
     expect(pubInitStub).not.toHaveBeenCalled();
+    expect(win.PREFERRED_SOURCE).toBeUndefined();
   });
 
   it('should emit 0 analytics events and inject 0 iframes when installed on a 0-button page', () => {
@@ -258,7 +263,7 @@ describes.realWin('installPublisherRuntime', (env) => {
     );
 
     win.PREFERRED_SOURCE = undefined;
-    const api = installPublisherRuntime(win, {autoStart: false});
+    const api = createPublisherApi(win);
     api.init({lang: 'fr', theme: 'dark'});
 
     expect(logSwgEventSpy).not.toHaveBeenCalled();
@@ -328,7 +333,7 @@ describes.realWin('installPublisherRuntime', (env) => {
       button.setAttribute('data-label', dataLabel);
       win.document.body.appendChild(button);
       win.PREFERRED_SOURCE = undefined;
-      installPublisherRuntime(win, {autoStart: false}).init(initOptions);
+      createPublisherApi(win).init(initOptions);
       const text = button.shadowRoot.querySelector(
         '.publisher-btn-text'
       ).textContent;
@@ -347,16 +352,6 @@ describes.realWin('installPublisherRuntime', (env) => {
         'Add source to favorites'
       );
     });
-  });
-
-  it('should return defensive fallback dummy object if PREFERRED_SOURCE is initialized without an api property', () => {
-    win.PREFERRED_SOURCE = {};
-    const api = installPublisherRuntime(win);
-    expect(api).not.toBeUndefined();
-    expect(typeof api.init).toBe('function');
-    expect(typeof api.addPreferredSource).toBe('function');
-    expect(() => api.init()).not.toThrow();
-    expect(() => api.addPreferredSource()).not.toThrow();
   });
 
   it('should return existing api object when PREFERRED_SOURCE has api property', () => {

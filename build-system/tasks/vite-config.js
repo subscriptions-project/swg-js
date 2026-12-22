@@ -41,7 +41,13 @@ export const BUILDS = {
     devOutput: 'publisher.max.js',
     output: () => args.minifiedPublisherName || 'publisher.js',
     input: './src/publisher-main.ts',
-    esm: true,
+  },
+  publisherEsm: {
+    devOutput: 'publisher.max.mjs',
+    output: () =>
+      (args.minifiedPublisherName || 'publisher.js').replace(/\.js$/, '.mjs'),
+    input: './src/publisher-esm-main.ts',
+    format: 'es',
   },
 };
 
@@ -88,21 +94,6 @@ export function createViteBuildConfig(options = {}) {
     }),
   ];
 
-  const emitEsm = Boolean(buildSpec.esm && !unminified);
-  if (emitEsm) {
-    plugins.push(
-      replace({
-        delimiters: ['', ''],
-        include: ['./src/constants.ts'],
-        preventAssignment: false,
-        values: {
-          'export const IS_ESM_BUILD = false;':
-            'export const IS_ESM_BUILD = __IS_ESM_BUILD__;',
-        },
-      })
-    );
-  }
-
   if (!unminified) {
     // Point sourcemaps to a Swgjs release on GitHub.
     plugins.push({
@@ -140,37 +131,21 @@ export function createViteBuildConfig(options = {}) {
     );
   }
 
-  const createEsmOutputPlugin = (isEsm) => {
-    const replacePlugin = replace({
-      delimiters: ['', ''],
-      preventAssignment: false,
-      values: {__IS_ESM_BUILD__: String(isEsm)},
-    });
-    return {
-      name: 'replace-esm-flag',
-      renderChunk: replacePlugin.renderChunk,
-    };
-  };
-
+  const isEsm = buildSpec.format === 'es';
   const outputName = unminified ? buildSpec.devOutput : buildSpec.output();
-  const outputs = [
-    {
-      format: 'iife',
-      entryFileNames: outputName,
-      // Wrap generated code in outer function to avoid leaking into global scope.
-      // b/293444391.
-      banner: '(() => { ',
-      footer: '\n})();',
-      plugins: emitEsm ? [createEsmOutputPlugin(false)] : [],
-    },
-  ];
-  if (emitEsm) {
-    outputs.push({
-      format: 'es',
-      entryFileNames: outputName.replace(/\.js$/, '.mjs'),
-      plugins: [createEsmOutputPlugin(true)],
-    });
-  }
+  const output = isEsm
+    ? {
+        format: 'es',
+        entryFileNames: outputName,
+      }
+    : {
+        format: 'iife',
+        entryFileNames: outputName,
+        // Wrap generated code in outer function to avoid leaking into global scope.
+        // b/293444391.
+        banner: '(() => { ',
+        footer: '\n})();',
+      };
 
   const buildConfig = {
     emptyOutDir: false,
@@ -179,8 +154,8 @@ export function createViteBuildConfig(options = {}) {
     minify: unminified ? false : 'terser',
     rolldownOptions: {
       input: buildSpec.input,
-      preserveEntrySignatures: emitEsm ? 'allow-extension' : undefined,
-      output: outputs,
+      preserveEntrySignatures: isEsm ? 'allow-extension' : undefined,
+      output,
     },
   };
 
