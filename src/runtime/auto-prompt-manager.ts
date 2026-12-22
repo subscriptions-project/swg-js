@@ -513,10 +513,10 @@ export class AutoPromptManager {
   ): Promise<InterventionOrchestration | void> {
     const eligibleActions = article.audienceActions?.actions;
     const funnel = article.actionOrchestration?.interventionFunnel;
-    let interventionOrchestration = funnel?.interventions;
-    if (!eligibleActions?.length || !interventionOrchestration?.length) {
+    if (!eligibleActions?.length || !funnel || !funnel.interventions?.length) {
       return;
     }
+    let interventionOrchestration = funnel.interventions;
 
     // Complete client-side eligibility checks for actions.
     const actionsTimestamps = await getTimestamps(this.deps_);
@@ -560,7 +560,7 @@ export class AutoPromptManager {
       this.eventManager_,
       interventionOrchestration,
       actionsTimestamps,
-      funnel!,
+      funnel,
       clientConfig.autoPromptConfig?.frequencyCapConfig
     );
   }

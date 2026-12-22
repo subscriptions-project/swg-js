@@ -195,6 +195,12 @@ export class GisInteropManager {
       case GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS:
         this.handleTokenUpdateInProgressState(ev);
         break;
+      /* v8 ignore start -- compile-time exhaustiveness check */
+      default: {
+        const exhaustive: never = this.state;
+        void exhaustive;
+      }
+      /* v8 ignore stop */
     }
   }
 
