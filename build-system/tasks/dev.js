@@ -13,16 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const {serve, stopServer} = require('./serve');
-const {watch} = require('./build');
+import {serve, stopServer} from './serve.js';
+import {watch} from './build.js';
 
 /**
  * Starts Vite watch builds for SwG bundles and the Vite dev server.
  * @return {!Promise<void>}
  */
-async function dev() {
+export async function dev() {
   const watchers = await watch();
   await serve();
 
@@ -37,11 +36,7 @@ async function dev() {
   process.once('SIGTERM', shutdown);
 }
 
-module.exports = {
-  dev,
-};
-
-if (require.main === module) {
+if (import.meta.main) {
   dev().catch((err) => {
     console.error(err);
     process.exit(1);

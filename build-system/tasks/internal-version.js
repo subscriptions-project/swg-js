@@ -13,16 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const args = require('./args');
-const fs = require('node:fs');
+import args from './args.js';
+import fs from 'node:fs';
 
 const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const packageVersion = packageJson.version;
 
 // Used to e.g. references the ads binary from the runtime to get
 // version lock.
-exports.VERSION = args.swgVersion
+export const VERSION = args.swgVersion
   ? String(args.swgVersion)
   : packageVersion + '-' + Date.now();

@@ -13,16 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const autoprefixer = require('autoprefixer');
-const cssnanoDecl = require('cssnano');
-const fs = require('node:fs');
-const log = require('fancy-log');
-const os = require('os');
-const postcss = require('postcss');
-const postcssImport = require('postcss-import');
-const {red} = require('ansi-colors');
+import {log, red} from './helpers.js';
+import autoprefixer from 'autoprefixer';
+import cssnanoDecl from 'cssnano';
+import fs from 'node:fs';
+import os from 'node:os';
+import postcss from 'postcss';
+import postcssImport from 'postcss-import';
 
 // Match the JS bundle target (`target: 'ios12'` in vite-config.js).
 const BROWSERS = ['ios_saf >= 12'];
@@ -49,7 +47,7 @@ const cssnano = cssnanoDecl({
  * @return {!Promise<string>} that resolves with the css content after
  *    processing
  */
-exports.jsifyCssAsync = async (filename, options = {}) => {
+export async function jsifyCssAsync(filename, options = {}) {
   options = Object.assign(
     {
       sourceMap: true,
@@ -76,4 +74,4 @@ exports.jsifyCssAsync = async (filename, options = {}) => {
   }
 
   return newCss + os.EOL;
-};
+}

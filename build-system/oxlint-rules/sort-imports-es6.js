@@ -39,14 +39,13 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-'use strict';
 
 /**
  * Enforces sorted ES6 import declarations and named specifiers with autofix.
  * Matches the historical `sort-imports-es6-autofix` grouping where all named
  * imports (`import {A}` and `import {A, B}`) share the `multiple` group.
  */
-module.exports = {
+export default {
   meta: {
     name: 'sort-imports-es6-autofix',
   },

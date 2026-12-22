@@ -13,16 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const args = require('./args');
-const fs = require('node:fs');
-const log = require('fancy-log');
-const path = require('node:path');
-const {cyan, green, red} = require('ansi-colors');
-const {EventEmitter} = require('node:events');
+import {EventEmitter} from 'node:events';
+import {createServer} from 'vite';
+import {cyan, green, log, red} from './helpers.js';
+import args from './args.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const rootDir = path.resolve(__dirname, '../..');
+const rootDir = path.resolve(import.meta.dirname, '../..');
 const host = args.host || process.env.SERVE_HOST || 'localhost';
 const port = Number(
   args.port || process.env.SERVE_PORT || process.env.PORT || 8000
@@ -113,8 +112,7 @@ async function startViteServer({jsTarget} = {}) {
     process.env.SERVE_JS_TARGET = jsTarget;
   }
 
-  const app = require('../server/server-app');
-  const {createServer} = await import('vite');
+  const {default: app} = await import('../server/server-app.js');
 
   const server = await createServer({
     configFile: false,
@@ -157,7 +155,7 @@ async function startViteServer({jsTarget} = {}) {
  * @param {{jsTarget?: string}=} options
  * @return {!EventEmitter}
  */
-function startServer(options = {}) {
+export function startServer(options = {}) {
   const emitter = new EventEmitter();
   startViteServer(options)
     .then(() => {
@@ -175,7 +173,7 @@ function startServer(options = {}) {
  * Stops the currently running server.
  * @return {!Promise<void>}
  */
-async function stopServer() {
+export async function stopServer() {
   log(green('Shutting down server'));
   if (activeServer) {
     const server = activeServer;
@@ -188,17 +186,11 @@ async function stopServer() {
  * Starts the dev server.
  * @return {!Promise<!Object>}
  */
-function serve() {
+export function serve() {
   return startViteServer();
 }
 
-module.exports = {
-  serve,
-  startServer,
-  stopServer,
-};
-
-if (require.main === module) {
+if (import.meta.main) {
   serve()
     .then(() => {
       const shutdown = async () => {

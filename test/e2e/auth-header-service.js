@@ -13,12 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// To resolve 'exports', 'Buffers' is not defined no-undef error.
-/*eslint-env node*/
-'use strict';
 
-const app = (module.exports = require('express').Router());
-app.use(require('cookie-parser')());
+import express from 'express';
+
+const app = express.Router();
 
 /**
  */
@@ -51,3 +49,5 @@ function echoHandler(req, res) {
     })
   );
 }
+
+export default app;

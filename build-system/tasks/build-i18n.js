@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
 /** @fileoverview Compiles XLB files into a single TypeScript file with translations. */
 
 // Note: This guide describes how to change i18n strings in Swgjs: go/swg-showcase-i18n
 
-const fs = require('node:fs/promises');
-const path = require('node:path');
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 const HTML_SAFE_ENTITIES = {
   '&': '&amp;',
@@ -70,7 +69,7 @@ function decodeXmlMessage(text) {
  * @param {string} xml
  * @return {{locale: string, messages: !Object<string, string>}}
  */
-function parseXlb(xml) {
+export function parseXlb(xml) {
   const stripped = xml.replace(/<!--[\s\S]*?-->/g, '');
   const bundleMatch = /<localizationbundle\b([^>]*)>/i.exec(stripped);
   const rawLocale = bundleMatch ? getAttr(bundleMatch[1], 'locale') : null;
@@ -104,12 +103,13 @@ function parseXlb(xml) {
  * @param {{xlbDir?: string, outputFile?: string}=} options
  * @return {!Promise<void>}
  */
-async function buildI18nStrings(options = {}) {
+export async function buildI18nStrings(options = {}) {
   const xlbDir =
-    options.xlbDir || path.join(__dirname, '..', '..', 'assets/i18n/strings');
+    options.xlbDir ||
+    path.join(import.meta.dirname, '..', '..', 'assets/i18n/strings');
   const outputFile =
     options.outputFile ||
-    path.join(__dirname, '..', '..', 'src/i18n/strings.ts');
+    path.join(import.meta.dirname, '..', '..', 'src/i18n/strings.ts');
 
   const files = await fs.readdir(xlbDir);
   const xlbFiles = files.filter((name) => /\.xlb$/.test(name)).sort();
@@ -177,12 +177,7 @@ ${exports}
   await fs.writeFile(outputFile, js);
 }
 
-module.exports = {
-  buildI18nStrings,
-  parseXlb,
-};
-
-if (require.main === module) {
+if (import.meta.main) {
   buildI18nStrings().catch((err) => {
     console.error(err);
     process.exit(1);

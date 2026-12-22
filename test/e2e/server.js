@@ -13,19 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
+
+import express from 'express';
+import path from 'node:path';
 
 // Default to minified local bundles built by Vite (`dist/*.js`) before loading
 // server-app, which reads SERVE_JS_TARGET at module import time.
 process.env.SERVE_JS_TARGET = process.env.SERVE_JS_TARGET || 'local_min';
 
-const app = require('../../build-system/server/server-app');
-const express = require('express');
-const path = require('path');
+const {default: app} = await import('../../build-system/server/server-app.js');
 
 const server = express();
 server.use(app);
-server.use(express.static(path.resolve(__dirname, '../..')));
+server.use(express.static(path.resolve(import.meta.dirname, '../..')));
 
 const host = process.env.SERVE_HOST || 'localhost';
 const port = Number(process.env.SERVE_PORT || 8000);

@@ -13,14 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const args = require('./args');
-const log = require('fancy-log');
-const {BUILDS, createViteBuildConfig} = require('./vite-config');
-const {cyan, green, red} = require('ansi-colors');
-const {endBuildStep} = require('./helpers');
-const {resolveConfig} = require('./compile-config');
+import {BUILDS, createViteBuildConfig} from './vite-config.js';
+import {cyan, endBuildStep, green, log, red} from './helpers.js';
+import {resolveConfig} from './compile-config.js';
+import {build as viteBuild} from 'vite';
+import args from './args.js';
 
 /**
  * Resolves the list of targets to build from CLI flags (or all targets).
@@ -40,8 +38,7 @@ function getTargets() {
  * @param {{watch?: boolean, minified?: boolean}=} options
  * @return {!Promise<!Array<!Object>|undefined>}
  */
-async function build(options = {}) {
-  const {build: viteBuild} = await import('vite');
+export async function build(options = {}) {
   const watchMode = Boolean(options.watch || args.watch || args.w);
   const minified = Boolean(options.minified || args.minified);
   const targets = getTargets();
@@ -51,7 +48,7 @@ async function build(options = {}) {
     await Promise.all(
       targets.map(async (target) => {
         const startTime = Date.now();
-        const viteConfig = await createViteBuildConfig({
+        const viteConfig = createViteBuildConfig({
           target,
           unminified: !minified,
           logLevel: 'warn',
@@ -69,7 +66,7 @@ async function build(options = {}) {
 
   const watchers = await Promise.all(
     targets.map(async (target) => {
-      const viteConfig = await createViteBuildConfig({
+      const viteConfig = createViteBuildConfig({
         target,
         unminified: !minified,
         watch: true,
@@ -112,16 +109,11 @@ async function build(options = {}) {
  * Watches source files and rebuilds SwG bundles with Vite.
  * @return {!Promise<!Array<!Object>>}
  */
-function watch() {
+export function watch() {
   return build({watch: true});
 }
 
-module.exports = {
-  build,
-  watch,
-};
-
-if (require.main === module) {
+if (import.meta.main) {
   build()
     .then((watchers) => {
       if (watchers) {

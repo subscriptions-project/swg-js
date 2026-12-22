@@ -13,15 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const fs = require('node:fs');
-const log = require('fancy-log');
-const path = require('path');
-const srcGlobs = require('../config').presubmitGlobs;
-const {expandGlobs} = require('./helpers');
-
-const {red, blue} = require('ansi-colors');
+import {blue, expandGlobs, log, red} from './helpers.js';
+import {presubmitGlobs as srcGlobs} from '../config.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const dedicatedCopyrightNoteSources = /(\.js|\.css|\.go)$/;
 
@@ -347,7 +343,7 @@ function isMissingTerms(file) {
  * Check a file for all the required terms and
  * any forbidden terms and log any errors found.
  */
-function checkRules() {
+export function checkRules() {
   let forbiddenFound = false;
   let missingRequirements = false;
   const files = expandGlobs(srcGlobs);
@@ -378,10 +374,6 @@ function checkRules() {
   }
 }
 
-module.exports = {
-  checkRules,
-};
-
-if (require.main === module) {
+if (import.meta.main) {
   checkRules();
 }

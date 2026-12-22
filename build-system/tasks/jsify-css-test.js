@@ -13,15 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const nodeTest = require('node:test');
-const os = require('node:os');
-const path = require('node:path');
-const {assets} = require('./assets');
-const {jsifyCssAsync} = require('./jsify-css');
+import {assets} from './assets.js';
+import {jsifyCssAsync} from './jsify-css.js';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import nodeTest from 'node:test';
+import os from 'node:os';
+import path from 'node:path';
 
 nodeTest.describe('jsify-css', () => {
   nodeTest.it(

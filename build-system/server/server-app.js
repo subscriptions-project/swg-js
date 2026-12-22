@@ -13,17 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const express = require('express');
+import {cookieParserMiddleware, renderHtmlFile} from './server-utils.js';
+import authHeaderService from '../../test/e2e/auth-header-service.js';
+import express from 'express';
+import samplePubApp from '../../examples/sample-pub/sample-pub-app.js';
+import sampleSpApp from '../../examples/sample-sp/sample-sp-app.js';
+
 const app = express();
 
 app.use(express.json());
 app.use(express.urlencoded({extended: true}));
+app.use(cookieParserMiddleware);
 
 app.set('view engine', 'html');
-app.engine('html', require('hogan-express'));
-app.locals.delimiters = '<% %>';
+app.engine('html', renderHtmlFile);
 
 // HTTPS redirect.
 app.use((req, res, next) => {
@@ -87,19 +91,10 @@ app.get('/env', (req, res) => {
   });
 });
 
-app.use(
-  '/examples/sample-pub',
-  require('../../examples/sample-pub/sample-pub-app')
-);
+app.use('/examples/sample-pub', samplePubApp);
 
-app.use(
-  '/examples/sample-sp',
-  require('../../examples/sample-sp/sample-sp-app')
-);
+app.use('/examples/sample-sp', sampleSpApp);
 
-app.use(
-  '/test/auth-header/service',
-  require('../../test/e2e/auth-header-service')
-);
+app.use('/test/auth-header/service', authHeaderService);
 
-module.exports = app;
+export default app;
