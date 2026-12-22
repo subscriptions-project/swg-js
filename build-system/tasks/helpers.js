@@ -18,7 +18,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {isCiBuild} = require('../ci');
-const {styleText} = require('node:util');
+const {parseArgs, styleText} = require('node:util');
 
 const blue = (text) => styleText('blue', String(text));
 const cyan = (text) => styleText('cyan', String(text));
@@ -116,6 +116,50 @@ function mkdirSync(dirPath) {
   }
 }
 
+/**
+ * Parses CLI flags using Node's built-in `util.parseArgs`, supporting flags
+ * before and after a `--` divider as well as repeated options.
+ *
+ * @param {!Array<string>} argv
+ * @return {!Object<string, *>}
+ */
+function parseCliArgs(argv) {
+  const {tokens} = parseArgs({
+    args: argv.filter((arg) => arg !== '--'),
+    strict: false,
+    allowPositionals: true,
+    tokens: true,
+  });
+  const parsed = Object.create(null);
+  parsed._ = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.kind === 'positional') {
+      parsed._.push(token.value);
+      continue;
+    }
+    if (token.kind !== 'option') {
+      continue;
+    }
+    let value = token.value;
+    if (value === undefined) {
+      if (i + 1 < tokens.length && tokens[i + 1].kind === 'positional') {
+        value = tokens[++i].value;
+      } else {
+        value = true;
+      }
+    }
+    if (token.name in parsed) {
+      parsed[token.name] = Array.isArray(parsed[token.name])
+        ? [...parsed[token.name], value]
+        : [parsed[token.name], value];
+    } else {
+      parsed[token.name] = value;
+    }
+  }
+  return parsed;
+}
+
 module.exports = {
   blue,
   cyan,
@@ -124,6 +168,7 @@ module.exports = {
   green,
   log,
   mkdirSync,
+  parseCliArgs,
   red,
   yellow,
 };

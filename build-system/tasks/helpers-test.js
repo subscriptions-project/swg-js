@@ -21,7 +21,16 @@ const fs = require('node:fs');
 const nodeTest = require('node:test');
 const os = require('node:os');
 const path = require('node:path');
-const {blue, cyan, expandGlobs, green, log, red, yellow} = require('./helpers');
+const {
+  blue,
+  cyan,
+  expandGlobs,
+  green,
+  log,
+  parseCliArgs,
+  red,
+  yellow,
+} = require('./helpers');
 
 nodeTest.describe('helpers', () => {
   nodeTest.it(
@@ -78,4 +87,25 @@ nodeTest.describe('helpers', () => {
     assert.equal(calls[0][1], 'Compiled');
     assert.equal(calls[0][2], 'test.js');
   });
+
+  nodeTest.it(
+    'parseCliArgs parses boolean, value, repeated, and post-divider flags',
+    () => {
+      const parsed = parseCliArgs([
+        '--minified',
+        '--target=basic',
+        '--target',
+        'classic',
+        '-w',
+        '--',
+        '--swgVersion=1.2.3',
+        '--files=src/a.ts,src/b.ts',
+      ]);
+      assert.equal(parsed.minified, true);
+      assert.deepEqual(parsed.target, ['basic', 'classic']);
+      assert.equal(parsed.w, true);
+      assert.equal(parsed.swgVersion, '1.2.3');
+      assert.equal(parsed.files, 'src/a.ts,src/b.ts');
+    }
+  );
 });
