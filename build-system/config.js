@@ -24,10 +24,10 @@ module.exports = {
     '!src/proto/*.js', // Auto generated code,
     '!{node_modules,build,dist,third_party,tests_output,playwright-report,test-results}/**/*.*',
     '!{testing,examples}/**/*.*',
-    '!eslint-rules/**/*.*',
     '!test/coverage/**/*.*',
     '!test/describes.js',
     '!build-system/extern.js',
+    '!demos/public/qual/subscriptions/gis-test.js',
   ],
   jsonGlobs: [
     '**/*.json',
