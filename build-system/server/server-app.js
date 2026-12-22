@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
+import {cookieParserMiddleware, renderHtmlFile} from './server-utils.js';
 import authHeaderService from '../../test/e2e/auth-header-service.js';
 import express from 'express';
-import hoganExpress from 'hogan-express';
 import samplePubApp from '../../examples/sample-pub/sample-pub-app.js';
 import sampleSpApp from '../../examples/sample-sp/sample-sp-app.js';
 
@@ -24,10 +24,10 @@ const app = express();
 
 app.use(express.json());
 app.use(express.urlencoded({extended: true}));
+app.use(cookieParserMiddleware);
 
 app.set('view engine', 'html');
-app.engine('html', hoganExpress);
-app.locals.delimiters = '<% %>';
+app.engine('html', renderHtmlFile);
 
 // HTTPS redirect.
 app.use((req, res, next) => {

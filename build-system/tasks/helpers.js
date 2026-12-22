@@ -15,7 +15,7 @@
  */
 
 import {isCiBuild} from '../ci.js';
-import {styleText} from 'node:util';
+import {parseArgs, styleText} from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -113,4 +113,47 @@ export function mkdirSync(dirPath) {
       throw e;
     }
   }
+}
+/**
+ * Parses CLI flags using Node's built-in `util.parseArgs`, supporting flags
+ * before and after a `--` divider as well as repeated options.
+ *
+ * @param {!Array<string>} argv
+ * @return {!Object<string, *>}
+ */
+export function parseCliArgs(argv) {
+  const {tokens} = parseArgs({
+    args: argv.filter((arg) => arg !== '--'),
+    strict: false,
+    allowPositionals: true,
+    tokens: true,
+  });
+  const parsed = Object.create(null);
+  parsed._ = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.kind === 'positional') {
+      parsed._.push(token.value);
+      continue;
+    }
+    if (token.kind !== 'option') {
+      continue;
+    }
+    let value = token.value;
+    if (value === undefined) {
+      if (i + 1 < tokens.length && tokens[i + 1].kind === 'positional') {
+        value = tokens[++i].value;
+      } else {
+        value = true;
+      }
+    }
+    if (token.name in parsed) {
+      parsed[token.name] = Array.isArray(parsed[token.name])
+        ? [...parsed[token.name], value]
+        : [parsed[token.name], value];
+    } else {
+      parsed[token.name] = value;
+    }
+  }
+  return parsed;
 }

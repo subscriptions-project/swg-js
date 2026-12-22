@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-import cookieParser from 'cookie-parser';
 import express from 'express';
 
 const app = express.Router();
-app.use(cookieParser());
 
 /**
  */

@@ -14,7 +14,16 @@
  * limitations under the License.
  */
 
-import {blue, cyan, expandGlobs, green, log, red, yellow} from './helpers.js';
+import {
+  blue,
+  cyan,
+  expandGlobs,
+  green,
+  log,
+  parseCliArgs,
+  red,
+  yellow,
+} from './helpers.js';
 import {jsonGlobs, lintGlobs} from '../config.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -77,4 +86,25 @@ nodeTest.describe('helpers', () => {
     assert.equal(calls[0][1], 'Compiled');
     assert.equal(calls[0][2], 'test.js');
   });
+
+  nodeTest.it(
+    'parseCliArgs parses boolean, value, repeated, and post-divider flags',
+    () => {
+      const parsed = parseCliArgs([
+        '--minified',
+        '--target=basic',
+        '--target',
+        'classic',
+        '-w',
+        '--',
+        '--swgVersion=1.2.3',
+        '--files=src/a.ts,src/b.ts',
+      ]);
+      assert.equal(parsed.minified, true);
+      assert.deepEqual(parsed.target, ['basic', 'classic']);
+      assert.equal(parsed.w, true);
+      assert.equal(parsed.swgVersion, '1.2.3');
+      assert.equal(parsed.files, 'src/a.ts,src/b.ts');
+    }
+  );
 });

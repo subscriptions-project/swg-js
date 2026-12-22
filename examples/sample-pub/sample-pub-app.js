@@ -23,12 +23,10 @@ import {
   toBase64,
 } from './utils/crypto.js';
 import authorizationApp from './service/authorization-app.js';
-import cookieParser from 'cookie-parser';
 import express from 'express';
 import samplePubOauthApp from './service/sample-pub-oauth-app.js';
 
 const app = express.Router();
-app.use(cookieParser());
 
 app.use('/oauth', samplePubOauthApp);
 app.use('/api', authorizationApp);

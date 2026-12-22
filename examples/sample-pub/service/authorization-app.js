@@ -23,11 +23,9 @@
  */
 
 import {decrypt, fromBase64} from '../utils/crypto.js';
-import cookieParser from 'cookie-parser';
 import express from 'express';
 
 const app = express.Router();
-app.use(cookieParser());
 
 /** @const {SubscriptionMetering} Default metering configuration. */
 const metering = {

@@ -1,10 +1,7 @@
-import minimist from 'minimist';
+import {parseCliArgs} from './helpers.js';
 
 // Parse args before *and* after a `--` divider.
 // This lets us pass args that some tools (ex: Rollup) reject,
 // by placing the args *after* a `--` divider.
 //   Ex: npx rollup -- --swgArg=1234
-const args = minimist(process.argv.slice(2), {'--': true});
-const extraArgs = minimist(args['--']);
-
-export default Object.assign({}, args, extraArgs);
+export default parseCliArgs(process.argv.slice(2));
