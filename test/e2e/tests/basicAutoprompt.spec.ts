@@ -18,7 +18,7 @@ import {expect, test} from '@playwright/test';
 import {getSwgInnerFrame} from '../helpers';
 
 test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
-  test.describe('Mobile mini prompt (<= 480px)', () => {
+  test.describe('Mobile viewport (<= 480px)', () => {
     test.use({viewport: {width: 390, height: 844}});
 
     test('shows mini prompt on free article and opens offers on click', async ({
@@ -58,6 +58,21 @@ test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
       await expect(miniPrompt).toBeHidden();
       await expect(page.locator('iframe.swg-dialog')).toHaveCount(0);
     });
+
+    test('opens full contribution dialog for contribution_large even on mobile', async ({
+      page,
+    }) => {
+      await page.goto('/demos/public/autoprompt-large-free.html');
+
+      const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
+      await expect(frame.locator('.h57Fgb')).toContainText('$1');
+      await expect(frame.locator('.PNojLb button')).toContainText(
+        'Contribute $1 / month'
+      );
+      await expect(
+        page.locator('.swg-mini-prompt-dark[role="dialog"]')
+      ).toHaveCount(0);
+    });
   });
 
   test('upgrades mini prompt to full contribution dialog on desktop (> 480px)', async ({
@@ -65,30 +80,17 @@ test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
   }) => {
     await page.goto('/demos/public/autoprompt-free.html');
 
+    const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
+    await expect(frame.locator('.h57Fgb')).toContainText('$1');
+    await expect(frame.locator('.PNojLb button')).toContainText(
+      'Contribute $1 / month'
+    );
     await expect(
       page.locator('.swg-mini-prompt-dark[role="dialog"]')
     ).toHaveCount(0);
-
-    const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
-    await expect(frame.locator('.h57Fgb')).toContainText('$1');
-    await expect(frame.locator('.PNojLb button')).toContainText(
-      'Contribute $1 / month'
-    );
   });
 
-  test('automatically opens contribution prompt on large free article', async ({
-    page,
-  }) => {
-    await page.goto('/demos/public/autoprompt-large-free.html');
-
-    const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
-    await expect(frame.locator('.h57Fgb')).toContainText('$1');
-    await expect(frame.locator('.PNojLb button')).toContainText(
-      'Contribute $1 / month'
-    );
-  });
-
-  test('renders light English and localized French contribution buttons', async ({
+  test('renders light English and localized French buttons and propagates hl=fr to offers iframe', async ({
     page,
   }) => {
     await page.goto('/demos/public/button-light.html');
@@ -104,5 +106,7 @@ test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
 
     const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
     await expect(frame.locator('.h57Fgb')).toBeVisible();
+    await expect(frame.locator('.PNojLb button')).toContainText(/Contribuer/);
+    await expect(frame.locator('body')).toContainText('Déjà contributeur');
   });
 });

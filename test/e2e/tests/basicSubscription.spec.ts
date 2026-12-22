@@ -37,3 +37,26 @@ test('Basic subscription', {tag: '@basic'}, async ({page}) => {
 
   await expectPopupUrl(page, buyButton, GOOGLE_DOMAIN_URL);
 });
+
+test(
+  'Basic subscription Already a subscriber opens checkentitlements flow',
+  {tag: '@basic'},
+  async ({page}) => {
+    await page.goto('/demos/public/prod/subscriptions/button-dark.html');
+
+    const button = page.locator('.swg-button-v2-dark');
+    await expect(button).toBeVisible();
+    await button.click();
+
+    const frame = getSwgInnerFrame(page, 'subscriptionoffersiframe');
+    const alreadySubscriber = frame.getByRole('button', {
+      name: /Already a subscriber/i,
+    });
+    await expect(alreadySubscriber).toBeVisible();
+    await expectPopupUrl(
+      page,
+      alreadySubscriber,
+      /news\.google\.com\/swg\/ui\/v1\/checkentitlements\?.*publicationId=CAow6YGuCw/
+    );
+  }
+);
