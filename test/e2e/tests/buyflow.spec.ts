@@ -46,4 +46,19 @@ test.describe('Buyflow', {tag: '@buyflow'}, () => {
     await expect(offer).toBeVisible();
     await expectPopupUrl(page, offer, GOOGLE_DOMAIN_URL);
   });
+
+  test('Clicking Already subscribed opens account linking flow', async ({
+    page,
+  }) => {
+    await page.goto('/examples/sample-pub/1');
+
+    const frame = getSwgInnerFrame(page, 'offersiframe');
+    const alreadySubscribed = frame.locator('.wlhaj.I3RyHc');
+    await expect(alreadySubscribed).toContainText('Already subscribed?');
+    await expectPopupUrl(
+      page,
+      alreadySubscribed,
+      /news\.google\.com\/swg\/ui\/v1\/linkbackstart/
+    );
+  });
 });
