@@ -45,19 +45,9 @@ export const REGWALL_DIALOG_ID = 'swg-regwall-dialog';
 export const REGWALL_TITLE_ID = 'swg-regwall-title';
 
 /**
- * Template literal helper to enable syntax highlighting for HTML.
- */
-const html = String.raw;
-
-/**
- * Template literal helper to enable syntax highlighting for our CSS below.
- */
-const css = String.raw;
-
-/**
  * HTML for iFrame to render registration widget.
  */
-export const REGISTRATION_WIDGET_IFRAME_HTML = html`
+export const REGISTRATION_WIDGET_IFRAME_HTML = `
   <iframe
     id="${GOOGLE_SIGN_IN_IFRAME_ID}"
     class="gaa-metering-regwall--iframe"
@@ -69,7 +59,7 @@ export const REGISTRATION_WIDGET_IFRAME_HTML = html`
 /**
  * CSS for the metering regwall dialog.
  */
-export const REGWALL_CSS = css`
+export const REGWALL_CSS = `
   .gaa-metering-regwall--dialog-spacer,
   .gaa-metering-regwall--dialog,
   .gaa-metering-regwall--logo,
@@ -211,7 +201,7 @@ export const REGWALL_CSS = css`
  * The HTML includes an iframe that loads the Google Sign-In button.
  * This iframe can live on a different origin.
  */
-export const REGWALL_HTML = html`
+export const REGWALL_HTML = `
   <style>
     ${REGWALL_CSS}
   </style>
@@ -261,7 +251,7 @@ export const REGWALL_HTML = html`
 /**
  * HTML for container of the registration button.
  */
-export const REGISTRATION_BUTTON_HTML = html`
+export const REGISTRATION_BUTTON_HTML = `
   <div
     id="${REGISTRATION_BUTTON_CONTAINER_ID}"
     class="gaa-metering-regwall--registration-button-container"
@@ -272,12 +262,12 @@ export const REGISTRATION_BUTTON_HTML = html`
  * HTML for the CASL blurb.
  * CASL stands for Canadian Anti-Spam Law.
  */
-export const CASL_HTML = html`
+export const CASL_HTML = `
   <div class="gaa-metering-regwall--casl">$SHOWCASE_REGWALL_CASL$</div>
 `;
 
 /** Base styles for both the Google and Google 3p Sign-In button iframes. */
-export const GOOGLE_SIGN_IN_BUTTON_STYLES = css`
+export const GOOGLE_SIGN_IN_BUTTON_STYLES = `
   #${GOOGLE_3P_SIGN_IN_BUTTON_ID},
     #${SIGN_IN_WITH_GOOGLE_BUTTON_ID},
     #${GOOGLE_SIGN_IN_BUTTON_ID} {
@@ -353,7 +343,7 @@ export const GOOGLE_SIGN_IN_BUTTON_STYLES = css`
     font-size: 15px;
   }
 `;
-export const GOOGLE_SIGN_IN_IFRAME_STYLES = css`
+export const GOOGLE_SIGN_IN_IFRAME_STYLES = `
   body {
     margin: 0;
     overflow: hidden;
@@ -364,7 +354,7 @@ export const GOOGLE_SIGN_IN_IFRAME_STYLES = css`
 /** Styles for the third party Google Sign-In button iframe. */
 export const GOOGLE_3P_SIGN_IN_IFRAME_STYLES =
   GOOGLE_SIGN_IN_IFRAME_STYLES +
-  css`
+  `
     #${GOOGLE_3P_SIGN_IN_BUTTON_ID} .abcRioButtonContents {
       font-family: Roboto, arial, sans-serif;
       font-size: 14px;
@@ -407,7 +397,7 @@ export const GOOGLE_3P_SIGN_IN_IFRAME_STYLES =
     }
   `;
 
-export const GOOGLE_3P_SIGN_IN_BUTTON_HTML = html`
+export const GOOGLE_3P_SIGN_IN_BUTTON_HTML = `
   <div style="height:36px;width:180px;" class="abcRioButton abcRioButtonBlue">
     <span style="font-size:15px;line-height:34px;" class="abcRioButtonContents">
       <span id="not_signed_in">Sign in with Google</span>

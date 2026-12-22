@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-const css = String.raw;
-
 /**
  * Design token definitions for Light and Dark themes.
  */
@@ -65,7 +63,7 @@ const DARK_THEME: ThemeTokens = {
 };
 
 function renderThemeProperties(tokens: ThemeTokens): string {
-  return css`
+  return `
     --md-sys-color-primary: ${tokens.labelTextColor};
     --md-outlined-button-container-color: ${tokens.containerColor};
     --md-outlined-button-outline-color: ${tokens.outlineColor};
@@ -99,7 +97,7 @@ export function getButtonStyles(
   const isAuto = theme === 'auto' || !theme;
   const initialTokens = isDark ? DARK_THEME : LIGHT_THEME;
 
-  return css`
+  return `
     :host {
       display: inline-flex;
       align-items: center;
@@ -131,15 +129,17 @@ export function getButtonStyles(
       --md-outlined-button-label-text-tracking: 0.1px;
       ${renderThemeProperties(initialTokens)}
     }
-    ${isAuto
-      ? css`
+    ${
+      isAuto
+        ? `
           @media (prefers-color-scheme: dark) {
             publisher-md-outlined-button {
               ${renderThemeProperties(DARK_THEME)}
             }
           }
         `
-      : ''}
+        : ''
+    }
     .publisher-logo {
       width: 22px;
       height: 22px;
