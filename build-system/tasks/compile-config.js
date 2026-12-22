@@ -13,11 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const args = require('./args');
-const internalRuntimeVersion = require('./internal-version').VERSION;
-const {cyan, green, red} = require('./helpers');
+import {cyan, green, red} from './helpers.js';
+import {VERSION as internalRuntimeVersion} from './internal-version.js';
+import args from './args.js';
 
 const ASSETS = '/assets';
 const FRONTEND = 'https://news.google.com';
@@ -32,7 +31,7 @@ const overrides = {};
 /**
  * @return {!Object<string, string>}
  */
-exports.resolveConfig = () => {
+export function resolveConfig() {
   const swgServerOrigin = args.frontend || FRONTEND;
 
   console.log(green('Configuration'));
@@ -55,13 +54,13 @@ exports.resolveConfig = () => {
     'ADS_SERVER': args.adsServer || ADS_SERVER,
   };
   return Object.assign(config, overrides);
-};
+}
 
 /**
  * @param {!Object<string, string>} config
  */
-exports.overrideConfig = (config) => {
+export function overrideConfig(config) {
   for (const k in config) {
     overrides[k] = config[k];
   }
-};
+}

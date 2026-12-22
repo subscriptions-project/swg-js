@@ -14,23 +14,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
 /**
  * @fileoverview Provides functions for executing various git commands.
  */
 
-const {getStdout} = require('./exec');
+import {getStdout} from './exec.js';
 
 /**
  * Returns the list of files changed relative to the branch point off of main,
  * one on each line.
  * @return {!Array<string>}
  */
-exports.gitDiffNameOnlyMain = () => {
+export function gitDiffNameOnlyMain() {
   const mainBaseline = gitMainBaseline();
   return getStdout(`git diff --name-only ${mainBaseline}`).trim().split('\n');
-};
+}
 
 /**
  * Returns the main baseline commit.

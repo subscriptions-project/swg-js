@@ -39,7 +39,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-'use strict';
 
 /**
  * Rule to flag non-camelcased identifiers except for `opt_` / `var_args`
@@ -55,7 +54,7 @@ function isUnderscored(name) {
   return name.includes('_') && name !== name.toUpperCase();
 }
 
-module.exports = {
+export default {
   meta: {
     name: 'google-camelcase',
   },

@@ -13,15 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const assert = require('node:assert/strict');
-const config = require('../config');
-const fs = require('node:fs');
-const nodeTest = require('node:test');
-const os = require('node:os');
-const path = require('node:path');
-const {blue, cyan, expandGlobs, green, log, red, yellow} = require('./helpers');
+import {blue, cyan, expandGlobs, green, log, red, yellow} from './helpers.js';
+import {jsonGlobs, lintGlobs} from '../config.js';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import nodeTest from 'node:test';
+import os from 'node:os';
+import path from 'node:path';
 
 nodeTest.describe('helpers', () => {
   nodeTest.it(
@@ -46,13 +45,13 @@ nodeTest.describe('helpers', () => {
   );
 
   nodeTest.it('expandGlobs matches repository config globs', () => {
-    const lintFiles = expandGlobs(config.lintGlobs);
+    const lintFiles = expandGlobs(lintGlobs);
     assert.ok(lintFiles.includes('src/main.ts'));
     assert.ok(lintFiles.includes('build-system/tasks/helpers.js'));
     assert.ok(!lintFiles.some((file) => file.startsWith('node_modules/')));
     assert.ok(!lintFiles.some((file) => file.startsWith('dist/')));
 
-    const jsonFiles = expandGlobs(config.jsonGlobs);
+    const jsonFiles = expandGlobs(jsonGlobs);
     assert.ok(jsonFiles.includes('package.json'));
     assert.ok(!jsonFiles.some((file) => file.startsWith('node_modules/')));
   });

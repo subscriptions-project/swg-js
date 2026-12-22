@@ -13,26 +13,25 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
-const {isCiBuild} = require('../ci');
-const {styleText} = require('node:util');
+import {isCiBuild} from '../ci.js';
+import {styleText} from 'node:util';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const blue = (text) => styleText('blue', String(text));
-const cyan = (text) => styleText('cyan', String(text));
-const gray = (text) => styleText('gray', String(text));
-const green = (text) => styleText('green', String(text));
-const red = (text) => styleText('red', String(text));
-const yellow = (text) => styleText('yellow', String(text));
+export const blue = (text) => styleText('blue', String(text));
+export const cyan = (text) => styleText('cyan', String(text));
+export const gray = (text) => styleText('gray', String(text));
+export const green = (text) => styleText('green', String(text));
+export const red = (text) => styleText('red', String(text));
+export const yellow = (text) => styleText('yellow', String(text));
 
 /**
  * Logs a message prefixed with an `[HH:MM:SS]` timestamp.
  *
  * @param {...*} args
  */
-function log(...args) {
+export function log(...args) {
   const now = new Date();
   const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
     .map((part) => String(part).padStart(2, '0'))
@@ -47,7 +46,7 @@ function log(...args) {
  * @param {string} targetName Name of the target, like a filename or path
  * @param {DOMHighResTimeStamp} startTime Start time of build step
  */
-function endBuildStep(stepName, targetName, startTime) {
+export function endBuildStep(stepName, targetName, startTime) {
   const endTime = Date.now();
   const executionTime = new Date(endTime - startTime);
   const secs = executionTime.getSeconds();
@@ -71,7 +70,7 @@ function endBuildStep(stepName, targetName, startTime) {
  * @param {string=} cwd
  * @return {!Array<string>}
  */
-function expandGlobs(globs, cwd = '.') {
+export function expandGlobs(globs, cwd = '.') {
   const positive = [];
   const exclude = [];
   for (const pattern of globs) {
@@ -106,7 +105,7 @@ function expandGlobs(globs, cwd = '.') {
  *
  * @param {string} dirPath
  */
-function mkdirSync(dirPath) {
+export function mkdirSync(dirPath) {
   try {
     fs.mkdirSync(dirPath);
   } catch (e) {
@@ -115,15 +114,3 @@ function mkdirSync(dirPath) {
     }
   }
 }
-
-module.exports = {
-  blue,
-  cyan,
-  endBuildStep,
-  expandGlobs,
-  green,
-  log,
-  mkdirSync,
-  red,
-  yellow,
-};

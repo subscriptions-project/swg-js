@@ -14,19 +14,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const args = require('./args');
-const config = require('../config');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const {cyan, expandGlobs, green, log, red, yellow} = require('./helpers');
-const {gitDiffNameOnlyMain} = require('../git');
-const {isCiBuild} = require('../ci');
-const {spawn} = require('node:child_process');
+import {cyan, expandGlobs, green, log, red, yellow} from './helpers.js';
+import {gitDiffNameOnlyMain} from '../git.js';
+import {isCiBuild} from '../ci.js';
+import {lintGlobs} from '../config.js';
+import {spawn} from 'node:child_process';
+import args from './args.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-const rootDir = path.dirname(path.dirname(__dirname));
+const rootDir = path.dirname(path.dirname(import.meta.dirname));
 const oxlintBin = path.join(rootDir, 'node_modules', '.bin', 'oxlint');
 const prettierBin = path.join(rootDir, 'node_modules', '.bin', 'prettier');
 
@@ -91,7 +90,7 @@ function getFilesToLint() {
       log(green('INFO: ') + 'No JS or TS files in this PR');
       return [];
     }
-    const allowedSet = new Set(expandGlobs(config.lintGlobs));
+    const allowedSet = new Set(expandGlobs(lintGlobs));
     const files = scriptFiles.filter((file) => allowedSet.has(file));
     if (!isCiBuild()) {
       log(green('INFO: ') + 'Running lint on the following files:');
@@ -102,7 +101,7 @@ function getFilesToLint() {
     return files;
   }
 
-  return expandGlobs(config.lintGlobs);
+  return expandGlobs(lintGlobs);
 }
 
 /**
@@ -197,7 +196,7 @@ async function runPrettier(files, {fix}) {
  * Runs Oxlint and Prettier over the configured source files.
  * @return {!Promise<void>}
  */
-async function lint() {
+export async function lint() {
   const fix = Boolean(args.fix);
   const quiet = Boolean(args.quiet);
   const files = getFilesToLint();
@@ -253,11 +252,7 @@ async function lint() {
   process.exitCode = 1;
 }
 
-module.exports = {
-  lint,
-};
-
-if (require.main === module) {
+if (import.meta.main) {
   lint().catch((err) => {
     console.error(err);
     process.exit(1);

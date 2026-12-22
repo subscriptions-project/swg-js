@@ -13,9 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// To resolve 'exports', 'Buffers' is not defined no-undef error.
-/*eslint-env node*/
-'use strict';
 
 /**
  * @fileoverview
@@ -23,14 +20,16 @@
  * and https://developers.google.com/actions/identity/oauth2-implicit-flow
  */
 
-const app = (module.exports = require('express').Router());
-const {
+import {
   decodeJwtPayload,
   decrypt,
   encrypt,
   fromBase64,
   toBase64,
-} = require('../utils/crypto');
+} from '../utils/crypto.js';
+import express from 'express';
+
+const app = express.Router();
 
 const PUBLICATION_ID = process.env.SERVE_PUBID || 'scenic-2017.appspot.com';
 
@@ -379,3 +378,5 @@ function generateAccessToken(refreshToken) {
     data: refreshToken.data,
   };
 }
+
+export default app;

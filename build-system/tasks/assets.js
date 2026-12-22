@@ -13,12 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const fs = require('node:fs');
-const jsifyCssAsync = require('./jsify-css').jsifyCssAsync;
-const pathLib = require('path');
-const {endBuildStep, mkdirSync} = require('./helpers');
+import {endBuildStep, mkdirSync} from './helpers.js';
+import {jsifyCssAsync} from './jsify-css.js';
+import fs from 'node:fs';
+import pathLib from 'node:path';
 
 /**
  * Compiles CSS assets and copies SVGs into the output directory.
@@ -26,7 +25,7 @@ const {endBuildStep, mkdirSync} = require('./helpers');
  * @param {{outDir?: string}=} options
  * @return {!Promise<void>}
  */
-async function assets(options = {}) {
+export async function assets(options = {}) {
   const outDir = options.outDir || 'dist';
 
   // Make directories.
@@ -83,11 +82,7 @@ function compileCss(srcFile, outputFile, options) {
     });
 }
 
-module.exports = {
-  assets,
-};
-
-if (require.main === module) {
+if (import.meta.main) {
   assets().catch((err) => {
     console.error(err);
     process.exit(1);

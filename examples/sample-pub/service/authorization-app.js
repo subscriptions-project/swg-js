@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
 /**
  * @fileoverview
@@ -23,9 +22,12 @@
  * added over time.
  */
 
-const app = (module.exports = require('express').Router());
-const {decrypt, fromBase64} = require('../utils/crypto');
-app.use(require('cookie-parser')());
+import {decrypt, fromBase64} from '../utils/crypto.js';
+import cookieParser from 'cookie-parser';
+import express from 'express';
+
+const app = express.Router();
+app.use(cookieParser());
 
 /** @const {SubscriptionMetering} Default metering configuration. */
 const metering = {
@@ -116,3 +118,5 @@ function map(initial) {
   }
   return obj;
 }
+
+export default app;

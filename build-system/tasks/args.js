@@ -1,4 +1,4 @@
-const minimist = require('minimist');
+import minimist from 'minimist';
 
 // Parse args before *and* after a `--` divider.
 // This lets us pass args that some tools (ex: Rollup) reject,
@@ -7,4 +7,4 @@ const minimist = require('minimist');
 const args = minimist(process.argv.slice(2), {'--': true});
 const extraArgs = minimist(args['--']);
 
-module.exports = Object.assign({}, args, extraArgs);
+export default Object.assign({}, args, extraArgs);
