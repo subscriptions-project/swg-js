@@ -34,11 +34,10 @@ nodeTest.describe('jsify-css', () => {
       assert.ok(!css.includes('Copyright'));
       assert.ok(!css.includes('sourceURL'));
       assert.ok(
-        css.includes('.swg-button,.swg-button-dark,.swg-button-light{')
+        css.includes('.swg-button,.swg-button-light,.swg-button-dark{')
       );
       assert.ok(css.includes('data:image/svg+xml;charset=UTF-8,'));
-      // convertValues stays disabled so 0px values are preserved.
-      assert.ok(css.includes('box-shadow:0px 1px 2px'));
+      assert.ok(css.includes('box-shadow:0 1px 2px'));
     }
   );
 
@@ -51,40 +50,43 @@ nodeTest.describe('jsify-css', () => {
         css.endsWith('\n/*# sourceURL=/assets/swg-mini-prompt.css*/' + os.EOL)
       );
       assert.ok(!css.includes('Copyright'));
-      // zindex optimization stays off.
+      // z-index values stay intact.
       assert.ok(css.includes('z-index:1111'));
-      // Logical margin shorthands require iOS 14.5+; keep margin:0 fallback,
-      // -webkit- prefixes, and individual longhands for iOS 12.
+      // Logical margin properties require iOS 14.5+; Lightning CSS lowers them
+      // to physical properties for iOS 12 compatibility.
       assert.ok(css.includes('margin:0;'));
-      assert.ok(css.includes('-webkit-margin-before:0.67em'));
-      assert.ok(css.includes('margin-block-start:0.67em'));
-      assert.ok(css.includes('margin-inline-start:0px'));
+      assert.ok(css.includes('margin-top:.67em'));
+      assert.ok(css.includes('margin-bottom:.67em'));
+      assert.ok(css.includes('margin-left:0'));
+      assert.ok(css.includes('margin-right:0'));
       assert.ok(!css.includes('margin-block:'));
       assert.ok(!css.includes('margin-inline:'));
     }
   );
 
-  nodeTest.it('inlines @import rules via postcss-import', async (t) => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swg-jsify-css-'));
-    t.after(() => fs.rmSync(tmpDir, {recursive: true, force: true}));
+  nodeTest.it(
+    'inlines @import rules and lowers logical properties for iOS 12',
+    async (t) => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swg-jsify-css-'));
+      t.after(() => fs.rmSync(tmpDir, {recursive: true, force: true}));
 
-    fs.writeFileSync(
-      path.join(tmpDir, 'part.css'),
-      '.part { padding: 0px; margin-block-start: 1px; }\n'
-    );
-    const entryFile = path.join(tmpDir, 'main.css');
-    fs.writeFileSync(
-      entryFile,
-      '@import "./part.css";\n.main { color: #ffffff; }\n'
-    );
+      fs.writeFileSync(
+        path.join(tmpDir, 'part.css'),
+        '.part { padding: 0px; margin-block-start: 1px; }\n'
+      );
+      const entryFile = path.join(tmpDir, 'main.css');
+      fs.writeFileSync(
+        entryFile,
+        '@import "./part.css";\n.main { color: #ffffff; }\n'
+      );
 
-    const css = await jsifyCssAsync(entryFile, {sourceMap: false});
-    assert.equal(
-      css,
-      '.part{padding:0px;-webkit-margin-before:1px;margin-block-start:1px}.main{color:#fff}' +
-        os.EOL
-    );
-  });
+      const css = await jsifyCssAsync(entryFile, {sourceMap: false});
+      assert.equal(
+        css,
+        '.part{margin-top:1px;padding:0}.main{color:#fff}' + os.EOL
+      );
+    }
+  );
 });
 
 nodeTest.describe('assets task', () => {
