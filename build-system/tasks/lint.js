@@ -19,11 +19,9 @@
 const args = require('./args');
 const config = require('../config');
 const fs = require('node:fs');
-const log = require('fancy-log');
 const os = require('node:os');
 const path = require('node:path');
-const {cyan, green, red, yellow} = require('ansi-colors');
-const {expandGlobs} = require('./helpers');
+const {cyan, expandGlobs, green, log, red, yellow} = require('./helpers');
 const {gitDiffNameOnlyMain} = require('../git');
 const {isCiBuild} = require('../ci');
 const {spawn} = require('node:child_process');

@@ -26,7 +26,6 @@ const {
 } = require('./utils/crypto');
 
 const app = (module.exports = require('express').Router());
-app.use(require('cookie-parser')());
 const ARTICLES = require('./content').ARTICLES;
 
 app.use('/oauth', require('./service/sample-pub-oauth-app'));
