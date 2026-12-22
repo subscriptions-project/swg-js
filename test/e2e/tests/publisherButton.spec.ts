@@ -89,7 +89,6 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
         PREFERRED_SOURCE?: {
           api?: {init?: unknown; addPreferredSource?: unknown};
           push?: unknown;
-          ready?: unknown;
         };
       };
       return {
@@ -97,14 +96,12 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
         hasApi:
           typeof win.PREFERRED_SOURCE?.api?.init === 'function' &&
           typeof win.PREFERRED_SOURCE?.api?.addPreferredSource === 'function',
-        hasReady: typeof win.PREFERRED_SOURCE?.ready === 'function',
         hasPush: typeof win.PREFERRED_SOURCE?.push === 'function',
       };
     });
     expect(runtimeState).toEqual({
       defined: true,
       hasApi: true,
-      hasReady: true,
       hasPush: true,
     });
 
@@ -190,15 +187,18 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
     await expect(legacy).not.toHaveAttribute('data-initialized', 'true');
     await expect(explicit).not.toHaveAttribute('data-initialized', 'true');
 
-    // Initialize via global PREFERRED_SOURCE.ready() with a default label.
-    await page.evaluate(async () => {
+    // Initialize via global PREFERRED_SOURCE.push() with a default label.
+    await page.evaluate(() => {
       const win = window as unknown as {
         PREFERRED_SOURCE: {
-          ready: () => Promise<{init: (opts: {label: string}) => void}>;
+          push: (
+            cb: (api: {init: (opts: {label: string}) => void}) => void
+          ) => void;
         };
       };
-      const api = await win.PREFERRED_SOURCE.ready();
-      api.init({label: 'creator'});
+      win.PREFERRED_SOURCE.push((api) => {
+        api.init({label: 'creator'});
+      });
     });
 
     await expect(legacy).toHaveAttribute('data-initialized', 'true');
@@ -269,8 +269,15 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
     );
 
     const container = page.locator('#esm-btn');
-    // ESM build sets IS_ESM_BUILD=true, so autoStart is false until init().
+    // ESM build uses publisher-esm-main.ts, so it does not auto-start or set window.PREFERRED_SOURCE.
     await expect(container).not.toHaveAttribute('data-initialized', 'true');
+    const hasGlobal = await page.evaluate(
+      () =>
+        'PREFERRED_SOURCE' in window &&
+        (window as unknown as {PREFERRED_SOURCE?: unknown}).PREFERRED_SOURCE !==
+          undefined
+    );
+    expect(hasGlobal).toBe(false);
 
     await page.evaluate(() => {
       const api = (
