@@ -15,17 +15,17 @@
  */
 
 import {AnalyticsEvent} from '../../proto/api_messages';
-import {ClientEventManager} from '../client-event-manager';
-import {Doc} from '../../model/doc';
-import {EntitlementsManager} from '../entitlements-manager';
-import {PageConfig} from '../../model/page-config';
-import {Storage} from '../storage';
 import {StorageKeys} from '../../utils/constants';
 import {addQueryParams} from '../../utils/url';
 import {createElement} from '../../utils/dom';
 import {feOrigin} from '../services';
 import {feUrl} from '../services';
 import {setImportantStyles} from '../../utils/style';
+import type {ClientEventManager} from '../client-event-manager';
+import type {Doc} from '../../model/doc';
+import type {EntitlementsManager} from '../entitlements-manager';
+import type {PageConfig} from '../../model/page-config';
+import type {Storage} from '../storage';
 
 /**
  * The states of the GisInteropManager.
@@ -83,22 +83,6 @@ function hasSwgUserToken(ev: MessageEvent): boolean {
 }
 
 export class GisInteropManager {
-  private static readonly STATE_HANDLERS: Record<
-    GisInteropManagerStates,
-    (this: GisInteropManager, ev: MessageEvent) => void
-  > = {
-    [GisInteropManagerStates.WAITING_FOR_PING]:
-      GisInteropManager.prototype.handleWaitingForPingState,
-    [GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME]:
-      GisInteropManager.prototype.handleLoadingCommunicationIframeState,
-    [GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED]:
-      GisInteropManager.prototype.handleCommunicationIframeEstablishedState,
-    [GisInteropManagerStates.YIELDED]:
-      GisInteropManager.prototype.handleCommunicationIframeEstablishedState,
-    [GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS]:
-      GisInteropManager.prototype.handleTokenUpdateInProgressState,
-  };
-
   private state = GisInteropManagerStates.WAITING_FOR_PING;
   // UUID for the connection between swg.js and gis.js. Established in initial PING from gis.js.
   private sessionId?: string;
@@ -197,7 +181,21 @@ export class GisInteropManager {
   }
 
   private messageHandler(ev: MessageEvent) {
-    GisInteropManager.STATE_HANDLERS[this.state].call(this, ev);
+    switch (this.state) {
+      case GisInteropManagerStates.WAITING_FOR_PING:
+        this.handleWaitingForPingState(ev);
+        break;
+      case GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME:
+        this.handleLoadingCommunicationIframeState(ev);
+        break;
+      case GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED:
+      case GisInteropManagerStates.YIELDED:
+        this.handleCommunicationIframeEstablishedState(ev);
+        break;
+      case GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS:
+        this.handleTokenUpdateInProgressState(ev);
+        break;
+    }
   }
 
   private handleWaitingForPingState(e: MessageEvent) {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {Doc} from '../model/doc';
+import type {Doc} from '../model/doc';
 
 export const styleType = 'text/css';
 

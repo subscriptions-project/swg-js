@@ -15,13 +15,13 @@
  */
 
 import * as I18N_STRINGS from '../i18n/strings';
-import {ActivityPorts} from '../components/activities';
-import {Deps} from '../runtime/deps';
-import {Doc} from '../model/doc';
 import {createElement} from '../utils/dom';
 import {msg} from '../utils/i18n';
 import {resetStyles, setImportantStyles} from '../utils/style';
 import {transition} from '../utils/animation';
+import type {ActivityPorts} from '../components/activities';
+import type {Deps} from '../runtime/deps';
+import type {Doc} from '../model/doc';
 
 export const toastImportantStyles = {
   'height': '0',

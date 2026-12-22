@@ -15,14 +15,14 @@
  */
 
 import * as I18N_STRINGS from '../i18n/strings';
-import {ActivityPorts} from '../components/activities';
-import {Deps} from './deps';
 import {SmartBoxMessage} from '../proto/api_messages';
-import {SmartButtonOptions} from '../api/subscriptions';
 import {createElement} from '../utils/dom';
 import {feArgs, feUrl} from './services';
 import {msg} from '../utils/i18n';
 import {setImportantStyles} from '../utils/style';
+import type {ActivityPorts} from '../components/activities';
+import type {Deps} from './deps';
+import type {SmartButtonOptions} from '../api/subscriptions';
 
 export enum Theme {
   LIGHT = 'light',

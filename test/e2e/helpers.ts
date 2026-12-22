@@ -14,7 +14,8 @@
  * limitations under the License.
  */
 
-import {FrameLocator, Locator, Page, expect} from '@playwright/test';
+import {expect} from '@playwright/test';
+import type {FrameLocator, Locator, Page} from '@playwright/test';
 
 export const GOOGLE_ACCOUNTS_URL = /accounts\.google\.com/;
 export const GOOGLE_DOMAIN_URL = /google\.com/;

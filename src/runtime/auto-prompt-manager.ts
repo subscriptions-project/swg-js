@@ -14,42 +14,41 @@
  * limitations under the License.
  */
 
-import {
-  ActionsTimestamps,
-  getFrequencyCappedOrchestration,
-} from '../utils/frequency-capping-utils';
 import {AnalyticsEvent, EventOriginator} from '../proto/api_messages';
-import {Article, EntitlementsManager} from './entitlements-manager';
 import {ArticleExperimentFlags} from './experiment-flags';
 import {
-  AudienceActionFlow,
   AudienceActionIframeFlow,
-  AudienceActionType,
   isAudienceActionType,
 } from './audience-action-flow';
 import {AutoPromptType, ContentType} from '../api/basic-subscriptions';
-import {ClientConfig} from '../model/client-config';
-import {ClientConfigManager} from './client-config-manager';
-import {ClientEvent} from '../api/client-event-manager-api';
-import {ClientEventManager} from './client-event-manager';
-import {
-  Closability,
-  InterventionOrchestration,
-  RepeatabilityType,
-} from '../api/action-orchestration';
-import {ConfiguredRuntime} from './runtime';
-import {Deps} from './deps';
-import {Doc} from '../model/doc';
-import {Entitlements} from '../api/entitlements';
-import {Intervention, PromptPreference} from './intervention';
+import {Closability, RepeatabilityType} from '../api/action-orchestration';
 import {InterventionType} from '../api/intervention-type';
 import {MiniPromptApi} from './mini-prompt-api';
-import {OffersRequest} from '../api/subscriptions';
-import {PageConfig} from '../model/page-config';
 import {READER_VISIT_ACTION_KEY, StorageKeys} from '../utils/constants';
-import {Storage} from './storage';
 import {assert} from '../utils/log';
+import {getFrequencyCappedOrchestration} from '../utils/frequency-capping-utils';
 import {getTimestamps, isActionEligible} from '../utils/cta-utils';
+import type {ActionsTimestamps} from '../utils/frequency-capping-utils';
+import type {Article} from './entitlements-manager';
+import type {
+  AudienceActionFlow,
+  AudienceActionType,
+} from './audience-action-flow';
+import type {ClientConfig} from '../model/client-config';
+import type {ClientConfigManager} from './client-config-manager';
+import type {ClientEvent} from '../api/client-event-manager-api';
+import type {ClientEventManager} from './client-event-manager';
+import type {ConfiguredRuntime} from './runtime';
+import type {Deps} from './deps';
+import type {Doc} from '../model/doc';
+import type {Entitlements} from '../api/entitlements';
+import type {EntitlementsManager} from './entitlements-manager';
+import type {Intervention} from './intervention';
+import type {InterventionOrchestration} from '../api/action-orchestration';
+import type {OffersRequest} from '../api/subscriptions';
+import type {PageConfig} from '../model/page-config';
+import type {PromptPreference} from './intervention';
+import type {Storage} from './storage';
 
 const SECOND_IN_MILLIS = 1000;
 
@@ -374,12 +373,12 @@ export class AutoPromptManager {
     // TODO(justinchou): refactor so that getting potentialAction is atomic with no
     // side effects like setting dismissibility.
     let potentialAction;
-    if (!!article.actionOrchestration) {
+    if (article.actionOrchestration) {
       const nextOrchestration = await this.getInterventionOrchestration_(
         clientConfig,
         article
       );
-      if (!!nextOrchestration) {
+      if (nextOrchestration) {
         this.isClosable_ = this.isOrchestrationClosable(nextOrchestration);
         potentialAction = article.audienceActions?.actions?.find(
           (action) => action.configurationId === nextOrchestration.configId
@@ -513,8 +512,8 @@ export class AutoPromptManager {
     article: Article
   ): Promise<InterventionOrchestration | void> {
     const eligibleActions = article.audienceActions?.actions;
-    let interventionOrchestration =
-      article.actionOrchestration?.interventionFunnel?.interventions;
+    const funnel = article.actionOrchestration?.interventionFunnel;
+    let interventionOrchestration = funnel?.interventions;
     if (!eligibleActions?.length || !interventionOrchestration?.length) {
       return;
     }
@@ -561,7 +560,7 @@ export class AutoPromptManager {
       this.eventManager_,
       interventionOrchestration,
       actionsTimestamps,
-      article.actionOrchestration?.interventionFunnel!,
+      funnel!,
       clientConfig.autoPromptConfig?.frequencyCapConfig
     );
   }

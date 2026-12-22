@@ -15,27 +15,27 @@
  */
 
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPortDef, ActivityPorts} from '../components/activities';
 import {
   AnalyticsEvent,
   LinkSaveTokenRequest,
   LinkingInfoResponse,
 } from '../proto/api_messages';
-import {Callbacks} from './callbacks';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
-import {EntitlementsManager} from './entitlements-manager';
-import {PageConfig} from '../model/page-config';
-import {
-  SaveSubscriptionRequest,
-  SaveSubscriptionRequestCallback,
-  SubscriptionFlows,
-  WindowOpenMode,
-} from '../api/subscriptions';
 import {StorageKeys} from '../utils/constants';
+import {SubscriptionFlows, WindowOpenMode} from '../api/subscriptions';
 import {acceptPortResultData} from '../utils/activity-utils';
 import {createCancelError, isCancelError} from '../utils/errors';
 import {feArgs, feOrigin, feUrl} from './services';
+import type {ActivityPortDef} from '../components/activities';
+import type {ActivityPorts} from '../components/activities';
+import type {Callbacks} from './callbacks';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
+import type {EntitlementsManager} from './entitlements-manager';
+import type {PageConfig} from '../model/page-config';
+import type {
+  SaveSubscriptionRequest,
+  SaveSubscriptionRequestCallback,
+} from '../api/subscriptions';
 
 const LINK_REQUEST_ID = 'swg-link';
 

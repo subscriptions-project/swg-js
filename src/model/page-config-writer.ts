@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-import {Doc, resolveDoc} from './doc';
 import {createElement} from '../utils/dom';
+import {resolveDoc} from './doc';
 import {tryParseJson} from '../utils/json';
+import type {Doc} from './doc';
 
 /**
  * Page configuration writer, which writes the details of the publication in the

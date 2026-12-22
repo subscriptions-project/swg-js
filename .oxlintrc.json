@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript"],
   "categories": {
-    "correctness": "off"
+    "correctness": "error"
   },
   "jsPlugins": [
     {
@@ -85,6 +85,7 @@
         "varsIgnorePattern": "Def|Interface$"
       }
     ],
+    "typescript/consistent-type-imports": "error",
     "typescript/no-explicit-any": "error",
     "no-useless-call": "error",
     "no-useless-concat": "error",

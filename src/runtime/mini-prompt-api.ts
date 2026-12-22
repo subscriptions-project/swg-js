@@ -18,14 +18,14 @@ import * as I18N_STRINGS from '../i18n/strings';
 import {ASSETS} from '../constants';
 import {AnalyticsEvent} from '../proto/api_messages';
 import {AutoPromptType} from '../api/basic-subscriptions';
-import {ClientConfigManager} from './client-config-manager';
-import {ClientEventManager} from './client-event-manager';
-import {Deps} from './deps';
-import {Doc} from '../model/doc';
 import {assert, warn} from '../utils/log';
 import {createElement} from '../utils/dom';
 import {msg} from '../utils/i18n';
 import {setStyle} from '../utils/style';
+import type {ClientConfigManager} from './client-config-manager';
+import type {ClientEventManager} from './client-event-manager';
+import type {Deps} from './deps';
+import type {Doc} from '../model/doc';
 
 const TITLE_CONTAINER_DIV_HTML = `
 <div class="swg-mini-prompt-icon-$theme$"></div>
@@ -108,7 +108,6 @@ export class MiniPromptApi {
         : msg(I18N_STRINGS.SUBSCRIPTION_BUTTON, lang);
 
     // Create all the elements for the mini prompt.
-    /** @const {!Element} */
     const miniPromptDiv = createElement(this.doc_.getWin().document, 'div', {
       'role': 'dialog',
       'lang': lang,

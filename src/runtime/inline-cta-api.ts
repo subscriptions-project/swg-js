@@ -16,11 +16,7 @@
 
 import {ActionToIframeMapping, parseUrl} from '../utils/url';
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPorts} from '../components/activities';
-import {Article, EntitlementsManager} from './entitlements-manager';
 import {ArticleExperimentFlags} from './experiment-flags';
-import {ClientConfig} from '../model/client-config';
-import {ClientConfigManager} from './client-config-manager';
 import {
   CompleteAudienceActionResponse,
   CtaMode,
@@ -28,14 +24,10 @@ import {
   SurveyDataTransferRequest,
   ViewSubscriptionsResponse,
 } from '../proto/api_messages';
-import {Deps} from './deps';
-import {Doc} from '../model/doc';
 import {GisLoginFlow} from './gis/gis-login-flow';
 import {GisMode, getGisMode} from './gis/gis-utils';
-import {Intervention} from './intervention';
 import {InterventionType} from '../api/intervention-type';
 import {ProductType, SubscriptionFlows} from '../api/subscriptions';
-import {Storage} from './storage';
 import {StorageKeys} from '../utils/constants';
 import {assert} from '../utils/log';
 import {feArgs, feUrl} from './services';
@@ -52,6 +44,15 @@ import {
 import {handleSurveyDataTransferRequest} from '../utils/survey-utils';
 import {setImportantStyles} from '../utils/style';
 import {warn} from '../utils/log';
+import type {ActivityPorts} from '../components/activities';
+import type {Article} from './entitlements-manager';
+import type {ClientConfig} from '../model/client-config';
+import type {ClientConfigManager} from './client-config-manager';
+import type {Deps} from './deps';
+import type {Doc} from '../model/doc';
+import type {EntitlementsManager} from './entitlements-manager';
+import type {Intervention} from './intervention';
+import type {Storage} from './storage';
 
 const INLINE_CTA_ATTRIUBUTE_QUERY = 'div[rrm-inline-cta]';
 const INLINE_CTA_ATTRIUBUTE = 'rrm-inline-cta';

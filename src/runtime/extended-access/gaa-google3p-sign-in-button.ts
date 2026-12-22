@@ -27,7 +27,6 @@ import {
   GOOGLE_3P_SIGN_IN_BUTTON_ID,
   GOOGLE_3P_SIGN_IN_IFRAME_STYLES,
 } from './html-templates';
-import {GaaUserDef} from './interfaces';
 import {
   POST_MESSAGE_COMMAND_3P_BUTTON_CLICK,
   POST_MESSAGE_COMMAND_ERROR,
@@ -42,6 +41,7 @@ import {msg} from '../../utils/i18n';
 import {parseQueryString} from '../../utils/url';
 import {resolveDoc} from '../../model/doc';
 import {warn} from '../../utils/log';
+import type {GaaUserDef} from './interfaces';
 
 export class GaaGoogle3pSignInButton {
   /**

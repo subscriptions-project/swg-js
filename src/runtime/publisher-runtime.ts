@@ -18,7 +18,6 @@ import {ActivityPorts} from '../components/activities';
 import {AddPreferredSourceButton} from '../ui/add-preferred-source-button';
 import {AddPreferredSourceFlow} from './add-preferred-source-flow';
 import {
-  AddPreferredSourceResponse,
   AddPreferredSourceStatus,
   AnalyticsEvent,
   EventParams,
@@ -26,27 +25,29 @@ import {
 } from '../proto/api_messages';
 import {AnalyticsService} from './analytics-service';
 import {ClientEventManager} from './client-event-manager';
-import {Config} from '../api/subscriptions';
 import {DIALOG_CSS} from '../ui/ui-css';
-import {Deps} from './deps';
-import {Doc, resolveDoc} from '../model/doc';
 import {PageConfig} from '../model/page-config';
-import {
-  PreferredSourceApi,
-  PreferredSourceButtonLabel,
-  PreferredSourceButtonOptions,
-} from '../api/preferred-source';
 import {Toast} from '../ui/toast';
 import {feUrl} from './services';
 import {getCanonicalUrl, getHttpOrigin} from '../utils/url';
 import {injectStyleSheet} from '../utils/dom';
+import {resolveDoc} from '../model/doc';
+import type {AddPreferredSourceResponse} from '../proto/api_messages';
 import type {Callbacks} from './callbacks';
 import type {ClientConfigManager} from './client-config-manager';
+import type {Config} from '../api/subscriptions';
+import type {Deps} from './deps';
 import type {DialogManager} from '../components/dialog-manager';
+import type {Doc} from '../model/doc';
 import type {EntitlementsManager} from './entitlements-manager';
 import type {GisInteropManager} from './gis/gis-interop-manager';
 import type {JsError} from './jserror';
 import type {PayClient} from './pay-client';
+import type {
+  PreferredSourceApi,
+  PreferredSourceButtonLabel,
+  PreferredSourceButtonOptions,
+} from '../api/preferred-source';
 import type {Storage} from './storage';
 
 export class PublisherRuntime implements Deps {

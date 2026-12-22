@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-import {ClientConfigManager} from '../runtime/client-config-manager';
-import {Dialog, DialogConfig} from './dialog';
-import {Doc} from '../model/doc';
+import {Dialog} from './dialog';
 import {Graypane} from './graypane';
-import {View} from './view';
 import {isCancelError} from '../utils/errors';
+import type {ClientConfigManager} from '../runtime/client-config-manager';
+import type {DialogConfig} from './dialog';
+import type {Doc} from '../model/doc';
+import type {View} from './view';
 
 const POPUP_Z_INDEX = 2147483647;
 

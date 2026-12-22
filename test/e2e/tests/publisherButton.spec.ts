@@ -15,7 +15,8 @@
  */
 
 import {GOOGLE_DOMAIN_URL} from '../helpers';
-import {Page, expect, test} from '@playwright/test';
+import {expect, test} from '@playwright/test';
+import type {Page} from '@playwright/test';
 
 const ADD_PREFERRED_SOURCE_URL =
   'https://news.google.com/swg/ui/v1/addpreferredsource*';

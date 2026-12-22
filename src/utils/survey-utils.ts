@@ -14,25 +14,24 @@
  * limitations under the License.
  */
 
-import {ActivityIframeView} from '../ui/activity-iframe-view';
 import {
   AnalyticsEvent,
-  CtaMode,
   EventOriginator,
   EventParams,
-  SurveyDataTransferRequest,
   SurveyDataTransferResponse,
 } from '../proto/api_messages';
 import {Constants, StorageKeysWithoutPublicationIdSuffix} from './constants';
-import {Deps} from '../runtime/deps';
 import {GoogleAnalyticsEventListener} from '../runtime/google-analytics-event-listener';
-import {
+import {warn} from '../utils/log';
+import type {ActivityIframeView} from '../ui/activity-iframe-view';
+import type {CtaMode, SurveyDataTransferRequest} from '../proto/api_messages';
+import type {Deps} from '../runtime/deps';
+import type {
   InterventionResult,
   ObsfucatedSurveyAnswers,
   SurveyAnswers,
   SurveyResult,
 } from '../api/available-intervention';
-import {warn} from '../utils/log';
 
 /* Supports survey data tansfer, log survey events and store PPS values.*/
 export async function handleSurveyDataTransferRequest(

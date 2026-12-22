@@ -13,21 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import {ClientEventManager} from './client-event-manager';
-import {Deps} from './deps';
 import {Event, SubscriptionState} from '../api/logger-api';
 import {EventOriginator} from '../proto/api_messages';
-import {Fetcher} from './fetcher';
-import {
-  PropensityApi,
-  PropensityScore,
-  PropensityType,
-} from '../api/propensity-api';
 import {PropensityServer} from './propensity-server';
-import {PublisherEvent} from '../api/logger-api';
+import {PropensityType} from '../api/propensity-api';
 import {isBoolean} from '../utils/types';
 import {isEnumValue, isObject} from '../utils/types';
 import {publisherEventToAnalyticsEvent} from './event-type-mapping';
+import type {ClientEventManager} from './client-event-manager';
+import type {Deps} from './deps';
+import type {Fetcher} from './fetcher';
+import type {PropensityApi, PropensityScore} from '../api/propensity-api';
+import type {PublisherEvent} from '../api/logger-api';
 
 export class Propensity implements PropensityApi {
   private readonly eventManager_: ClientEventManager;

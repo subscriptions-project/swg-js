@@ -105,7 +105,20 @@ function getEventParams(
   subscriptionFlow = null,
   ctaMode = CtaMode.CTA_MODE_POPUP
 ) {
-  return new EventParams([, , , , sku, , , subscriptionFlow, , , , ctaMode]);
+  return new EventParams([
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    sku,
+    undefined,
+    undefined,
+    subscriptionFlow,
+    undefined,
+    undefined,
+    undefined,
+    ctaMode,
+  ]);
 }
 
 const USER_ID_TOKEN = 'ID_TOK';

@@ -430,7 +430,20 @@ describes.realWin('CTA utils', (env) => {
       expect(logSwgEventSpy).toHaveBeenCalledWith(
         AnalyticsEvent.ACTION_OFFER_SELECTED,
         true,
-        new EventParams([, , , , 'sku1', , , , , , , CtaMode.CTA_MODE_POPUP])
+        new EventParams([
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'sku1',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          CtaMode.CTA_MODE_POPUP,
+        ])
       );
     });
 

@@ -26,7 +26,6 @@ import {
   GOOGLE_SIGN_IN_BUTTON_ID,
   GOOGLE_SIGN_IN_IFRAME_STYLES,
 } from './html-templates';
-import {GaaUserDef, GoogleUserDef} from './interfaces';
 import {
   POST_MESSAGE_COMMAND_ERROR,
   POST_MESSAGE_COMMAND_GSI_BUTTON_CLICK,
@@ -40,6 +39,7 @@ import {msg} from '../../utils/i18n';
 import {parseQueryString} from '../../utils/url';
 import {resolveDoc} from '../../model/doc';
 import {warn} from '../../utils/log';
+import type {GaaUserDef, GoogleUserDef} from './interfaces';
 
 export class GaaGoogleSignInButton {
   /**

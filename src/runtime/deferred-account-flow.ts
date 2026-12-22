@@ -15,14 +15,8 @@
  */
 
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPorts} from '../components/activities';
 import {AnalyticsEvent} from '../proto/api_messages';
-import {
-  DeferredAccountCreationRequest,
-  DeferredAccountCreationResponse,
-} from '../api/deferred-account-creation';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
+import {DeferredAccountCreationResponse} from '../api/deferred-account-creation';
 import {JwtHelper} from '../utils/jwt';
 import {PayCompleteFlow} from './pay-flow';
 import {PurchaseData, SubscribeResponse} from '../api/subscribe-response';
@@ -30,6 +24,10 @@ import {SubscriptionFlows} from '../api/subscriptions';
 import {UserData} from '../api/user-data';
 import {feArgs, feUrl} from './services';
 import {isCancelError} from '../utils/errors';
+import type {ActivityPorts} from '../components/activities';
+import type {DeferredAccountCreationRequest} from '../api/deferred-account-creation';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
 
 /** Response from server. */
 interface ConsentResponse {

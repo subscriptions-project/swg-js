@@ -16,25 +16,27 @@
 import {
   AnalyticsRequest,
   EventOriginator,
-  Message,
   deserialize,
   getLabel,
 } from '../proto/api_messages';
 import {INTERNAL_RUNTIME_VERSION} from '../constants';
+import type {Message} from '../proto/api_messages';
 
 import {StorageKeys} from '../utils/constants';
 import {addQueryParam} from '../utils/url';
 
 import {
+  ActivityIframePort as WebActivityIframePort,
+  ActivityPorts as WebActivityPorts,
+} from 'web-activities/activity-ports';
+import type {
   ActivityMode,
   ActivityOpenOptions,
   ActivityResult,
-  ActivityIframePort as WebActivityIframePort,
   ActivityMessagingPort as WebActivityMessagingPort,
   ActivityPort as WebActivityPort,
-  ActivityPorts as WebActivityPorts,
 } from 'web-activities/activity-ports';
-import {Deps} from '../runtime/deps';
+import type {Deps} from '../runtime/deps';
 
 export interface ActivityPortDef {
   acceptResult(): Promise<ActivityResult>;

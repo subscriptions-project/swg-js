@@ -38,9 +38,6 @@ export function onDocumentReady(
 
 /**
  * Calls the callback once when document's state satisfies the condition.
- * @param {!Document} doc
- * @param {function(!Document):boolean} condition
- * @param {function(!Document)} callback
  */
 function onDocumentState(
   doc: Document,
