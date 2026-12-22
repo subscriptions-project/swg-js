@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {GOOGLE_DOMAIN_URL, expectPopupUrl} from '../helpers';
+import {GOOGLE_DOMAIN_URL} from '../helpers';
 import {Page, expect, test} from '@playwright/test';
 
 const ADD_PREFERRED_SOURCE_URL =
@@ -44,12 +44,7 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
     const pageErrors: Error[] = [];
     page.on('pageerror', (err) => pageErrors.push(err));
 
-    const popupRequests: string[] = [];
-    page.context().on('request', (req) => {
-      if (req.url().includes('/addpreferredsource')) {
-        popupRequests.push(req.url());
-      }
-    });
+    const requestedUrls = await stubPreferredSourcePopup(page);
 
     await page.goto('/demos/public/publisher-button.html');
 
@@ -77,12 +72,15 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
         expectedLabels[i]
       );
 
-      const logoLoaded = await button
-        .locator('img.publisher-logo')
-        .evaluate(
-          (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
-        );
-      expect(logoLoaded).toBe(true);
+      await expect
+        .poll(() =>
+          button
+            .locator('img.publisher-logo')
+            .evaluate(
+              (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
+            )
+        )
+        .toBe(true);
     }
 
     // Verify custom element registration and global API surface.
@@ -110,26 +108,50 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
       hasPush: true,
     });
 
-    // Synthetic untrusted click events must be ignored.
-    await containers
+    // Synthetic untrusted click events must be ignored synchronously before
+    // preventDefault() or opening a popup.
+    const untrustedClickResult = await containers
       .first()
       .locator('publisher-md-outlined-button')
       .evaluate((el) => {
-        el.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+        const origOpen = window.open;
+        let openCalls = 0;
+        window.open = () => {
+          openCalls++;
+          return null;
+        };
+        try {
+          const event = new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+          });
+          el.dispatchEvent(event);
+          return {
+            defaultPrevented: event.defaultPrevented,
+            openCalls,
+          };
+        } finally {
+          window.open = origOpen;
+        }
       });
-    expect(popupRequests).toHaveLength(0);
+    expect(untrustedClickResult).toEqual({
+      defaultPrevented: false,
+      openCalls: 0,
+    });
 
     // Real trusted click opens the preferred-source flow popup.
-    await expectPopupUrl(
-      page,
-      containers.first().locator('publisher-md-outlined-button'),
-      GOOGLE_DOMAIN_URL
-    );
-    expect(popupRequests.length).toBeGreaterThan(0);
-    const popupUrl = new URL(popupRequests[0]);
-    expect(popupUrl.pathname).toContain('/addpreferredsource');
-    expect(popupUrl.searchParams.get('hl')).toBe('en-US');
-    expect(popupUrl.searchParams.get('source')).toContain(
+    const [popup] = await Promise.all([
+      page.context().waitForEvent('page'),
+      containers.first().locator('publisher-md-outlined-button').click(),
+    ]);
+    await expect(popup).toHaveURL(GOOGLE_DOMAIN_URL);
+    await popup.waitForLoadState('domcontentloaded');
+    await popup.close();
+
+    expect(requestedUrls).toHaveLength(1);
+    expect(requestedUrls[0].pathname).toContain('/addpreferredsource');
+    expect(requestedUrls[0].searchParams.get('hl')).toBe('en-US');
+    expect(requestedUrls[0].searchParams.get('source')).toContain(
       '/demos/public/publisher-button.html'
     );
     expect(pageErrors).toEqual([]);
@@ -148,13 +170,11 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
         contentType: 'text/html',
         body: `<!doctype html>
           <html>
-            <head>
-              <meta charset="utf-8">
-              <script preferred-sources-control="manual" src="/dist/publisher.js"></script>
-            </head>
+            <head><meta charset="utf-8"></head>
             <body>
               <div id="legacy" google-add-preferred-source-btn data-theme="dark" data-lang="fr"></div>
               <div id="explicit" google-favorites-btn data-label="source"></div>
+              <script preferred-sources-control="manual" src="/dist/publisher.js"></script>
             </body>
           </html>`,
       });
@@ -249,7 +269,7 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
     );
 
     const container = page.locator('#esm-btn');
-    // ESM build sets IS_ESM_BUILD=true, so autoStart is false until init().
+    // ESM build uses publisher-esm-main.ts, so autoStart is false until init().
     await expect(container).not.toHaveAttribute('data-initialized', 'true');
 
     await page.evaluate(() => {
@@ -269,6 +289,12 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
     await expect(esmBtn.locator('.publisher-btn-text')).toHaveText(
       'Añadir a favoritos'
     );
+    const esmDarkBg = await esmBtn.evaluate((el) =>
+      getComputedStyle(el).getPropertyValue(
+        '--md-outlined-button-container-color'
+      )
+    );
+    expect(esmDarkBg.trim()).toBe('#202124');
 
     // Button click passes configured Spanish locale.
     const [clickPopup] = await Promise.all([

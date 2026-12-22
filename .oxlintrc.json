@@ -1,0 +1,169 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript"],
+  "categories": {
+    "correctness": "off"
+  },
+  "jsPlugins": [
+    {
+      "name": "local",
+      "specifier": "./build-system/oxlint-rules/local.js"
+    },
+    {
+      "name": "google-camelcase",
+      "specifier": "./build-system/oxlint-rules/google-camelcase.js"
+    },
+    {
+      "name": "sort-imports-es6-autofix",
+      "specifier": "./build-system/oxlint-rules/sort-imports-es6.js"
+    },
+    {
+      "name": "sort-requires",
+      "specifier": "./build-system/oxlint-rules/sort-requires.js"
+    }
+  ],
+  "env": {
+    "browser": true,
+    "amd": true
+  },
+  "globals": {
+    "it": "readonly",
+    "test": "readonly",
+    "expect": "readonly",
+    "vi": "readonly",
+    "describe": "readonly",
+    "beforeEach": "readonly",
+    "afterEach": "readonly",
+    "beforeAll": "readonly",
+    "afterAll": "readonly",
+    "SUBSCRIPTIONS": "readonly",
+    "SWG": "readonly",
+    "describes": "writable"
+  },
+  "ignorePatterns": [
+    "**/*.extern.js",
+    "src/api/*.js",
+    "src/proto/*.js",
+    "node_modules/**",
+    "build/**",
+    "dist/**",
+    "third_party/**",
+    "tests_output/**",
+    "playwright-report/**",
+    "test-results/**",
+    "testing/**",
+    "examples/**",
+    "test/coverage/**",
+    "test/describes.js",
+    "build-system/extern.js",
+    "demos/public/qual/subscriptions/gis-test.js"
+  ],
+  "rules": {
+    "local/no-export-side-effect": "error",
+    "google-camelcase/google-camelcase": "error",
+    "sort-requires/sort-requires": "error",
+    "curly": "error",
+    "no-alert": "error",
+    "no-cond-assign": "error",
+    "no-console": "error",
+    "no-debugger": "error",
+    "no-div-regex": "error",
+    "no-dupe-keys": "error",
+    "no-eval": "error",
+    "no-extend-native": "error",
+    "no-extra-bind": "error",
+    "no-implicit-coercion": ["error", {"boolean": false}],
+    "no-implied-eval": "error",
+    "no-iterator": "error",
+    "no-lone-blocks": "error",
+    "no-global-assign": "error",
+    "no-redeclare": "error",
+    "no-restricted-globals": ["error", "error", "event"],
+    "no-script-url": "error",
+    "no-self-compare": "error",
+    "no-sequences": "error",
+    "no-throw-literal": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^var_|unused|^_",
+        "varsIgnorePattern": "Def|Interface$"
+      }
+    ],
+    "typescript/no-explicit-any": "error",
+    "no-useless-call": "error",
+    "no-useless-concat": "error",
+    "no-var": "error",
+    "no-warning-comments": [
+      "error",
+      {
+        "terms": ["do not submit"],
+        "location": "anywhere"
+      }
+    ],
+    "object-shorthand": [
+      "error",
+      "properties",
+      {
+        "avoidQuotes": true
+      }
+    ],
+    "prefer-const": "error",
+    "radix": "error",
+    "sort-imports-es6-autofix/sort-imports-es6": [
+      "error",
+      {
+        "ignoreCase": false,
+        "ignoreMemberSort": false,
+        "memberSyntaxSortOrder": ["none", "all", "multiple", "single"]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*-test.js"],
+      "rules": {
+        "local/no-test-try-catch": "error"
+      }
+    },
+    {
+      "files": ["assets/i18n/strings/*.js"],
+      "globals": {
+        "__dirname": "readonly",
+        "require": "readonly"
+      }
+    },
+    {
+      "files": ["test/e2e/**/*.js"],
+      "globals": {
+        "module": "readonly",
+        "require": "readonly"
+      }
+    },
+    {
+      "files": ["demos/**/*.js"],
+      "globals": {
+        "__dirname": "writable",
+        "process": "writable"
+      },
+      "rules": {
+        "no-console": "off"
+      }
+    },
+    {
+      "files": ["src/stories/**/*"],
+      "rules": {
+        "local/no-export-side-effect": "off"
+      }
+    },
+    {
+      "files": ["build-system/**/*.js", "build-system/*.js"],
+      "env": {
+        "node": true
+      },
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ]
+}

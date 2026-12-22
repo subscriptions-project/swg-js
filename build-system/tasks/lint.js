@@ -20,14 +20,17 @@ const args = require('./args');
 const config = require('../config');
 const fs = require('node:fs');
 const log = require('fancy-log');
+const os = require('node:os');
 const path = require('node:path');
 const {cyan, green, red, yellow} = require('ansi-colors');
-const {ESLint} = require('eslint');
 const {expandGlobs} = require('./helpers');
 const {gitDiffNameOnlyMain} = require('../git');
 const {isCiBuild} = require('../ci');
+const {spawn} = require('node:child_process');
 
 const rootDir = path.dirname(path.dirname(__dirname));
+const oxlintBin = path.join(rootDir, 'node_modules', '.bin', 'oxlint');
+const prettierBin = path.join(rootDir, 'node_modules', '.bin', 'prettier');
 
 /**
  * Extracts the list of JS and TS files in this PR from the commit log.
@@ -36,22 +39,26 @@ const rootDir = path.dirname(path.dirname(__dirname));
  */
 function scriptFilesChanged() {
   return gitDiffNameOnlyMain().filter((file) => {
-    return fs.existsSync(file) && ['.js', '.ts'].includes(path.extname(file));
+    return (
+      fs.existsSync(file) && ['.js', '.ts', '.mts'].includes(path.extname(file))
+    );
   });
 }
 
 /**
- * Checks if there are eslint rule changes, in which case we must lint all
- * files.
+ * Checks if there are lint or formatter config changes, in which case we must
+ * lint all files.
  *
  * @return {boolean}
  */
-function eslintRulesChanged() {
+function lintConfigChanged() {
   return (
     gitDiffNameOnlyMain().filter((file) => {
       return (
-        path.basename(file).includes('eslint.config.mjs') ||
-        path.dirname(file) === 'build-system/eslint-rules'
+        path.basename(file) === '.oxlintrc.json' ||
+        path.basename(file) === '.prettierrc' ||
+        path.basename(file) === '.prettierignore' ||
+        path.dirname(file) === 'build-system/oxlint-rules'
       );
     }).length > 0
   );
@@ -78,7 +85,7 @@ function getFilesToLint() {
   }
 
   if (
-    !eslintRulesChanged() &&
+    !lintConfigChanged() &&
     (process.env.LOCAL_PR_CHECK || args.local_changes)
   ) {
     const scriptFiles = scriptFilesChanged();
@@ -101,7 +108,95 @@ function getFilesToLint() {
 }
 
 /**
- * Runs ESLint over the configured source files.
+ * Runs a child process and captures its output and exit code.
+ *
+ * @param {string} bin
+ * @param {!Array<string>} binArgs
+ * @return {!Promise<{code: number, stdout: string, stderr: string}>}
+ */
+function runBin(bin, binArgs) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, binArgs, {
+      cwd: rootDir,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      resolve({code: code ?? 1, stdout, stderr});
+    });
+  });
+}
+
+/**
+ * Runs Oxlint on the given files.
+ *
+ * @param {!Array<string>} files
+ * @param {{fix: boolean, quiet: boolean}} options
+ * @return {!Promise<{ok: boolean, output: string}>}
+ */
+async function runOxlint(files, {fix, quiet}) {
+  const oxlintArgs = ['--deny-warnings'];
+  if (fix) {
+    oxlintArgs.push('--fix');
+  }
+  if (quiet) {
+    oxlintArgs.push('--quiet');
+  }
+  oxlintArgs.push(...files);
+
+  const result = await runBin(oxlintBin, oxlintArgs);
+  const output = (result.stdout + result.stderr).trim();
+  return {
+    ok: result.code === 0,
+    output,
+  };
+}
+
+/**
+ * Runs Prettier across files in parallel worker processes.
+ *
+ * @param {!Array<string>} files
+ * @param {{fix: boolean}} options
+ * @return {!Promise<{ok: boolean, output: string}>}
+ */
+async function runPrettier(files, {fix}) {
+  const modeFlag = fix ? '--write' : '--check';
+  const maxWorkers =
+    files.length < 16 ? 1 : Math.min(8, Math.max(1, os.availableParallelism()));
+  const chunks = Array.from({length: maxWorkers}, () => []);
+  files.forEach((file, index) => {
+    chunks[index % maxWorkers].push(file);
+  });
+
+  const results = await Promise.all(
+    chunks
+      .filter((chunk) => chunk.length > 0)
+      .map((chunk) =>
+        runBin(prettierBin, [modeFlag, '--log-level', 'warn', ...chunk])
+      )
+  );
+
+  const failed = results.filter((result) => result.code !== 0);
+  const output = failed
+    .map((result) => (result.stderr || result.stdout).trim())
+    .filter(Boolean)
+    .join('\n');
+  return {
+    ok: failed.length === 0,
+    output,
+  };
+}
+
+/**
+ * Runs Oxlint and Prettier over the configured source files.
  * @return {!Promise<void>}
  */
 async function lint() {
@@ -116,59 +211,34 @@ async function lint() {
     log(green('Starting linter...'));
   }
 
-  const eslint = new ESLint({fix, concurrency: 'auto'});
-  const results = await eslint.lintFiles(files);
-
+  let oxlintResult;
+  let prettierResult;
   if (fix) {
-    await ESLint.outputFixes(results);
+    // Run lint autofixes before formatting so Prettier formats the final code.
+    oxlintResult = await runOxlint(files, {fix, quiet});
+    prettierResult = await runPrettier(files, {fix});
+  } else {
+    [oxlintResult, prettierResult] = await Promise.all([
+      runOxlint(files, {fix, quiet}),
+      runPrettier(files, {fix}),
+    ]);
   }
 
-  const displayResults = quiet ? ESLint.getErrorResults(results) : results;
-  const formatter = await eslint.loadFormatter('stylish');
-  const formatted = formatter.format(displayResults);
-  if (formatted.trim()) {
-    console.log(formatted);
+  if (!oxlintResult.ok && oxlintResult.output) {
+    console.log(oxlintResult.output);
+  }
+  if (!prettierResult.ok && prettierResult.output) {
+    console.log(prettierResult.output);
   }
 
-  const fixedFiles = [];
-  let errorCount = 0;
-  let warningCount = 0;
-  for (const result of results) {
-    errorCount += result.errorCount;
-    warningCount += result.warningCount;
-    if (fix && result.output !== undefined) {
-      const relativePath = path.relative(rootDir, result.filePath);
-      const status =
-        result.errorCount === 0
-          ? green('Fixed: ')
-          : yellow('Partially fixed: ');
-      fixedFiles.push(status + cyan(relativePath));
-    }
-  }
-
-  if (fix && fixedFiles.length > 0) {
-    log(green('INFO: ') + 'Summary of fixes:');
-    for (const line of fixedFiles) {
-      log(line);
-    }
-  }
-
-  if (errorCount === 0 && (warningCount === 0 || quiet)) {
+  if (oxlintResult.ok && prettierResult.ok) {
     if (!isCiBuild()) {
       log(green('SUCCESS: ') + 'No linter warnings or errors.');
     }
     return;
   }
 
-  const prefix = errorCount === 0 ? yellow('WARNING: ') : red('ERROR: ');
-  log(
-    prefix +
-      'Found ' +
-      errorCount +
-      ' error(s) and ' +
-      warningCount +
-      ' warning(s).'
-  );
+  log(red('ERROR: ') + 'Lint or formatting check failed.');
   if (!fix) {
     log(
       yellow('NOTE 1:'),
@@ -182,9 +252,7 @@ async function lint() {
     );
   }
 
-  if (errorCount > 0) {
-    process.exitCode = 1;
-  }
+  process.exitCode = 1;
 }
 
 module.exports = {

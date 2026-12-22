@@ -59,12 +59,12 @@ You can browse the [http://localhost:8000/examples](http://localhost:8000/exampl
 
 ## Code quality and style
 
-SwG uses [Eslint](https://eslint.org/) to ensure code quality and [Prettier](https://prettier.io/) to standardize code style. For easy development, here are two recommendations:
+SwG uses [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) to ensure code quality and [Prettier](https://prettier.io/) to standardize code style. For easy development, here are two recommendations:
 
-- Use a code editor with Eslint support to make sure that your code satisfies all of SwG's quality and style rules. [Here](https://eslint.org/docs/user-guide/integrations#editors) is a list of editors with Eslint extension support.
-- Set your editor to automatically fix Eslint errors in your code on save.
+- Use a code editor with Oxlint and Prettier support to make sure that your code satisfies all of SwG's quality and style rules.
+- Set your editor to automatically fix lint and formatting errors in your code on save.
 
-For example, if you use [Visual Studio Code](https://code.visualstudio.com/), you can install its [Eslint plugin](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint), and enable the `eslint.autoFixOnSave` setting.
+For example, if you use [Visual Studio Code](https://code.visualstudio.com/), you can install the [Oxc](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode) and [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode) extensions.
 
 Alternatively, you can manually fix lint errors in your code by running:
 
