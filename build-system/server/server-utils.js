@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const fs = require('node:fs');
+import fs from 'node:fs';
 
 const HTML_ESCAPES = {
   '&': '&amp;',
@@ -162,7 +161,7 @@ function renderNodes(nodes, stack) {
  * @param {!Object=} context
  * @return {string}
  */
-function renderTemplate(template, context = {}) {
+export function renderTemplate(template, context = {}) {
   return renderNodes(parseTemplate(template), [context]);
 }
 
@@ -173,7 +172,7 @@ function renderTemplate(template, context = {}) {
  * @param {!Object} options
  * @param {function(?Error, string=): void} callback
  */
-function renderHtmlFile(filePath, options, callback) {
+export function renderHtmlFile(filePath, options, callback) {
   fs.readFile(filePath, 'utf8', (err, template) => {
     if (err) {
       callback(err);
@@ -193,7 +192,7 @@ function renderHtmlFile(filePath, options, callback) {
  * @param {string|undefined} header
  * @return {!Object<string, string>}
  */
-function parseCookies(header) {
+export function parseCookies(header) {
   const cookies = Object.create(null);
   if (!header) {
     return cookies;
@@ -228,16 +227,9 @@ function parseCookies(header) {
  * @param {!Object} _res
  * @param {function(): void} next
  */
-function cookieParserMiddleware(req, _res, next) {
+export function cookieParserMiddleware(req, _res, next) {
   if (!req.cookies) {
     req.cookies = parseCookies(req.headers && req.headers.cookie);
   }
   next();
 }
-
-module.exports = {
-  cookieParserMiddleware,
-  parseCookies,
-  renderHtmlFile,
-  renderTemplate,
-};

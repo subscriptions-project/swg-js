@@ -16,10 +16,6 @@
     {
       "name": "sort-imports-es6-autofix",
       "specifier": "./build-system/oxlint-rules/sort-imports-es6.js"
-    },
-    {
-      "name": "sort-requires",
-      "specifier": "./build-system/oxlint-rules/sort-requires.js"
     }
   ],
   "env": {
@@ -61,7 +57,6 @@
   "rules": {
     "local/no-export-side-effect": "error",
     "google-camelcase/google-camelcase": "error",
-    "sort-requires/sort-requires": "error",
     "curly": "error",
     "no-alert": "error",
     "no-cond-assign": "error",
@@ -135,9 +130,8 @@
     },
     {
       "files": ["test/e2e/**/*.js"],
-      "globals": {
-        "module": "readonly",
-        "require": "readonly"
+      "env": {
+        "node": true
       }
     },
     {

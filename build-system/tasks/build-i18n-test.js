@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const nodeTest = require('node:test');
-const os = require('node:os');
-const path = require('node:path');
-const {buildI18nStrings, parseXlb} = require('./build-i18n');
+import {buildI18nStrings, parseXlb} from './build-i18n.js';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import nodeTest from 'node:test';
+import os from 'node:os';
+import path from 'node:path';
 
 nodeTest.describe('build-i18n', () => {
   nodeTest.it('parses XLB XML, strips comments, and decodes entities', () => {

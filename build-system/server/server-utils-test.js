@@ -13,17 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const assert = require('node:assert/strict');
-const nodeTest = require('node:test');
-const path = require('node:path');
-const {
+import {
   cookieParserMiddleware,
   parseCookies,
   renderHtmlFile,
   renderTemplate,
-} = require('./server-utils');
+} from './server-utils.js';
+import assert from 'node:assert/strict';
+import nodeTest from 'node:test';
+import path from 'node:path';
 
 nodeTest.describe('server-utils', () => {
   nodeTest.describe('renderTemplate', () => {
@@ -79,7 +78,7 @@ nodeTest.describe('server-utils', () => {
       'renderHtmlFile renders real sample-pub list view',
       async () => {
         const viewPath = path.resolve(
-          __dirname,
+          import.meta.dirname,
           '../../examples/sample-pub/views/list.html'
         );
         const html = await new Promise((resolve, reject) => {

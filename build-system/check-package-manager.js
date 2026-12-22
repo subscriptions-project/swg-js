@@ -14,15 +14,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
 /**
  * @fileoverview Checks package manager and Nodejs version;
  */
 
-const https = require('https');
-const {getStdout} = require('./exec');
-const {isCiBuild} = require('./ci');
+import {getStdout} from './exec.js';
+import {isCiBuild} from './ci.js';
+import https from 'node:https';
 
 const nodeDistributionsUrl = 'https://nodejs.org/dist/index.json';
 const warningDelaySecs = 1;

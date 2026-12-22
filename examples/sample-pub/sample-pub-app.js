@@ -13,23 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// To resolve 'exports', 'Buffers' is not defined no-undef error.
-/*eslint-env node*/
-'use strict';
 
-const {
+import {ARTICLES} from './content.js';
+import {
   decodeJwtPayload,
   decrypt,
   encrypt,
   fromBase64,
   toBase64,
-} = require('./utils/crypto');
+} from './utils/crypto.js';
+import authorizationApp from './service/authorization-app.js';
+import express from 'express';
+import samplePubOauthApp from './service/sample-pub-oauth-app.js';
 
-const app = (module.exports = require('express').Router());
-const ARTICLES = require('./content').ARTICLES;
+const app = express.Router();
 
-app.use('/oauth', require('./service/sample-pub-oauth-app'));
-app.use('/api', require('./service/authorization-app'));
+app.use('/oauth', samplePubOauthApp);
+app.use('/api', authorizationApp);
 
 const PUBLICATION_ID = process.env.SERVE_PUBID || 'scenic-2017.appspot.com';
 const JS_TARGET = process.env.SERVE_JS_TARGET || 'local';
@@ -419,3 +419,5 @@ function decMeterInCookies(req, res) {
     maxAge: /* 60 minutes */ 1000 * 60 * 60,
   });
 }
+
+export default app;

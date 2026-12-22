@@ -13,14 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const args = require('./args');
-const fs = require('node:fs');
-const path = require('node:path');
-const {resolveConfig} = require('./compile-config');
+import {resolveConfig} from './compile-config.js';
+import {visualizer} from 'rollup-plugin-visualizer';
+import args from './args.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import replace from '@rollup/plugin-replace';
 
-const BUILDS = {
+export const BUILDS = {
   basic: {
     devOutput: 'basic-subscriptions.max.js',
     output: () => args.minifiedBasicName || 'basic-subscriptions.js',
@@ -53,14 +54,9 @@ const BUILDS = {
  *   watch?: boolean,
  *   config?: !Object<string, string>,
  * }=} options
- * @return {!Promise<!Object>}
+ * @return {!Object}
  */
-async function createViteBuildConfig(options = {}) {
-  const [{default: replace}, {visualizer}] = await Promise.all([
-    import('@rollup/plugin-replace'),
-    import('rollup-plugin-visualizer'),
-  ]);
-
+export function createViteBuildConfig(options = {}) {
   const target = options.target || args.target || 'classic';
   const buildSpec = BUILDS[target];
   if (!buildSpec) {
@@ -218,8 +214,3 @@ async function createViteBuildConfig(options = {}) {
     build: buildConfig,
   };
 }
-
-module.exports = {
-  BUILDS,
-  createViteBuildConfig,
-};

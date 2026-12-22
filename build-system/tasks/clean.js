@@ -13,23 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const fs = require('node:fs');
+import fs from 'node:fs';
 
 /**
  * Clean up the build artifacts.
  */
-function clean() {
+export function clean() {
   for (const dir of ['dist', 'build']) {
     fs.rmSync(dir, {recursive: true, force: true});
   }
 }
 
-module.exports = {
-  clean,
-};
-
-if (require.main === module) {
+if (import.meta.main) {
   clean();
 }
