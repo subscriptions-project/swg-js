@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import {AttributionParams} from './attribution-params';
-import {AutoPromptConfig} from './auto-prompt-config';
+import type {AttributionParams} from './attribution-params';
+import type {AutoPromptConfig} from './auto-prompt-config';
 
 /**
  * Client configuration options.

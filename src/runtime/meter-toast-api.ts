@@ -15,7 +15,6 @@
  */
 
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPorts} from '../components/activities';
 import {
   AlreadySubscribedResponse,
   EntitlementsResponse,
@@ -23,9 +22,6 @@ import {
   ViewSubscriptionsResponse,
 } from '../proto/api_messages';
 import {AnalyticsEvent} from '../proto/api_messages';
-import {ClientConfigManager} from './client-config-manager';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
 import {MeterClientTypes} from '../api/metering';
 import {SubscriptionFlows} from '../api/subscriptions';
 import {feUrl} from './services';
@@ -33,6 +29,10 @@ import {isCancelError} from '../utils/errors';
 import {parseUrl} from '../utils/url';
 import {setImportantStyles, setStyle} from '../utils/style';
 import {warn} from '../utils/log';
+import type {ActivityPorts} from '../components/activities';
+import type {ClientConfigManager} from './client-config-manager';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
 
 export const IFRAME_BOX_SHADOW =
   'rgba(60, 64, 67, 0.3) 0px -2px 5px, rgba(60, 64, 67, 0.15) 0px -5px 5px';

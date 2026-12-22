@@ -80,7 +80,7 @@ describes.realWin('DeferredAccountFlow', (env) => {
 
   it('should disallow no entitlement', async () => {
     flow = new DeferredAccountFlow(runtime);
-    await expect(flow.start()).rejects.toThrow(/\"google\" source/);
+    await expect(flow.start()).rejects.toThrow(/"google" source/);
   });
 
   it('should disallow empty entitlement', async () => {
@@ -94,7 +94,7 @@ describes.realWin('DeferredAccountFlow', (env) => {
     flow = new DeferredAccountFlow(runtime, {
       entitlements: ents,
     });
-    await expect(flow.start()).rejects.toThrow(/\"google\" source/);
+    await expect(flow.start()).rejects.toThrow(/"google" source/);
   });
 
   it('should require "google" entitlement', async () => {
@@ -108,7 +108,7 @@ describes.realWin('DeferredAccountFlow', (env) => {
     flow = new DeferredAccountFlow(runtime, {
       entitlements: ents,
     });
-    await expect(flow.start()).rejects.toThrow(/\"google\" source/);
+    await expect(flow.start()).rejects.toThrow(/"google" source/);
   });
 
   it('should start flow', async () => {

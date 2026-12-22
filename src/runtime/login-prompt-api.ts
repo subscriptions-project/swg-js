@@ -15,12 +15,12 @@
  */
 
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPorts} from '../components/activities';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
 import {SubscriptionFlows} from '../api/subscriptions';
 import {feArgs, feUrl} from './services';
 import {isCancelError} from '../utils/errors';
+import type {ActivityPorts} from '../components/activities';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
 
 export class LoginPromptApi {
   openViewPromise: Promise<void> | null = null;

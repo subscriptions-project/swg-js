@@ -21,17 +21,17 @@ import {
   AnalyticsEvent,
   EventParams,
 } from '../proto/api_messages';
-import {Deps} from '../runtime/deps';
 import {GOOGLE_G_LOGO_IMAGE_DATA} from '../utils/assets';
-import {
-  PreferredSourceButtonLabel,
-  PreferredSourceButtonOptions,
-} from '../api/preferred-source';
-import {Translation} from '../i18n/translation';
 import {createElement} from '../utils/dom';
 import {getButtonStyles} from './add-preferred-source-button-templates';
 import {getCanonicalUrl, getHttpOrigin} from '../utils/url';
 import {msg} from '../utils/i18n';
+import type {Deps} from '../runtime/deps';
+import type {
+  PreferredSourceButtonLabel,
+  PreferredSourceButtonOptions,
+} from '../api/preferred-source';
+import type {Translation} from '../i18n/translation';
 
 const ADD_TO_FAVORITES_STRINGS: {
   [label in PreferredSourceButtonLabel]: Translation;

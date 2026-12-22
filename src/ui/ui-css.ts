@@ -21,7 +21,6 @@ import {ASSETS} from '../constants';
  */
 const css = String.raw;
 
-/** @const {string} */
 export const UI_CSS = css`
   body {
     padding: 0;
@@ -125,7 +124,6 @@ export const UI_CSS = css`
  * of 3p article pages.
  *
  * These styles affect <iframe> elements, not their inner contents.
- * @const {string}
  */
 export const DIALOG_CSS = css`
   /** Common styles across all window sizes. */

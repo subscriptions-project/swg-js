@@ -33,7 +33,6 @@ import {
   REGWALL_TITLE_ID,
   SIGN_IN_WITH_GOOGLE_BUTTON_ID,
 } from './html-templates';
-import {GaaUserDef, GoogleIdentityV1Def} from './interfaces';
 import {JwtHelper} from '../../utils/jwt';
 import {
   POST_MESSAGE_COMMAND_3P_BUTTON_CLICK,
@@ -59,6 +58,7 @@ import {debugLog, warn} from '../../utils/log';
 import {getLanguageCodeFromElement, msg} from '../../utils/i18n';
 import {resolveDoc} from '../../model/doc';
 import {setImportantStyles} from '../../utils/style';
+import type {GaaUserDef, GoogleIdentityV1Def} from './interfaces';
 
 let loggingEventHandlersAdded = false;
 
@@ -307,7 +307,7 @@ export class GaaMeteringRegwall {
     self.document.body.appendChild(containerEl);
 
     // Trigger a fade-in transition.
-    containerEl.offsetHeight; // Trigger a repaint (to prepare the CSS transition).
+    void containerEl.offsetHeight; // Trigger a repaint (to prepare the CSS transition).
     setImportantStyles(containerEl, {'opacity': '1'});
 
     // Listen for clicks.

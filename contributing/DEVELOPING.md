@@ -90,8 +90,8 @@ Use the following npm commands:
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | **`npm start`** (or `npm run dev`) | Runs `watch` and `serve` via Vite. Use this for standard local dev.                                            |
 | `npm run build -- --minified`      | Builds minified production bundles (`dist/*.js`) via Vite.                                                     |
-| `npm run check`                    | Runs ESLint and custom presubmit rules (`lint` + `check-rules`).                                               |
-| `npm run lint`                     | Validates code style and lint rules with ESLint.                                                               |
+| `npm run check`                    | Runs Oxlint, Prettier, and custom presubmit rules (`lint` + `check-rules`).                                    |
+| `npm run lint`                     | Validates code style and lint rules with Oxlint and Prettier.                                                  |
 | `npm run lint -- --fix`            | Fixes simple lint warnings/errors automatically.                                                               |
 | `npm run build`                    | Builds unminified dev bundles (`dist/*.max.js`) via Vite.                                                      |
 | `npm run clean`                    | Removes build output (`dist/` and `build/`).                                                                   |

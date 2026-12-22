@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import {Deps} from '../runtime/deps';
-import {Doc} from '../model/doc';
 import {InterventionType} from '../api/intervention-type';
-import {Message} from '../proto/api_messages';
 import {warn} from './log';
+import type {Deps} from '../runtime/deps';
+import type {Doc} from '../model/doc';
+import type {Message} from '../proto/api_messages';
 
 // NOTE: This regex was copied from SwG's AMP extension. https://github.com/ampproject/amphtml/blob/c23bf281f817a2ee5df73f6fd45e9f4b71bb68b6/extensions/amp-subscriptions-google/0.1/amp-subscriptions-google.js#L56
 const GOOGLE_DOMAIN_RE = /(^|\.)google\.(com?|[a-z]{2}|com?\.[a-z]{2}|cat)$/;

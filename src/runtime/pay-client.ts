@@ -14,22 +14,22 @@
  * limitations under the License.
  */
 
-import {ActivityPorts} from '../components/activities';
-import {AnalyticsService} from './analytics-service';
-import {ClientEventManager} from './client-event-manager';
-import {Deps} from './deps';
-import {
-  PaymentData,
-  PaymentDataError,
-  PaymentDataRequest,
-  PaymentOptions,
-  PaymentsAsyncClient,
-} from '../../third_party/gpay/src/payjs_async';
+import {PaymentsAsyncClient} from '../../third_party/gpay/src/payjs_async';
 import {Preconnect} from '../utils/preconnect';
 import {StorageKeys} from '../utils/constants';
 import {bytesToString, stringToBytes} from '../utils/bytes';
 import {createCancelError} from '../utils/errors';
 import {getSwgMode} from './services';
+import type {ActivityPorts} from '../components/activities';
+import type {AnalyticsService} from './analytics-service';
+import type {ClientEventManager} from './client-event-manager';
+import type {Deps} from './deps';
+import type {
+  PaymentData,
+  PaymentDataError,
+  PaymentDataRequest,
+  PaymentOptions,
+} from '../../third_party/gpay/src/payjs_async';
 
 export interface PayOptionsDef {
   forceRedirect?: boolean;

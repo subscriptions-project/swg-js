@@ -14,21 +14,21 @@
  * limitations under the License.
  */
 
-import {ActivityIframeView} from '../../ui/activity-iframe-view';
 import {
   AnalyticsEvent,
   CtaMode,
-  ElementCoordinates,
   EventParams,
   GisMode as GisModeProto,
   GisSignIn,
   LoginButtonCoordinates,
 } from '../../proto/api_messages';
-import {ClientEventManager} from '../client-event-manager';
-import {Deps} from '../deps';
-import {Doc} from '../../model/doc';
 import {createElement} from '../../utils/dom';
 import {setImportantStyles} from '../../utils/style';
+import type {ActivityIframeView} from '../../ui/activity-iframe-view';
+import type {ClientEventManager} from '../client-event-manager';
+import type {Deps} from '../deps';
+import type {Doc} from '../../model/doc';
+import type {ElementCoordinates} from '../../proto/api_messages';
 
 /**Position of the overlay inside the iframe.*/
 interface ValidatedCoordinates {

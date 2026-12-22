@@ -15,7 +15,6 @@
  */
 
 import {cookieParserMiddleware, renderHtmlFile} from './server-utils.js';
-import authHeaderService from '../../test/e2e/auth-header-service.js';
 import express from 'express';
 import samplePubApp from '../../examples/sample-pub/sample-pub-app.js';
 import sampleSpApp from '../../examples/sample-sp/sample-sp-app.js';
@@ -94,7 +93,5 @@ app.get('/env', (req, res) => {
 app.use('/examples/sample-pub', samplePubApp);
 
 app.use('/examples/sample-sp', sampleSpApp);
-
-app.use('/test/auth-header/service', authHeaderService);
 
 export default app;

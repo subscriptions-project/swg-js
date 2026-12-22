@@ -15,11 +15,7 @@
  */
 
 import * as I18N_STRINGS from '../i18n/strings';
-import {ActivityIframePort, ActivityPorts} from '../components/activities';
-import {ActivityResult} from 'web-activities/activity-ports';
-import {Dialog} from '../components/dialog';
 import {IFRAME_HANDSHAKE_TIMEOUT_MS} from '../utils/constants';
-import {Message} from '../proto/api_messages';
 import {View} from '../components/view';
 import {acceptPortResultData} from '../utils/activity-utils';
 import {addQueryParam} from '../utils/url';
@@ -27,6 +23,10 @@ import {createElement} from '../utils/dom';
 import {isCancelError} from '../utils/errors';
 import {msg} from '../utils/i18n';
 import {setImportantStyles} from '../utils/style';
+import type {ActivityIframePort, ActivityPorts} from '../components/activities';
+import type {ActivityResult} from 'web-activities/activity-ports';
+import type {Dialog} from '../components/dialog';
+import type {Message} from '../proto/api_messages';
 
 /**
  * Class to build and render Activity iframe view.
@@ -124,7 +124,7 @@ export class ActivityIframeView extends View {
     this.port_ = port;
     this.portResolver_!(port);
 
-    if (!!dialog) {
+    if (dialog) {
       this.port_.onResizeRequest((height) => {
         dialog.resizeView(this, height);
       });

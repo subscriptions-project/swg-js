@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {Entitlements} from '../api/entitlements';
-import {LoginRequest} from '../api/subscriptions';
-import {SubscribeResponse} from '../api/subscribe-response';
 import {isCancelError} from '../utils/errors';
 import {warn} from '../utils/log';
+import type {ActivityIframeView} from '../ui/activity-iframe-view';
+import type {Entitlements} from '../api/entitlements';
+import type {LoginRequest} from '../api/subscriptions';
+import type {SubscribeResponse} from '../api/subscribe-response';
 
 enum CallbackId {
   ENTITLEMENTS = 1,

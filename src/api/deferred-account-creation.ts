@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-import {Entitlements} from './entitlements';
-import {PurchaseData} from './subscribe-response';
-import {UserData} from './user-data';
+import type {Entitlements} from './entitlements';
+import type {PurchaseData} from './subscribe-response';
+import type {UserData} from './user-data';
 
 export interface DeferredAccountCreationRequest {
   /** The current entitlements. */

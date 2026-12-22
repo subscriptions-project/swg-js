@@ -1,12 +1,12 @@
 import {AnalyticsEvent} from '../proto/api_messages';
-import {ClientEventManager} from '../runtime/client-event-manager';
-import {
-  Closability,
+import {Closability} from '../api/action-orchestration';
+import {READER_VISIT_ACTION_KEY} from './constants';
+import type {ClientEventManager} from '../runtime/client-event-manager';
+import type {Duration, FrequencyCapConfig} from '../model/auto-prompt-config';
+import type {
   InterventionFunnel,
   InterventionOrchestration,
 } from '../api/action-orchestration';
-import {Duration, FrequencyCapConfig} from '../model/auto-prompt-config';
-import {READER_VISIT_ACTION_KEY} from './constants';
 
 const SECOND_IN_MILLIS = 1000;
 

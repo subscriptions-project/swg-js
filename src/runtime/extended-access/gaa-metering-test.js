@@ -2149,10 +2149,9 @@ describes.realWin('GaaMetering', () => {
         granted: false,
       };
       const validateUserStateSpy = vi.spyOn(GaaMetering, 'validateUserState');
-      const registerUserPromise = new Promise(async (resolve) => {
-        await GaaMetering.getGaaUserPromise();
-        resolve(returnedUserState);
-      });
+      const registerUserPromise = GaaMetering.getGaaUserPromise().then(
+        () => returnedUserState
+      );
 
       // Mock showWithNativeRegistrationButton to return jwt
       const showWithNativeRegistrationButtonPromise = new Promise((resolve) => {
@@ -2195,10 +2194,9 @@ describes.realWin('GaaMetering', () => {
     it('invokes showPaywall on native subscribe request and ignores invalid registerUserPromise result', async () => {
       const showPaywallSpy = vi.fn();
       const unlockArticleSpy = vi.fn();
-      const registerUserPromise = new Promise(async (resolve) => {
-        await GaaMetering.getGaaUserPromise();
-        resolve({});
-      });
+      const registerUserPromise = GaaMetering.getGaaUserPromise().then(
+        () => ({})
+      );
       const showWithNativeRegistrationButtonPromise = Promise.resolve(
         SIGN_IN_WITH_GOOGLE_JWT
       );
@@ -2415,15 +2413,11 @@ describes.realWin('GaaMetering', () => {
 
     it('calls unlockArticleIfGranted if handleLoginUserState is valid', async () => {
       const unlockArticleIfGranted = vi.fn();
-      const handleLoginPromise = new Promise(async (resolve) => {
-        await GaaMetering.getLoginPromise();
-        const handleLoginUserState = {
-          id: 12345,
-          registrationTimestamp: Date.now() / 1000,
-          granted: false,
-        };
-        resolve(handleLoginUserState);
-      });
+      const handleLoginPromise = GaaMetering.getLoginPromise().then(() => ({
+        id: 12345,
+        registrationTimestamp: Date.now() / 1000,
+        granted: false,
+      }));
       GaaMetering.handleLoginRequest(
         handleLoginPromise,
         unlockArticleIfGranted
@@ -2439,13 +2433,9 @@ describes.realWin('GaaMetering', () => {
 
     it("doens't unlock article if handleLoginUserState is invalid", async () => {
       const unlockArticleIfGranted = vi.fn();
-      const handleLoginPromise = new Promise(async (resolve) => {
-        await GaaMetering.getLoginPromise();
-        const userStateInvalid = {
-          id: 12345,
-        };
-        resolve(userStateInvalid);
-      });
+      const handleLoginPromise = GaaMetering.getLoginPromise().then(() => ({
+        id: 12345,
+      }));
 
       GaaMetering.handleLoginRequest(
         handleLoginPromise,

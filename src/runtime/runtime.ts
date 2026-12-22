@@ -22,8 +22,63 @@ import {
   EventOriginator,
   EventParams,
 } from '../proto/api_messages';
+import {AnalyticsMode} from '../api/subscriptions';
+import {AnalyticsService} from './analytics-service';
+import {ArticleExperimentFlags} from './experiment-flags';
+import {ButtonApi} from './button-api';
+import {Callbacks} from './callbacks';
+import {ClientConfigManager} from './client-config-manager';
+import {ClientEventManager} from './client-event-manager';
+import {ContributionsFlow} from './contributions-flow';
+import {DIALOG_CSS} from '../ui/ui-css';
+import {DeferredAccountFlow} from './deferred-account-flow';
+import {DialogManager} from '../components/dialog-manager';
+import {EntitlementsManager} from './entitlements-manager';
+import {FreeAccess} from './free-access';
+import {GisInteropManager} from './gis/gis-interop-manager';
+import {GoogleAnalyticsEventListener} from './google-analytics-event-listener';
+import {JsError} from './jserror';
 import {
-  AnalyticsMode,
+  LinkCompleteFlow,
+  LinkSaveFlow,
+  LinkbackFlow,
+} from './link-accounts-flow';
+import {Logger} from './logger';
+import {LoginNotificationApi} from './login-notification-api';
+import {LoginPromptApi} from './login-prompt-api';
+import {OffersApi} from './offers-api';
+import {PageConfig} from '../model/page-config';
+import {
+  PageConfigResolver,
+  getControlFlag,
+} from '../model/page-config-resolver';
+import {PayClient} from './pay-client';
+import {PayCompleteFlow, PayStartFlow} from './pay-flow';
+import {Preconnect} from '../utils/preconnect';
+import {ProductType, WindowOpenMode, defaultConfig} from '../api/subscriptions';
+import {Propensity} from './propensity';
+import {Storage} from './storage';
+import {SubscriptionLinkingFlow} from './subscription-linking-flow';
+import {WaitForSubscriptionLookupApi} from './wait-for-subscription-lookup-api';
+import {XhrFetcher} from './fetcher';
+import {assert} from '../utils/log';
+import {
+  convertPotentialTimestampToMilliseconds,
+  toTimestamp,
+} from '../utils/date-utils';
+import {debugLog} from '../utils/log';
+import {getLanguageCodeFromElement} from '../utils/i18n';
+import {injectStyleSheet} from '../utils/dom';
+import {isBoolean} from '../utils/types';
+import {isSecure} from '../utils/url';
+import {processGisCredentialInternal} from './gis/gis-utils';
+import {queryStringHasFreshGaaParams} from './extended-access';
+import {resolveDoc} from '../model/doc';
+import {setExperiment} from './experiments';
+import {showcaseEventToAnalyticsEvents} from './event-type-mapping';
+import {warn} from '../utils/log';
+import type {AvailableIntervention} from '../api/available-intervention';
+import type {
   ButtonOptions,
   ClientTheme,
   Config,
@@ -39,81 +94,24 @@ import {
   SubscriptionRequest,
   Subscriptions,
 } from '../api/subscriptions';
-import {AnalyticsService} from './analytics-service';
-import {ArticleExperimentFlags} from './experiment-flags';
-import {AvailableIntervention} from '../api/available-intervention';
-import {ButtonApi} from './button-api';
-import {Callbacks} from './callbacks';
-import {ClientConfigManager} from './client-config-manager';
-import {ClientEventManager} from './client-event-manager';
-import {ClientEventManagerApi} from '../api/client-event-manager-api';
-import {ContributionsFlow} from './contributions-flow';
-import {DIALOG_CSS} from '../ui/ui-css';
-import {
-  DeferredAccountCreationRequest,
-  DeferredAccountCreationResponse,
-} from '../api/deferred-account-creation';
-import {DeferredAccountFlow} from './deferred-account-flow';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
-import {Doc as DocInterface, resolveDoc} from '../model/doc';
-import {Entitlements} from '../api/entitlements';
-import {EntitlementsManager} from './entitlements-manager';
-import {Fetcher as FetcherInterface, XhrFetcher} from './fetcher';
-import {FreeAccess} from './free-access';
-import {FreeAccessApi} from '../api/free-access-api';
-import {GetEntitlementsParamsExternalDef} from '../api/subscriptions';
-import {
+import type {ClientEventManagerApi} from '../api/client-event-manager-api';
+import type {DeferredAccountCreationRequest} from '../api/deferred-account-creation';
+import type {DeferredAccountCreationResponse} from '../api/deferred-account-creation';
+import type {Deps} from './deps';
+import type {Doc as DocInterface} from '../model/doc';
+import type {Entitlements} from '../api/entitlements';
+import type {Fetcher as FetcherInterface} from './fetcher';
+import type {FreeAccessApi} from '../api/free-access-api';
+import type {GetEntitlementsParamsExternalDef} from '../api/subscriptions';
+import type {
   GisCredentialResponse,
   ProcessGisCredentialResult,
-  ProductType,
   Subscriptions as SubscriptionsInterface,
-  WindowOpenMode,
-  defaultConfig,
 } from '../api/subscriptions';
-import {GisInteropManager} from './gis/gis-interop-manager';
-import {GoogleAnalyticsEventListener} from './google-analytics-event-listener';
-import {JsError} from './jserror';
-import {
-  LinkCompleteFlow,
-  LinkSaveFlow,
-  LinkbackFlow,
-} from './link-accounts-flow';
-import {Logger} from './logger';
-import {LoggerApi} from '../api/logger-api';
-import {LoginNotificationApi} from './login-notification-api';
-import {LoginPromptApi} from './login-prompt-api';
-import {Offer} from '../api/offer';
-import {OffersApi} from './offers-api';
-import {PageConfig} from '../model/page-config';
-import {
-  PageConfigResolver,
-  getControlFlag,
-} from '../model/page-config-resolver';
-import {PayClient} from './pay-client';
-import {PayCompleteFlow, PayStartFlow} from './pay-flow';
-import {Preconnect} from '../utils/preconnect';
-import {Propensity} from './propensity';
-import {PropensityApi} from '../api/propensity-api';
-import {Storage} from './storage';
-import {SubscribeResponse} from '../api/subscribe-response';
-import {SubscriptionLinkingFlow} from './subscription-linking-flow';
-import {WaitForSubscriptionLookupApi} from './wait-for-subscription-lookup-api';
-import {assert} from '../utils/log';
-import {
-  convertPotentialTimestampToMilliseconds,
-  toTimestamp,
-} from '../utils/date-utils';
-import {debugLog} from '../utils/log';
-import {getLanguageCodeFromElement} from '../utils/i18n';
-import {injectStyleSheet} from '../utils/dom';
-import {isBoolean} from '../utils/types';
-import {isSecure} from '../utils/url';
-import {processGisCredentialInternal} from './gis/gis-utils';
-import {queryStringHasFreshGaaParams} from './extended-access';
-import {setExperiment} from './experiments';
-import {showcaseEventToAnalyticsEvents} from './event-type-mapping';
-import {warn} from '../utils/log';
+import type {LoggerApi} from '../api/logger-api';
+import type {Offer} from '../api/offer';
+import type {PropensityApi} from '../api/propensity-api';
+import type {SubscribeResponse} from '../api/subscribe-response';
 
 const RUNTIME_PROP = 'SWG';
 const RUNTIME_LEGACY_PROP = 'SUBSCRIPTIONS'; // MIGRATE

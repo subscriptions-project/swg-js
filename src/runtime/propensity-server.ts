@@ -18,16 +18,16 @@ import {
   EventOriginator,
   EventParams,
 } from '../proto/api_messages';
-import {ClientEvent} from '../api/client-event-manager-api';
-import {Deps} from './deps';
-import {Fetcher} from './fetcher';
-import {PropensityScore} from '../api/propensity-api';
-import {Score} from '../api/propensity-api';
-import {ScoreDetail} from '../api/propensity-api';
 import {addQueryParam} from '../utils/url';
 import {adsUrl} from './services';
 import {analyticsEventToPublisherEvent} from './event-type-mapping';
 import {isBoolean, isObject} from '../utils/types';
+import type {ClientEvent} from '../api/client-event-manager-api';
+import type {Deps} from './deps';
+import type {Fetcher} from './fetcher';
+import type {PropensityScore} from '../api/propensity-api';
+import type {Score} from '../api/propensity-api';
+import type {ScoreDetail} from '../api/propensity-api';
 
 interface PropensityResponse {
   header: {

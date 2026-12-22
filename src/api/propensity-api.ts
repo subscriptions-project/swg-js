@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import {LoggerApi} from './logger-api';
+import type {LoggerApi} from './logger-api';
 
 export enum PropensityType {
   /** Propensity score for a user to subscribe to a publication. */

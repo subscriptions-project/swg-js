@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import {ActionOrchestration} from '../api/action-orchestration';
 import {
   AnalyticsEvent,
   EntitlementJwt,
@@ -23,33 +22,19 @@ import {
   EntitlementsRequest,
   EventOriginator,
   EventParams,
-  Timestamp,
 } from '../proto/api_messages';
-import {AnalyticsService} from './analytics-service';
 import {AvailableIntervention} from '../api/available-intervention';
-import {ClientConfig} from '../model/client-config';
-import {ClientEvent} from '../api/client-event-manager-api';
-import {
-  Config,
-  GetEntitlementsParamsExternalDef,
-  GetEntitlementsParamsInternalDef,
-} from '../api/subscriptions';
 import {ContentType} from '../api/basic-subscriptions';
-import {Deps} from './deps';
 import {
   Entitlement,
   Entitlements,
   GOOGLE_METERING_SOURCE,
   PRIVILEGED_SOURCE,
 } from '../api/entitlements';
-import {Fetcher} from './fetcher';
-import {Intervention} from './intervention';
 import {InterventionType} from '../api/intervention-type';
 import {JwtHelper} from '../utils/jwt';
 import {MeterClientTypes} from '../api/metering';
 import {MeterToastApi} from './meter-toast-api';
-import {PageConfig} from '../model/page-config';
-import {Storage} from './storage';
 import {StorageKeys} from '../utils/constants';
 import {Toast} from '../ui/toast';
 import {
@@ -67,6 +52,21 @@ import {queryStringHasFreshGaaParams} from './extended-access';
 import {serviceUrl} from './services';
 import {toTimestamp} from '../utils/date-utils';
 import {warn} from '../utils/log';
+import type {ActionOrchestration} from '../api/action-orchestration';
+import type {AnalyticsService} from './analytics-service';
+import type {ClientConfig} from '../model/client-config';
+import type {ClientEvent} from '../api/client-event-manager-api';
+import type {
+  Config,
+  GetEntitlementsParamsExternalDef,
+  GetEntitlementsParamsInternalDef,
+} from '../api/subscriptions';
+import type {Deps} from './deps';
+import type {Fetcher} from './fetcher';
+import type {Intervention} from './intervention';
+import type {PageConfig} from '../model/page-config';
+import type {Storage} from './storage';
+import type {Timestamp} from '../proto/api_messages';
 
 const SERVICE_ID = 'subscribe.google.com';
 
