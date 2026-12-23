@@ -14,33 +14,23 @@
  * limitations under the License.
  */
 
+import {bundle} from 'lightningcss';
 import {log, red} from './helpers.js';
-import autoprefixer from 'autoprefixer';
-import cssnanoDecl from 'cssnano';
-import fs from 'node:fs';
 import os from 'node:os';
-import postcss from 'postcss';
-import postcssImport from 'postcss-import';
 
 // Match the JS bundle target (`target: 'ios12'` in vite-config.js).
-const BROWSERS = ['ios_saf >= 12'];
+// Lightning CSS encodes browser versions as `(major << 16) | (minor << 8) | patch`.
+const TARGETS = {
+  // eslint-disable-next-line google-camelcase/google-camelcase
+  ios_saf: 12 << 16,
+};
 
-const cssprefixer = autoprefixer({
-  overrideBrowserslist: BROWSERS,
-});
-
-// See https://cssnano.github.io/cssnano/docs/what-are-optimisations/ for the
-// full list. The default preset already excludes unsafe optimizations
-// (discardUnused, reduceIdents, zindex), and we disable convertValues as well.
-const cssnano = cssnanoDecl({
-  browserslist: {query: BROWSERS},
-  disable: ['convertValues'],
-});
+const decoder = new TextDecoder();
 
 /**
- * 'Jsify' a CSS file - Adds vendor specific css prefixes to the css file,
- * compresses the file, removes the copyright comment, and adds the sourceURL
- * to the stylesheet
+ * 'Jsify' a CSS file - Bundles `@import`s, adds vendor prefixes / lowers syntax
+ * for iOS 12+, minifies the file, removes comments, and appends the sourceURL
+ * to the stylesheet.
  *
  * @param {string} filename css file
  * @param {?Object=} options
@@ -48,28 +38,21 @@ const cssnano = cssnanoDecl({
  *    processing
  */
 export async function jsifyCssAsync(filename, options = {}) {
-  options = Object.assign(
-    {
-      sourceMap: true,
-    },
-    options
-  );
-  const originalCss = fs.readFileSync(filename, 'utf8');
-  const transformers = [cssprefixer, cssnano];
-  const result = await postcss(transformers)
-    .use(postcssImport)
-    .process(originalCss.toString(), {
-      'from': filename,
-    });
+  const {sourceMap = true} = options;
+  const result = bundle({
+    filename,
+    minify: true,
+    targets: TARGETS,
+  });
 
   // Log warnings.
-  for (const warning of result.warnings()) {
-    log(red(warning.toString()));
+  for (const warning of result.warnings) {
+    log(red(warning.message));
   }
 
   // Add source URLs.
-  let newCss = result.css;
-  if (options.sourceMap) {
+  let newCss = decoder.decode(result.code);
+  if (sourceMap) {
     newCss += '\n/*# sourceURL=/' + filename + '*/';
   }
 
