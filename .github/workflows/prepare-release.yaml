@@ -3,10 +3,6 @@ name: Prepare Release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Optional version override (defaults to incrementing the latest release tag)'
-        required: false
-        type: string
       draft:
         description: 'Create as a draft pre-release'
         required: false
@@ -49,7 +45,6 @@ jobs:
         id: release-meta
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_OVERRIDE: ${{ inputs.version }}
         run: |
           set -euo pipefail
 
@@ -61,21 +56,13 @@ jobs:
           fi
 
           # Determine the next version by incrementing the final numeric segment.
-          if [[ -n "$VERSION_OVERRIDE" ]]; then
-            if ! [[ "$VERSION_OVERRIDE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || [[ "$VERSION_OVERRIDE" == *".."* ]]; then
-              echo "::error::Invalid version override: $VERSION_OVERRIDE" >&2
-              exit 1
-            fi
-            version="$VERSION_OVERRIDE"
-          else
-            prefix="${latest_tag%.*}"
-            last="${latest_tag##*.}"
-            if [[ "$latest_tag" != *.* ]] || ! [[ "$last" =~ ^[0-9]+$ ]]; then
-              echo "::error::Unexpected latest tag format: $latest_tag" >&2
-              exit 1
-            fi
-            version="${prefix}.$((10#$last + 1))"
+          prefix="${latest_tag%.*}"
+          last="${latest_tag##*.}"
+          if [[ "$latest_tag" != *.* ]] || ! [[ "$last" =~ ^[0-9]+$ ]]; then
+            echo "::error::Unexpected latest tag format: $latest_tag" >&2
+            exit 1
           fi
+          version="${prefix}.$((10#$last + 1))"
 
           # Pin both the changelog range and release target to the checked-out HEAD.
           target_sha="$(git rev-parse HEAD)"
