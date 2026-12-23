@@ -24,28 +24,27 @@ import replace from '@rollup/plugin-replace';
 export const BUILDS = {
   basic: {
     devOutput: 'basic-subscriptions.max.js',
-    output: () => args.minifiedBasicName || 'basic-subscriptions.js',
+    output: 'basic-subscriptions.js',
     input: './src/basic-main.ts',
   },
   classic: {
     devOutput: 'subscriptions.max.js',
-    output: () => args.minifiedName || 'subscriptions.js',
+    output: 'subscriptions.js',
     input: './src/main.ts',
   },
   gaa: {
     devOutput: 'subscriptions-gaa.max.js',
-    output: () => args.minifiedGaaName || 'subscriptions-gaa.js',
+    output: 'subscriptions-gaa.js',
     input: './src/gaa-main.ts',
   },
   publisher: {
     devOutput: 'publisher.max.js',
-    output: () => args.minifiedPublisherName || 'publisher.js',
+    output: 'publisher.js',
     input: './src/publisher-main.ts',
   },
   publisherEsm: {
     devOutput: 'publisher.max.mjs',
-    output: () =>
-      (args.minifiedPublisherName || 'publisher.js').replace(/\.js$/, '.mjs'),
+    output: 'publisher.mjs',
     input: './src/publisher-esm-main.ts',
     format: 'es',
   },
@@ -59,11 +58,14 @@ export const BUILDS = {
  *   unminified?: boolean,
  *   watch?: boolean,
  *   config?: !Object<string, string>,
+ *   outputName?: string,
+ *   outDir?: string,
+ *   logLevel?: string,
  * }=} options
  * @return {!Object}
  */
 export function createViteBuildConfig(options = {}) {
-  const target = options.target || args.target || 'classic';
+  const target = options.target || 'classic';
   const buildSpec = BUILDS[target];
   if (!buildSpec) {
     throw new Error(
@@ -71,10 +73,7 @@ export function createViteBuildConfig(options = {}) {
     );
   }
 
-  const unminified =
-    options.unminified !== undefined
-      ? options.unminified
-      : Boolean(args.unminified);
+  const unminified = Boolean(options.unminified);
   const config = options.config || resolveConfig();
 
   const replacementValues = Object.entries(config).reduce(
@@ -95,28 +94,44 @@ export function createViteBuildConfig(options = {}) {
   ];
 
   if (!unminified) {
-    // Point sourcemaps to a Swgjs release on GitHub.
+    // Point sourcemaps to a Swgjs release on GitHub and ensure emitted
+    // bundles end with a trailing newline (Rolldown omits one after
+    // `//# sourceMappingURL=`).
     plugins.push({
-      name: 'fix-sourcemaps',
+      name: 'finalize-minified-output',
       apply: 'build',
       writeBundle(outputConfig, bundle) {
         const outputDir = outputConfig.dir || '';
-        const filenames = Object.keys(bundle).filter((filename) =>
-          filename.endsWith('.map')
-        );
-        for (const filename of filenames) {
+        for (const filename of Object.keys(bundle)) {
           const filePath = path.join(outputDir, filename);
-          const sourcemap = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+          if (filename.endsWith('.map')) {
+            const sourcemap = JSON.parse(fs.readFileSync(filePath, 'utf8'));
 
-          // Point to a Swgjs release on GitHub.
-          sourcemap.sourceRoot = `https://raw.githubusercontent.com/subscriptions-project/swg-js/${config.INTERNAL_RUNTIME_VERSION}/`;
+            // Point to a Swgjs release on GitHub.
+            sourcemap.sourceRoot = `https://raw.githubusercontent.com/subscriptions-project/swg-js/${config.INTERNAL_RUNTIME_VERSION}/`;
 
-          // Fix relative paths.
-          sourcemap.sources = sourcemap.sources.map((source) =>
-            source.replace(/^\.\.\/src\//, 'src/')
-          );
+            // Normalize source paths relative to the repo root regardless of outDir depth.
+            const repoRoot = process.cwd();
+            sourcemap.sources = sourcemap.sources.map((source) => {
+              if (
+                !source ||
+                source.startsWith('\0') ||
+                /^[a-z]+:\/\//i.test(source)
+              ) {
+                return source;
+              }
+              return path
+                .relative(repoRoot, path.resolve(outputDir, source))
+                .replace(/\\/g, '/');
+            });
 
-          fs.writeFileSync(filePath, JSON.stringify(sourcemap) + '\n');
+            fs.writeFileSync(filePath, JSON.stringify(sourcemap) + '\n');
+          } else if (filename.endsWith('.js') || filename.endsWith('.mjs')) {
+            const content = fs.readFileSync(filePath, 'utf8');
+            if (!content.endsWith('\n')) {
+              fs.writeFileSync(filePath, content + '\n');
+            }
+          }
         }
       },
     });
@@ -132,7 +147,8 @@ export function createViteBuildConfig(options = {}) {
   }
 
   const isEsm = buildSpec.format === 'es';
-  const outputName = unminified ? buildSpec.devOutput : buildSpec.output();
+  const outputName =
+    options.outputName || (unminified ? buildSpec.devOutput : buildSpec.output);
   const output = isEsm
     ? {
         format: 'es',
@@ -158,6 +174,10 @@ export function createViteBuildConfig(options = {}) {
       output,
     },
   };
+
+  if (options.outDir) {
+    buildConfig.outDir = options.outDir;
+  }
 
   if (!unminified) {
     buildConfig.terserOptions = {
