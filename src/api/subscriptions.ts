@@ -420,13 +420,6 @@ export interface GetEntitlementsParamsInternalDef {
 }
 
 /**
- * Encryption params for GetEntitlements requests.
- */
-export interface GetEntitlementsEncryptionParams {
-  encryptedDocumentKey: string;
-}
-
-/**
  * Metering params for GetEntitlements requests to SwG Client.
  * swg-js constructs objects of this type, but publisher JS won't.
  */
@@ -451,7 +444,6 @@ export interface GetEntitlementsMeteringParamsInternal {
  * swg-js converts objects of this type to GetEntitlementsParamsInternal.
  */
 export interface GetEntitlementsParamsExternalDef {
-  encryption?: GetEntitlementsEncryptionParams;
   metering?: GetEntitlementsMeteringParamsExternal;
   publisherProvidedId?: string;
 }
