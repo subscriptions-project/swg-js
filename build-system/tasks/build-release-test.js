@@ -40,10 +40,13 @@ describe('build-release', () => {
 
   it('builds qual and prod release artifacts with expected layout, config, sourcemaps, and trailing newlines', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swgjs-release-'));
+    // Use a nested non-existent outDir to verify recursive directory creation
+    // (matching `build/release` after `npm run clean`).
+    const releaseOutDir = path.join(tmpDir, 'nested', 'release');
     try {
       const {qualDir, prodDir} = await buildRelease({
         version: '1.0.999',
-        outDir: tmpDir,
+        outDir: releaseOutDir,
       });
 
       const expectedQualFiles = [
@@ -122,6 +125,8 @@ describe('build-release', () => {
         qualMap.sourceRoot,
         'https://raw.githubusercontent.com/subscriptions-project/swg-js/1.0.999-qual/'
       );
+      assert.ok(qualMap.sources.includes('src/main.ts'));
+      assert.ok(qualMap.sources.includes('src/constants.ts'));
 
       const prodMap = JSON.parse(
         fs.readFileSync(path.join(prodDir, 'swg.js.map'), 'utf8')
@@ -130,6 +135,32 @@ describe('build-release', () => {
         prodMap.sourceRoot,
         'https://raw.githubusercontent.com/subscriptions-project/swg-js/1.0.999/'
       );
+      assert.ok(prodMap.sources.includes('src/main.ts'));
+      assert.ok(prodMap.sources.includes('src/constants.ts'));
+
+      // Every emitted sourcemap across both environments must use repo-relative
+      // source paths (no leading `../` or absolute paths).
+      const mapFiles = [
+        ...expectedQualFiles
+          .filter((f) => f.endsWith('.map'))
+          .map((f) => path.join(qualDir, f)),
+        ...expectedProdEntries
+          .filter((f) => f.endsWith('.map'))
+          .map((f) => path.join(prodDir, f)),
+      ];
+      for (const mapPath of mapFiles) {
+        const map = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+        assert.ok(
+          map.sources.length > 0,
+          `Expected non-empty sources in ${path.relative(tmpDir, mapPath)}`
+        );
+        for (const source of map.sources) {
+          assert.ok(
+            !source.startsWith('../') && !path.isAbsolute(source),
+            `Expected repo-relative source path in ${path.relative(tmpDir, mapPath)}, got "${source}"`
+          );
+        }
+      }
     } finally {
       fs.rmSync(tmpDir, {recursive: true, force: true});
     }

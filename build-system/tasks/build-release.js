@@ -15,7 +15,7 @@
  */
 
 import {createViteBuildConfig} from './vite-config.js';
-import {endBuildStep, log, mkdirSync} from './helpers.js';
+import {endBuildStep, log} from './helpers.js';
 import {jsifyCssAsync} from './jsify-css.js';
 import {resolveConfig} from './compile-config.js';
 import {build as viteBuild} from 'vite';
@@ -85,7 +85,7 @@ export async function buildReleaseEnvironment({envName, version, outDir}) {
   const envOutDir = path.join(outDir, envName);
 
   fs.rmSync(envOutDir, {recursive: true, force: true});
-  mkdirSync(envOutDir);
+  fs.mkdirSync(envOutDir, {recursive: true});
 
   log(`Building ${envName} release (${swgVersion}) into ${envOutDir}...`);
 

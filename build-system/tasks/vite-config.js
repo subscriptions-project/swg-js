@@ -110,10 +110,20 @@ export function createViteBuildConfig(options = {}) {
             // Point to a Swgjs release on GitHub.
             sourcemap.sourceRoot = `https://raw.githubusercontent.com/subscriptions-project/swg-js/${config.INTERNAL_RUNTIME_VERSION}/`;
 
-            // Fix relative paths.
-            sourcemap.sources = sourcemap.sources.map((source) =>
-              source.replace(/^\.\.\/src\//, 'src/')
-            );
+            // Normalize source paths relative to the repo root regardless of outDir depth.
+            const repoRoot = process.cwd();
+            sourcemap.sources = sourcemap.sources.map((source) => {
+              if (
+                !source ||
+                source.startsWith('\0') ||
+                /^[a-z]+:\/\//i.test(source)
+              ) {
+                return source;
+              }
+              return path
+                .relative(repoRoot, path.resolve(outputDir, source))
+                .replace(/\\/g, '/');
+            });
 
             fs.writeFileSync(filePath, JSON.stringify(sourcemap) + '\n');
           } else if (filename.endsWith('.js') || filename.endsWith('.mjs')) {
