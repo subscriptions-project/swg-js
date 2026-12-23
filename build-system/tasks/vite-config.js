@@ -24,28 +24,27 @@ import replace from '@rollup/plugin-replace';
 export const BUILDS = {
   basic: {
     devOutput: 'basic-subscriptions.max.js',
-    output: () => args.minifiedBasicName || 'basic-subscriptions.js',
+    output: 'basic-subscriptions.js',
     input: './src/basic-main.ts',
   },
   classic: {
     devOutput: 'subscriptions.max.js',
-    output: () => args.minifiedName || 'subscriptions.js',
+    output: 'subscriptions.js',
     input: './src/main.ts',
   },
   gaa: {
     devOutput: 'subscriptions-gaa.max.js',
-    output: () => args.minifiedGaaName || 'subscriptions-gaa.js',
+    output: 'subscriptions-gaa.js',
     input: './src/gaa-main.ts',
   },
   publisher: {
     devOutput: 'publisher.max.js',
-    output: () => args.minifiedPublisherName || 'publisher.js',
+    output: 'publisher.js',
     input: './src/publisher-main.ts',
   },
   publisherEsm: {
     devOutput: 'publisher.max.mjs',
-    output: () =>
-      (args.minifiedPublisherName || 'publisher.js').replace(/\.js$/, '.mjs'),
+    output: 'publisher.mjs',
     input: './src/publisher-esm-main.ts',
     format: 'es',
   },
@@ -66,7 +65,7 @@ export const BUILDS = {
  * @return {!Object}
  */
 export function createViteBuildConfig(options = {}) {
-  const target = options.target || args.target || 'classic';
+  const target = options.target || 'classic';
   const buildSpec = BUILDS[target];
   if (!buildSpec) {
     throw new Error(
@@ -74,10 +73,7 @@ export function createViteBuildConfig(options = {}) {
     );
   }
 
-  const unminified =
-    options.unminified !== undefined
-      ? options.unminified
-      : Boolean(args.unminified);
+  const unminified = Boolean(options.unminified);
   const config = options.config || resolveConfig();
 
   const replacementValues = Object.entries(config).reduce(
@@ -142,8 +138,7 @@ export function createViteBuildConfig(options = {}) {
 
   const isEsm = buildSpec.format === 'es';
   const outputName =
-    options.outputName ||
-    (unminified ? buildSpec.devOutput : buildSpec.output());
+    options.outputName || (unminified ? buildSpec.devOutput : buildSpec.output);
   const output = isEsm
     ? {
         format: 'es',
