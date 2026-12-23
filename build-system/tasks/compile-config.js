@@ -29,10 +29,20 @@ const EXPERIMENTS = '';
 const overrides = {};
 
 /**
+ * @param {{
+ *   frontend?: string,
+ *   swgVersion?: string,
+ *   frontendCache?: string,
+ *   assets?: string,
+ *   payEnvironment?: string,
+ *   playEnvironment?: string,
+ *   experiments?: string,
+ *   adsServer?: string,
+ * }=} options
  * @return {!Object<string, string>}
  */
-export function resolveConfig() {
-  const swgServerOrigin = args.frontend || FRONTEND;
+export function resolveConfig(options = {}) {
+  const swgServerOrigin = options.frontend || args.frontend || FRONTEND;
 
   console.log(green('Configuration'));
   console.log(green('  --frontend ') + cyan(swgServerOrigin));
@@ -45,13 +55,16 @@ export function resolveConfig() {
 
   const config = {
     'FRONTEND': swgServerOrigin,
-    'INTERNAL_RUNTIME_VERSION': internalRuntimeVersion,
-    'FRONTEND_CACHE': args.frontendCache || FRONTEND_CACHE,
-    'ASSETS': args.assets || ASSETS,
-    'PAY_ENVIRONMENT': args.payEnvironment || PAY_ENVIRONMENT,
-    'PLAY_ENVIRONMENT': args.playEnvironment || PLAY_ENVIRONMENT,
-    'EXPERIMENTS': args.experiments || EXPERIMENTS,
-    'ADS_SERVER': args.adsServer || ADS_SERVER,
+    'INTERNAL_RUNTIME_VERSION': options.swgVersion || internalRuntimeVersion,
+    'FRONTEND_CACHE':
+      options.frontendCache || args.frontendCache || FRONTEND_CACHE,
+    'ASSETS': options.assets || args.assets || ASSETS,
+    'PAY_ENVIRONMENT':
+      options.payEnvironment || args.payEnvironment || PAY_ENVIRONMENT,
+    'PLAY_ENVIRONMENT':
+      options.playEnvironment || args.playEnvironment || PLAY_ENVIRONMENT,
+    'EXPERIMENTS': options.experiments || args.experiments || EXPERIMENTS,
+    'ADS_SERVER': options.adsServer || args.adsServer || ADS_SERVER,
   };
   return Object.assign(config, overrides);
 }
