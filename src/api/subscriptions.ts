@@ -271,6 +271,12 @@ export interface Subscriptions {
     callback?: () => void
   ): void;
 
+  /**
+   * @deprecated Propensity has been removed. Returns a no-op stub for
+   * backwards compatibility.
+   */
+  getPropensityModule(): Promise<DeprecatedPropensityApi>;
+
   getLogger(): Promise<LoggerApi>;
 
   getEventManager(): Promise<ClientEventManagerApi>;
@@ -316,6 +322,18 @@ export interface Subscriptions {
    * Returns the FreeAccess interface for extended access.
    */
   getFreeAccess(): Promise<FreeAccessApi>;
+}
+
+/**
+ * @deprecated Propensity has been removed. All methods are no-ops.
+ */
+export interface DeprecatedPropensityApi {
+  sendEvent(...args: unknown[]): void;
+  sendSubscriptionState(...args: unknown[]): void;
+  getPropensity(...args: unknown[]): Promise<{
+    header: {ok: boolean};
+    body: {error: string};
+  }>;
 }
 
 export enum ShowcaseEvent {
@@ -391,6 +409,10 @@ export interface Config {
    * LoggerApi.
    */
   enableSwgAnalytics?: boolean;
+  /**
+   * @deprecated Propensity has been removed. This option is ignored.
+   */
+  enablePropensity?: boolean;
   publisherProvidedId?: string;
   paySwgVersion?: string;
   gisInterop?: boolean;

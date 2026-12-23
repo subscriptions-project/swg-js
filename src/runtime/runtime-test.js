@@ -178,6 +178,28 @@ describes.realWin('installRuntime', (env) => {
     expect(resolveStub).toHaveBeenCalledTimes(1);
     expect(progress).toBe('1');
   });
+
+  it('exposes deprecated no-op getPropensityModule on public runtime', async () => {
+    installRuntime(win);
+    let subscriptions;
+    dep((api) => {
+      subscriptions = api;
+    });
+    await tick();
+
+    const propensity = await subscriptions.getPropensityModule();
+    expect(self.console.warn).toHaveBeenCalledWith(
+      '[swg.js:getPropensityModule]: This method has been deprecated and is a no-op.'
+    );
+    expect(() => propensity.sendSubscriptionState('unknown')).not.toThrow();
+    expect(() =>
+      propensity.sendEvent({name: 'ad_shown', active: false})
+    ).not.toThrow();
+    await expect(propensity.getPropensity()).resolves.toEqual({
+      header: {ok: false},
+      body: {error: 'Deprecated'},
+    });
+  });
 });
 
 describes.realWin('Runtime', (env) => {
@@ -1028,6 +1050,26 @@ describes.realWin('Runtime', (env) => {
       expect(xhrFetchStub).not.toHaveBeenCalled();
     });
 
+    it('should return deprecated no-op propensity module', async () => {
+      const warnSpy = vi
+        .spyOn(self.console, 'warn')
+        .mockImplementation(() => {});
+
+      const propensity = await runtime.getPropensityModule();
+      expect(configureStub).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[swg.js:getPropensityModule]: This method has been deprecated and is a no-op.'
+      );
+      expect(() => propensity.sendSubscriptionState('unknown')).not.toThrow();
+      expect(() =>
+        propensity.sendEvent({name: 'ad_shown', active: false})
+      ).not.toThrow();
+      await expect(propensity.getPropensity()).resolves.toEqual({
+        header: {ok: false},
+        body: {error: 'Deprecated'},
+      });
+    });
+
     it('should return free access module', async () => {
       const freeAccessApi = await runtime.getFreeAccess();
       expect(configureStub).toHaveBeenCalledTimes(1);
@@ -1131,6 +1173,19 @@ describes.realWin('ConfiguredRuntime', (env) => {
           skipAccountCreationScreen: 1,
         })
     ).toThrow();
+  });
+
+  it('should ignore deprecated enablePropensity in config and warn', () => {
+    const warnSpy = vi.spyOn(self.console, 'warn').mockImplementation(() => {});
+    expect(
+      () =>
+        new ConfiguredRuntime(win, config, null, {
+          enablePropensity: true,
+        })
+    ).not.toThrow();
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[swg.js:configure]: "enablePropensity" has been deprecated and is ignored.'
+    );
   });
 
   it('should allow enableSwgAnalytics to be set in config', () => {
@@ -1537,6 +1592,23 @@ describes.realWin('ConfiguredRuntime', (env) => {
         const mistake = () => runtime.configure({enableSwgAnalytics: 'true'});
         expect(mistake).toThrow(
           'enableSwgAnalytics must be a boolean, type: string'
+        );
+      });
+
+      it('ignores deprecated enablePropensity and warns', () => {
+        const warnSpy = vi
+          .spyOn(self.console, 'warn')
+          .mockImplementation(() => {});
+        expect(() => runtime.configure({enablePropensity: true})).not.toThrow();
+        expect(() =>
+          runtime.configure({enablePropensity: false})
+        ).not.toThrow();
+        expect(() =>
+          runtime.configure({enablePropensity: 'true'})
+        ).not.toThrow();
+        expect(warnSpy).toHaveBeenCalledTimes(3);
+        expect(warnSpy).toHaveBeenCalledWith(
+          '[swg.js:configure]: "enablePropensity" has been deprecated and is ignored.'
         );
       });
 
@@ -2284,6 +2356,25 @@ subscribe() method'
       );
       runtime.eventManager().logEvent(event);
       expect(count).toBe(1);
+    });
+
+    it('should return deprecated no-op propensity module', async () => {
+      const warnSpy = vi
+        .spyOn(self.console, 'warn')
+        .mockImplementation(() => {});
+
+      const propensity = await runtime.getPropensityModule();
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[swg.js:getPropensityModule]: This method has been deprecated and is a no-op.'
+      );
+      expect(() => propensity.sendSubscriptionState('unknown')).not.toThrow();
+      expect(() =>
+        propensity.sendEvent({name: 'ad_shown', active: false})
+      ).not.toThrow();
+      await expect(propensity.getPropensity()).resolves.toEqual({
+        header: {ok: false},
+        body: {error: 'Deprecated'},
+      });
     });
 
     it('should create a working logger', async () => {

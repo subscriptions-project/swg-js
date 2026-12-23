@@ -81,6 +81,7 @@ import type {
   ButtonOptions,
   ClientTheme,
   Config,
+  DeprecatedPropensityApi,
   LinkSubscriptionRequest,
   LinkSubscriptionResult,
   LinkSubscriptionsRequest,
@@ -113,6 +114,20 @@ import type {SubscribeResponse} from '../api/subscribe-response';
 
 const RUNTIME_PROP = 'SWG';
 const RUNTIME_LEGACY_PROP = 'SUBSCRIPTIONS'; // MIGRATE
+
+const DEPRECATED_PROPENSITY_MODULE: DeprecatedPropensityApi = {
+  sendSubscriptionState() {},
+  sendEvent() {},
+  getPropensity: () =>
+    Promise.resolve({header: {ok: false}, body: {error: 'Deprecated'}}),
+};
+
+function getDeprecatedPropensityModule(): Promise<DeprecatedPropensityApi> {
+  warn(
+    '[swg.js:getPropensityModule]: This method has been deprecated and is a no-op.'
+  );
+  return Promise.resolve(DEPRECATED_PROPENSITY_MODULE);
+}
 
 /**
  * Reference to the runtime, for testing.
@@ -529,6 +544,10 @@ export class Runtime implements SubscriptionsInterface {
     this.buttonApi_.attach(button, optionsOrCallback, callback);
   }
 
+  getPropensityModule(): Promise<DeprecatedPropensityApi> {
+    return getDeprecatedPropensityModule();
+  }
+
   async getLogger(): Promise<LoggerApi> {
     const runtime = await this.configured_(true);
     return runtime.getLogger();
@@ -885,6 +904,11 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
               'enableSwgAnalytics must be a boolean, type: ' + typeof value;
           }
           break;
+        case 'enablePropensity':
+          warn(
+            '[swg.js:configure]: "enablePropensity" has been deprecated and is ignored.'
+          );
+          break;
         case 'skipAccountCreationScreen':
           if (!isBoolean(value)) {
             error =
@@ -1223,6 +1247,10 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     return Promise.resolve(this.eventManager_);
   }
 
+  getPropensityModule(): Promise<DeprecatedPropensityApi> {
+    return getDeprecatedPropensityModule();
+  }
+
   getLogger(): Promise<Logger> {
     return Promise.resolve(this.logger_);
   }
@@ -1357,6 +1385,7 @@ function createPublicRuntime(runtime: Runtime): SubscriptionsInterface {
     createButton: runtime.createButton.bind(runtime),
     attachButton: runtime.attachButton.bind(runtime),
     attachSmartButton: runtime.attachSmartButton.bind(runtime),
+    getPropensityModule: runtime.getPropensityModule.bind(runtime),
     getLogger: runtime.getLogger.bind(runtime),
     getEventManager: runtime.getEventManager.bind(runtime),
     setShowcaseEntitlement: runtime.setShowcaseEntitlement.bind(runtime),
