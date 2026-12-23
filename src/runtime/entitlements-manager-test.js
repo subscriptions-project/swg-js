@@ -85,7 +85,6 @@ describes.realWin('EntitlementsManager', (env) => {
   let config;
   let setReadyToPaySpy;
   let deps;
-  let encryptedDocumentKey;
   let dialogManager;
   let eventManager;
   let defaultGoogleMeteringEncodedParams;
@@ -152,9 +151,6 @@ describes.realWin('EntitlementsManager', (env) => {
     vi.mocked(ctaUtils.getVisitFrequency).mockReturnValue(
       'VISIT_FREQUENCY_NEW'
     );
-    encryptedDocumentKey =
-      '{"accessRequirements": ' +
-      '["norcal.com:premium"], "key":"aBcDef781-2-4/sjfdi"}';
 
     consoleWarnSpy = vi
       .spyOn(self.console, 'warn')
@@ -385,16 +381,12 @@ describes.realWin('EntitlementsManager', (env) => {
       win.location.hash = `#swg.debug=1&swg.deventitlement=${scenario}`;
       stubNoResponse();
 
-      await manager.getEntitlements({
-        encryption: {encryptedDocumentKey},
-      });
+      await manager.getEntitlements();
 
       expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectGet(
         'https://news.google.com/swg/_/api/v1/publication/pub1/article?devEnt=' +
           encodeURIComponent(scenario) +
-          '&crypt=' +
-          encodeURIComponent(encryptedDocumentKey) +
           '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
       );
       expectGetSwgUserTokenCalled();
@@ -415,40 +407,6 @@ describes.realWin('EntitlementsManager', (env) => {
       expectGetSwgUserTokenCalled();
     });
 
-    it('should accept encrypted document key', async () => {
-      stubNoResponse();
-      const logSwgEventSpy = vi
-        .spyOn(eventManager, 'logSwgEvent')
-        .mockReturnValue(null);
-
-      const ents = await manager.getEntitlements({
-        encryption: {encryptedDocumentKey},
-      });
-      expect(ents.service).toBe('subscribe.google.com');
-      expect(ents.raw).toBe('');
-      expect(ents.entitlements).toEqual([]);
-      expect(ents.product_).toBe('pub1:label1');
-      expect(ents.enablesThis()).toBe(false);
-      expect(fetcherSpy).toHaveBeenCalledTimes(1);
-      expectGet(
-        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-          encodeURIComponent(encryptedDocumentKey) +
-          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
-      );
-      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
-      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
-        1,
-        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
-        false
-      );
-      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
-        2,
-        AnalyticsEvent.EVENT_NO_ENTITLEMENTS,
-        false
-      );
-      expectGetSwgUserTokenCalled();
-    });
-
     it('should accept swgUserToken from local storage', async () => {
       stubNoResponse();
       storageValues[StorageKeys.USER_TOKEN] = 'abc';
@@ -457,13 +415,7 @@ describes.realWin('EntitlementsManager', (env) => {
         .mockReturnValue(null);
 
       // getEntitlements params do not include swgUserToken
-      const ents = await manager.getEntitlements({
-        encryption: {
-          encryptedDocumentKey:
-            '{"accessRequirements": ' +
-            '["norcal.com:premium"], "key":"aBcDef781-2-4/sjfdi"}',
-        },
-      });
+      const ents = await manager.getEntitlements();
       expect(ents.service).toBe('subscribe.google.com');
       expect(ents.raw).toBe('');
       expect(ents.entitlements).toEqual([]);
@@ -471,9 +423,7 @@ describes.realWin('EntitlementsManager', (env) => {
       expect(ents.enablesThis()).toBe(false);
       expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectGet(
-        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-          encodeURIComponent(encryptedDocumentKey) +
-          '&sut=' +
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?sut=' +
           encodeURIComponent('abc') +
           '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
       );
@@ -489,60 +439,6 @@ describes.realWin('EntitlementsManager', (env) => {
         false
       );
       expectGetSwgUserTokenCalled();
-    });
-
-    it('should handle present decrypted document key', async () => {
-      const jwtDecodeSpy = vi
-        .spyOn(manager.jwtHelper_, 'decode')
-        .mockReturnValueOnce({
-          entitlements: {
-            products: ['pub1:label1'],
-            subscriptionToken: 'token1',
-          },
-        })
-        .mockReturnValueOnce({
-          metering: {
-            ownerId: 'scenic-2017.appspot.com',
-            action: 'READ',
-            clientUserAttribute: 'standard_registered_user',
-          },
-        });
-      fetcherSpy.mockResolvedValueOnce(
-        createFetchResponse({
-          entitlements: {
-            signedEntitlements: 'SIGNED_DATA',
-            decryptedDocumentKey: 'ddk1',
-          },
-        })
-      );
-      const logSwgEventSpy = vi
-        .spyOn(eventManager, 'logSwgEvent')
-        .mockReturnValue(null);
-
-      const ents = await manager.getEntitlements(encryptedDocumentKey);
-      expect(ents.decryptedDocumentKey).toBe('ddk1');
-      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
-      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
-      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
-      expect(fetcherSpy).toHaveBeenCalledTimes(1);
-      expectGet(
-        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-          encodeURIComponent(encryptedDocumentKey) +
-          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
-      );
-      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
-      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
-        1,
-        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
-        false
-      );
-      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
-        2,
-        AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
-        false,
-        getEventParams(true)
-      );
-      expectGetSwgUserTokenCalled(2);
     });
 
     it('should handle and store swgUserToken if it exists in the response with JWT entitlements', async () => {
@@ -565,7 +461,6 @@ describes.realWin('EntitlementsManager', (env) => {
         createFetchResponse({
           entitlements: {
             signedEntitlements: 'SIGNED_DATA',
-            decryptedDocumentKey: 'ddk1',
             swgUserToken: 'abc',
           },
         })
@@ -574,16 +469,13 @@ describes.realWin('EntitlementsManager', (env) => {
         .spyOn(eventManager, 'logSwgEvent')
         .mockReturnValue(null);
 
-      const ents = await manager.getEntitlements(encryptedDocumentKey);
-      expect(ents.decryptedDocumentKey).toBe('ddk1');
+      await manager.getEntitlements();
       expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
       expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
       expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
       expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectGet(
-        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-          encodeURIComponent(encryptedDocumentKey) +
-          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
       );
       expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
       expect(logSwgEventSpy).toHaveBeenNthCalledWith(
@@ -679,59 +571,6 @@ describes.realWin('EntitlementsManager', (env) => {
         'abc',
         true
       );
-    });
-
-    it('should handle missing decrypted document key', async () => {
-      const jwtDecodeSpy = vi
-        .spyOn(manager.jwtHelper_, 'decode')
-        .mockReturnValueOnce({
-          entitlements: {
-            products: ['pub1:label1'],
-            subscriptionToken: 'token1',
-          },
-        })
-        .mockReturnValueOnce({
-          metering: {
-            ownerId: 'scenic-2017.appspot.com',
-            action: 'READ',
-            clientUserAttribute: 'standard_registered_user',
-          },
-        });
-      fetcherSpy.mockResolvedValueOnce(
-        createFetchResponse({
-          entitlements: {
-            signedEntitlements: 'SIGNED_DATA',
-          },
-        })
-      );
-      const logSwgEventSpy = vi
-        .spyOn(eventManager, 'logSwgEvent')
-        .mockReturnValue(null);
-
-      const ents = await manager.getEntitlements(encryptedDocumentKey);
-      expect(ents.decryptedDocumentKey).toBeNull();
-      expect(jwtDecodeSpy).toHaveBeenCalledTimes(2);
-      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(1, 'SIGNED_DATA');
-      expect(jwtDecodeSpy).toHaveBeenNthCalledWith(2, 'token1');
-      expect(fetcherSpy).toHaveBeenCalledTimes(1);
-      expectGet(
-        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=' +
-          encodeURIComponent(encryptedDocumentKey) +
-          '&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
-      );
-      expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
-      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
-        1,
-        AnalyticsEvent.ACTION_GET_ENTITLEMENTS,
-        false
-      );
-      expect(logSwgEventSpy).toHaveBeenNthCalledWith(
-        2,
-        AnalyticsEvent.EVENT_UNLOCKED_BY_SUBSCRIPTION,
-        false,
-        getEventParams(true)
-      );
-      expectGetSwgUserTokenCalled(2);
     });
 
     it('should fetch non-empty response', async () => {
@@ -1706,19 +1545,6 @@ describes.realWin('EntitlementsManager', (env) => {
       expect(fetcherSpy).toHaveBeenCalledTimes(1);
       expectGet(
         'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
-      );
-      expectGetSwgUserTokenCalled();
-    });
-
-    it('should warn users about deprecated param', async () => {
-      stubNoResponse();
-      await manager.getEntitlements('deprecated');
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
-        '[swg.js:getEntitlements]: If present, the first param of getEntitlements() should be an object of type GetEntitlementsParamsExternalDef.'
-      );
-      expect(fetcherSpy).toHaveBeenCalledTimes(1);
-      expectGet(
-        'https://news.google.com/swg/_/api/v1/publication/pub1/article?crypt=deprecated&locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
       );
       expectGetSwgUserTokenCalled();
     });
@@ -3195,15 +3021,6 @@ describes.realWin('EntitlementsManager', (env) => {
         '1600389016959',
         false
       );
-    });
-
-    it('should not warn on legacy string param before deprecation timestamp', async () => {
-      vi.spyOn(Date, 'now').mockReturnValue(1600289016959);
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      stubNoResponse();
-
-      await manager.getEntitlements('legacy-key');
-      expect(warnSpy).not.toHaveBeenCalled();
     });
   });
 

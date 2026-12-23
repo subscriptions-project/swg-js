@@ -50,8 +50,7 @@ export class Entitlements {
       entitlements: Entitlements,
       callback?: (() => void) | null
     ) => void,
-    isReadyToPay: boolean | null = false,
-    readonly decryptedDocumentKey: string | null = null
+    isReadyToPay: boolean | null = false
   ) {
     // Simplify to boolean.
     this.isReadyToPay = !!isReadyToPay;
@@ -65,8 +64,7 @@ export class Entitlements {
       this.product_,
       this.ackHandler_,
       this.consumeHandler_,
-      this.isReadyToPay,
-      this.decryptedDocumentKey
+      this.isReadyToPay
     );
   }
 
