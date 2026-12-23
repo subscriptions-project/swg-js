@@ -713,14 +713,12 @@ describes.realWin('AnalyticsService', (env) => {
     it('should not log publisher events by default', () => {
       testOriginator(EventOriginator.SWG_CLIENT, true);
       testOriginator(EventOriginator.SWG_SERVER, true);
-      testOriginator(EventOriginator.PROPENSITY_CLIENT, false);
       testOriginator(EventOriginator.PUBLISHER_CLIENT, false);
     });
 
     it('should log publisher events if configured', () => {
       runtime.configure({enableSwgAnalytics: true});
       testOriginator(EventOriginator.SWG_CLIENT, true);
-      testOriginator(EventOriginator.PROPENSITY_CLIENT, true);
       testOriginator(EventOriginator.PUBLISHER_CLIENT, true);
 
       // Should still not log showcase events

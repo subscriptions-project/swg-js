@@ -31,27 +31,6 @@ const PublisherEventToAnalyticsEvent: {[key in Event]: AnalyticsEvent} = {
   [Event.EVENT_CUSTOM]: AnalyticsEvent.EVENT_CUSTOM,
 };
 
-const AnalyticsEventToPublisherEvent: {[key in AnalyticsEvent]?: Event | null} =
-  {
-    [AnalyticsEvent.UNKNOWN]: null,
-    [AnalyticsEvent.IMPRESSION_PAYWALL]: Event.IMPRESSION_PAYWALL,
-    [AnalyticsEvent.IMPRESSION_AD]: Event.IMPRESSION_AD,
-    [AnalyticsEvent.IMPRESSION_OFFERS]: Event.IMPRESSION_OFFERS,
-    [AnalyticsEvent.IMPRESSION_SUBSCRIBE_BUTTON]: null,
-    [AnalyticsEvent.IMPRESSION_SMARTBOX]: null,
-    [AnalyticsEvent.ACTION_SUBSCRIBE]: null,
-    [AnalyticsEvent.ACTION_PAYMENT_COMPLETE]: Event.ACTION_PAYMENT_COMPLETED,
-    [AnalyticsEvent.ACTION_ACCOUNT_CREATED]: null,
-    [AnalyticsEvent.ACTION_ACCOUNT_ACKNOWLEDGED]: null,
-    [AnalyticsEvent.ACTION_SUBSCRIPTIONS_LANDING_PAGE]:
-      Event.ACTION_SUBSCRIPTIONS_LANDING_PAGE,
-    [AnalyticsEvent.ACTION_PAYMENT_FLOW_STARTED]:
-      Event.ACTION_PAYMENT_FLOW_STARTED,
-    [AnalyticsEvent.ACTION_OFFER_SELECTED]: Event.ACTION_OFFER_SELECTED,
-    [AnalyticsEvent.EVENT_PAYMENT_FAILED]: null,
-    [AnalyticsEvent.EVENT_CUSTOM]: Event.EVENT_CUSTOM,
-  };
-
 const ShowcaseEvents: {[key in ShowcaseEvent]: AnalyticsEvent[]} = {
   // Events related to content being potentially unlockable
   [ShowcaseEvent.EVENT_SHOWCASE_METER_OFFERED]: [
@@ -254,23 +233,12 @@ export const ContributionSpecificAnalyticsEventToGoogleAnalyticsEvent: {
 };
 
 /**
- * Converts a propensity event enum into an analytics event enum.
+ * Converts a publisher event enum into an analytics event enum.
  */
 export function publisherEventToAnalyticsEvent(
-  propensityEvent: Event
+  publisherEvent: Event
 ): AnalyticsEvent {
-  return PublisherEventToAnalyticsEvent[propensityEvent];
-}
-
-/**
- * Converts an analytics event enum into a propensity event enum.
- */
-export function analyticsEventToPublisherEvent(
-  analyticsEvent: AnalyticsEvent | null
-): Event | null {
-  return (
-    (analyticsEvent && AnalyticsEventToPublisherEvent[analyticsEvent]) || null
-  );
+  return PublisherEventToAnalyticsEvent[publisherEvent];
 }
 
 /**

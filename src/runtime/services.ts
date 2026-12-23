@@ -15,7 +15,6 @@
  */
 
 import {
-  ADS_SERVER,
   FRONTEND,
   FRONTEND_CACHE,
   INTERNAL_RUNTIME_VERSION,
@@ -138,14 +137,6 @@ export function serviceUrl(url: string): string {
   }
 
   return `${getSwgMode().frontEnd}/swg/_/api/v1` + url;
-}
-
-/**
- * @param url Relative URL, e.g. "/service1".
- * @return The complete URL.
- */
-export function adsUrl(url: string): string {
-  return ADS_SERVER + url;
 }
 
 /**

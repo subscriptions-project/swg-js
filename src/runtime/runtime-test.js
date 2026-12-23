@@ -58,7 +58,6 @@ import {PageConfig} from '../model/page-config';
 import {PageConfigResolver} from '../model/page-config-resolver';
 import {PayClient} from './pay-client';
 import {PayStartFlow} from './pay-flow';
-import {Propensity} from './propensity';
 import {SubscribeResponse} from '../api/subscribe-response';
 import {SubscriptionLinkingFlow} from './subscription-linking-flow';
 import {WaitForSubscriptionLookupApi} from './wait-for-subscription-lookup-api';
@@ -312,14 +311,6 @@ describes.realWin('Runtime', (env) => {
 
       const cr = await runtime.configured_(true);
       expect(cr.config().windowOpenMode).toBe('redirect');
-    });
-
-    it('should not return Propensity module when config not available', async () => {
-      configPromise = Promise.reject('config not available');
-
-      await expect(runtime.getPropensityModule()).rejects.toBe(
-        'config not available'
-      );
     });
 
     it('should return a working logger', async () => {
@@ -1037,23 +1028,6 @@ describes.realWin('Runtime', (env) => {
       expect(xhrFetchStub).not.toHaveBeenCalled();
     });
 
-    it('should return propensity module', async () => {
-      const propensity = new Propensity(
-        win,
-        configuredRuntime,
-        new XhrFetcher(env.win)
-      );
-      const getPropensityModuleSpy = vi
-        .spyOn(configuredRuntime, 'getPropensityModule')
-        .mockReturnValue(propensity);
-
-      const propensityModule = await runtime.getPropensityModule();
-      expect(configureStub).toHaveBeenCalledTimes(1);
-      expect(configureStub).toHaveBeenCalledWith(true);
-      expect(getPropensityModuleSpy).toHaveBeenCalledTimes(1);
-      expect(propensityModule).toBe(propensity);
-    });
-
     it('should return free access module', async () => {
       const freeAccessApi = await runtime.getFreeAccess();
       expect(configureStub).toHaveBeenCalledTimes(1);
@@ -1155,24 +1129,6 @@ describes.realWin('ConfiguredRuntime', (env) => {
       () =>
         new ConfiguredRuntime(win, config, null, {
           skipAccountCreationScreen: 1,
-        })
-    ).toThrow();
-  });
-
-  it('should allow enablePropensity to be set in config', () => {
-    expect(
-      () =>
-        new ConfiguredRuntime(win, config, null, {
-          enablePropensity: true,
-        })
-    ).not.toThrow();
-  });
-
-  it('should throw if enablePropensity set but not boolean', () => {
-    expect(
-      () =>
-        new ConfiguredRuntime(win, config, null, {
-          enablePropensity: 1,
         })
     ).toThrow();
   });
@@ -1581,13 +1537,6 @@ describes.realWin('ConfiguredRuntime', (env) => {
         const mistake = () => runtime.configure({enableSwgAnalytics: 'true'});
         expect(mistake).toThrow(
           'enableSwgAnalytics must be a boolean, type: string'
-        );
-      });
-
-      it('throws on unknown enablePropensity value', () => {
-        const mistake = () => runtime.configure({enablePropensity: 'true'});
-        expect(mistake).toThrow(
-          'enablePropensity must be a boolean, type: string'
         );
       });
 
@@ -2310,44 +2259,6 @@ subscribe() method'
       runtime.attachButton(button, options, callback);
       expect(stub).toHaveBeenCalledTimes(1);
       expect(stub).toHaveBeenCalledWith(button, options, callback);
-    });
-
-    it('should invoke propensity APIs', async () => {
-      const propensityResponse = {
-        header: {ok: true},
-        body: {result: 42},
-      };
-      const sendSubscriptionStateStub = vi
-        .spyOn(Propensity.prototype, 'sendSubscriptionState')
-        .mockImplementation(() => {});
-      const eventStub = vi
-        .spyOn(Propensity.prototype, 'sendEvent')
-        .mockImplementation(() => {});
-      const getPropensityStub = vi
-        .spyOn(Propensity.prototype, 'getPropensity')
-        .mockImplementation(() => Promise.resolve(propensityResponse));
-
-      const propensity = await runtime.getPropensityModule();
-      expect(propensity).not.toBeNull();
-      propensity.sendSubscriptionState('unknown');
-      const event = {
-        name: 'ad_shown',
-        active: false,
-        data: {
-          campaign: 'fall',
-        },
-      };
-      propensity.sendEvent(event);
-      expect(sendSubscriptionStateStub).toHaveBeenCalledWith('unknown');
-      expect(eventStub).toHaveBeenCalledWith(event);
-
-      const score = await propensity.getPropensity();
-      expect(score).not.toBeNull();
-      expect(score.header).not.toBeNull();
-      expect(score.header.ok).toBe(true);
-      expect(score.body).not.toBeNull();
-      expect(score.body.result).toBe(42);
-      expect(getPropensityStub).toHaveBeenCalledTimes(1);
     });
 
     it('should return events manager', () => {
