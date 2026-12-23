@@ -436,22 +436,19 @@ describes.realWin('Runtime', (env) => {
       expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('should delegate "getEntitlements" with encryptedDocumentKey', async () => {
+    it('should delegate "getEntitlements" with params', async () => {
       const ents = {};
-      const encryptedDocumentKey =
-        '{"accessRequirements": ' +
-        '["norcal.com:premium"], "key":"aBcDef781-2-4/sjfdi"}';
+      const params = {publisherProvidedId: 'ppid'};
       const getEntitlementsSpy = vi
         .spyOn(configuredRuntime, 'getEntitlements')
         .mockResolvedValue(ents);
 
-      const value = await runtime.getEntitlements({
-        encryption: {encryptedDocumentKey},
-      });
+      const value = await runtime.getEntitlements(params);
       expect(value).toBe(ents);
       expect(configureStub).toHaveBeenCalledTimes(1);
       expect(configureStub).toHaveBeenCalledWith(true);
       expect(getEntitlementsSpy).toHaveBeenCalledTimes(1);
+      expect(getEntitlementsSpy).toHaveBeenCalledWith(params);
     });
 
     it('should delegate "reset"', async () => {
