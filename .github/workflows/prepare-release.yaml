@@ -3,10 +3,6 @@ name: Prepare Release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Optional version override (defaults to incrementing the latest release tag)'
-        required: false
-        type: string
       draft:
         description: 'Create as a draft pre-release'
         required: false
@@ -26,6 +22,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
+      attestations: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,11 +33,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Prepare GitHub pre-release
+      - name: Install the right version of Nodejs
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: 'package.json'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Determine release version and changelog
+        id: release-meta
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_OVERRIDE: ${{ inputs.version }}
-          DRAFT: ${{ inputs.draft }}
         run: |
           set -euo pipefail
 
@@ -51,21 +56,13 @@ jobs:
           fi
 
           # Determine the next version by incrementing the final numeric segment.
-          if [[ -n "$VERSION_OVERRIDE" ]]; then
-            if [[ "$VERSION_OVERRIDE" == -* || "$VERSION_OVERRIDE" =~ [[:space:]] ]]; then
-              echo "::error::Invalid version override: $VERSION_OVERRIDE" >&2
-              exit 1
-            fi
-            version="$VERSION_OVERRIDE"
-          else
-            prefix="${latest_tag%.*}"
-            last="${latest_tag##*.}"
-            if [[ "$latest_tag" != *.* ]] || ! [[ "$last" =~ ^[0-9]+$ ]]; then
-              echo "::error::Unexpected latest tag format: $latest_tag" >&2
-              exit 1
-            fi
-            version="${prefix}.$((10#$last + 1))"
+          prefix="${latest_tag%.*}"
+          last="${latest_tag##*.}"
+          if [[ "$latest_tag" != *.* ]] || ! [[ "$last" =~ ^[0-9]+$ ]]; then
+            echo "::error::Unexpected latest tag format: $latest_tag" >&2
+            exit 1
           fi
+          version="${prefix}.$((10#$last + 1))"
 
           # Pin both the changelog range and release target to the checked-out HEAD.
           target_sha="$(git rev-parse HEAD)"
@@ -77,14 +74,57 @@ jobs:
             exit 1
           fi
 
-          changelog="$(printf '## Version: %s\n\n## Previous release: [%s](https://github.com/%s/releases/tag/%s)\n\n%s' \
-            "$version" "$latest_tag" "$GITHUB_REPOSITORY" "$latest_tag" "$commits")"
+          mkdir -p build/release
+          printf '## Version: %s\n\n## Previous release: [%s](https://github.com/%s/releases/tag/%s)\n\n%s\n' \
+            "$version" "$latest_tag" "$GITHUB_REPOSITORY" "$latest_tag" "$commits" > build/release/CHANGELOG.md
+
+          {
+            echo "version=${version}"
+            echo "target_sha=${target_sha}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and package qual and prod release bundles
+        env:
+          VERSION: ${{ steps.release-meta.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          npm run build:release -- "--swgVersion=${VERSION}" --outDir=build/release
+
+          # Package deterministic archives for qual and prod.
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+            -cf - -C build/release/qual . | gzip -n > "build/release/swg-js-${VERSION}-qual.tar.gz"
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+            -cf - -C build/release/prod . | gzip -n > "build/release/swg-js-${VERSION}-prod.tar.gz"
+
+          (
+            cd build/release
+            sha256sum \
+              "swg-js-${VERSION}-qual.tar.gz" \
+              "swg-js-${VERSION}-prod.tar.gz" > SHA256SUMS.txt
+          )
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            build/release/swg-js-*-qual.tar.gz
+            build/release/swg-js-*-prod.tar.gz
+
+      - name: Create GitHub pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.release-meta.outputs.version }}
+          TARGET_SHA: ${{ steps.release-meta.outputs.target_sha }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          set -euo pipefail
 
           create_args=(
             --repo "$GITHUB_REPOSITORY"
-            --target "$target_sha"
-            --title "SwG Release ${version}"
-            --notes "$changelog"
+            --target "$TARGET_SHA"
+            --title "SwG Release ${VERSION}"
+            --notes-file build/release/CHANGELOG.md
             --prerelease
           )
           status="Pre-release"
@@ -93,8 +133,20 @@ jobs:
             status="Draft pre-release"
           fi
 
-          release_url="$(gh release create "${create_args[@]}" -- "$version")"
-          echo "Created ${status} ${version}: ${release_url}"
+          release_url="$(gh release create "${create_args[@]}" -- \
+            "$VERSION" \
+            "build/release/swg-js-${VERSION}-qual.tar.gz" \
+            "build/release/swg-js-${VERSION}-prod.tar.gz" \
+            "build/release/SHA256SUMS.txt")"
+          echo "Created ${status} ${VERSION}: ${release_url}"
 
-          printf '## SwG Release `%s`\n\n- **Tag:** `%s`\n- **Status:** %s\n- **GitHub Release:** [SwG Release %s](%s)\n\n---\n\n%s\n' \
-            "$version" "$version" "$status" "$version" "$release_url" "$changelog" >> "$GITHUB_STEP_SUMMARY"
+          {
+            printf '## SwG Release `%s`\n\n' "$VERSION"
+            printf -- '- **Tag:** `%s`\n' "$VERSION"
+            printf -- '- **Status:** %s\n' "$status"
+            printf -- '- **GitHub Release:** [SwG Release %s](%s)\n\n' "$VERSION" "$release_url"
+            printf '### Release Assets\n\n```\n'
+            cat build/release/SHA256SUMS.txt
+            printf '```\n\n---\n\n'
+            cat build/release/CHANGELOG.md
+          } >> "$GITHUB_STEP_SUMMARY"

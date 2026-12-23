@@ -28,6 +28,7 @@
     "check-rules": "node build-system/tasks/check-rules.js",
     "check": "npm run lint && npm run check-rules",
     "build": "node build-system/tasks/build.js",
+    "build:release": "node build-system/tasks/build-release.js",
     "watch": "node build-system/tasks/build.js --watch",
     "serve": "node build-system/tasks/serve.js",
     "clean": "node build-system/tasks/clean.js",

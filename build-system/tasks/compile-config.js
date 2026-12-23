@@ -15,8 +15,12 @@
  */
 
 import {cyan, green, red} from './helpers.js';
-import {VERSION as internalRuntimeVersion} from './internal-version.js';
 import args from './args.js';
+import fs from 'node:fs';
+
+const packageVersion = JSON.parse(
+  fs.readFileSync('package.json', 'utf8')
+).version;
 
 const ASSETS = '/assets';
 const FRONTEND = 'https://news.google.com';
@@ -26,13 +30,21 @@ const PLAY_ENVIRONMENT = 'STAGING';
 const ADS_SERVER = 'https://pubads.g.doubleclick.net';
 const EXPERIMENTS = '';
 
-const overrides = {};
-
 /**
+ * @param {{
+ *   frontend?: string,
+ *   swgVersion?: string,
+ *   frontendCache?: string,
+ *   assets?: string,
+ *   payEnvironment?: string,
+ *   playEnvironment?: string,
+ *   experiments?: string,
+ *   adsServer?: string,
+ * }=} options
  * @return {!Object<string, string>}
  */
-export function resolveConfig() {
-  const swgServerOrigin = args.frontend || FRONTEND;
+export function resolveConfig(options = {}) {
+  const swgServerOrigin = options.frontend || args.frontend || FRONTEND;
 
   console.log(green('Configuration'));
   console.log(green('  --frontend ') + cyan(swgServerOrigin));
@@ -43,24 +55,15 @@ export function resolveConfig() {
     throw new Error('Frontend URL (--frontend) is invalid');
   }
 
-  const config = {
+  return {
     'FRONTEND': swgServerOrigin,
-    'INTERNAL_RUNTIME_VERSION': internalRuntimeVersion,
-    'FRONTEND_CACHE': args.frontendCache || FRONTEND_CACHE,
-    'ASSETS': args.assets || ASSETS,
-    'PAY_ENVIRONMENT': args.payEnvironment || PAY_ENVIRONMENT,
-    'PLAY_ENVIRONMENT': args.playEnvironment || PLAY_ENVIRONMENT,
-    'EXPERIMENTS': args.experiments || EXPERIMENTS,
-    'ADS_SERVER': args.adsServer || ADS_SERVER,
+    'INTERNAL_RUNTIME_VERSION':
+      options.swgVersion || `${packageVersion}-${Date.now()}`,
+    'FRONTEND_CACHE': options.frontendCache || FRONTEND_CACHE,
+    'ASSETS': options.assets || ASSETS,
+    'PAY_ENVIRONMENT': options.payEnvironment || PAY_ENVIRONMENT,
+    'PLAY_ENVIRONMENT': options.playEnvironment || PLAY_ENVIRONMENT,
+    'EXPERIMENTS': options.experiments || EXPERIMENTS,
+    'ADS_SERVER': options.adsServer || ADS_SERVER,
   };
-  return Object.assign(config, overrides);
-}
-
-/**
- * @param {!Object<string, string>} config
- */
-export function overrideConfig(config) {
-  for (const k in config) {
-    overrides[k] = config[k];
-  }
 }

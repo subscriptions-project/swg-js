@@ -56,7 +56,7 @@ export async function build(options = {}) {
         });
         await viteBuild(viteConfig);
         const output = minified
-          ? BUILDS[target].output()
+          ? BUILDS[target].output
           : BUILDS[target].devOutput;
         endBuildStep('Compiled', output, startTime);
       })
@@ -73,7 +73,7 @@ export async function build(options = {}) {
         config,
       });
       const output = minified
-        ? BUILDS[target].output()
+        ? BUILDS[target].output
         : BUILDS[target].devOutput;
 
       const watcher = await viteBuild(viteConfig);
