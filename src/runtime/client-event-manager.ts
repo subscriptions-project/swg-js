@@ -71,10 +71,7 @@ function validateEvent(event: ClientEvent) {
 
 export class ClientEventManager implements ClientEventManagerApi {
   static isPublisherEvent(event: ClientEvent): boolean {
-    return (
-      event.eventOriginator === EventOriginator.PROPENSITY_CLIENT ||
-      event.eventOriginator === EventOriginator.PUBLISHER_CLIENT
-    );
+    return event.eventOriginator === EventOriginator.PUBLISHER_CLIENT;
   }
 
   private listeners_: ((

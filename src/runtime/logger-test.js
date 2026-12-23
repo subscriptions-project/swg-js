@@ -17,63 +17,27 @@ import {AnalyticsEvent, EventOriginator} from '../proto/api_messages';
 import {ClientEventManager} from './client-event-manager';
 import {Event, SubscriptionState} from '../api/logger-api';
 import {Logger} from './logger';
-import {PageConfig} from '../model/page-config';
-import {Propensity} from './propensity';
-import {PropensityServer} from './propensity-server';
-import {XhrFetcher} from './fetcher';
 
-describes.realWin('Logger', (env) => {
-  let win;
-  let pageConfig;
+describes.realWin('Logger', () => {
   let logger;
   let eventManager;
-  let propensityServerListener;
-  let fakeDeps;
-  let fetcher;
-  const config = {};
+  let receivedEvent;
 
   beforeEach(() => {
-    win = env.win;
-    pageConfig = new PageConfig('pub1', true);
     eventManager = new ClientEventManager(Promise.resolve());
-    fetcher = new XhrFetcher(win);
-
-    // We aren't testing event manager - this suppresses the promises.
-    vi.spyOn(eventManager, 'registerEventListener').mockImplementation(
-      (listener) => (propensityServerListener = listener)
-    );
+    receivedEvent = null;
     vi.spyOn(eventManager, 'logEvent').mockImplementation((event) => {
-      propensityServerListener(event);
+      receivedEvent = event;
     });
 
-    config.enablePropensity = true;
-
-    fakeDeps = {
+    logger = new Logger({
       eventManager: () => eventManager,
-      pageConfig: () => pageConfig,
-      config: () => config,
-    };
-    logger = new Logger(fakeDeps);
-
-    // This ensures propensity server is listening.
-    new Propensity(win, fakeDeps, fetcher);
+    });
   });
 
   describe('subscription state', () => {
     describe('validation', () => {
       const productsOrSkus = {'product': 'basic-monthly'};
-
-      let receivedEvent;
-
-      beforeEach(() => {
-        vi.spyOn(
-          PropensityServer.prototype,
-          'sendSubscriptionState'
-        ).mockImplementation(() => {});
-
-        receivedEvent = null;
-        propensityServerListener = (event) => (receivedEvent = event);
-      });
 
       it('subscription state is validated', () => {
         expect(() => {
@@ -117,56 +81,38 @@ describes.realWin('Logger', (env) => {
         ];
         for (const subscriptionState of subscriptionStates) {
           logger.sendSubscriptionState(subscriptionState, productsOrSkus);
-          expect(receivedEvent.additionalParameters.state).toBe(
-            subscriptionState
-          );
+          expect(receivedEvent).toEqual({
+            eventType: AnalyticsEvent.EVENT_SUBSCRIPTION_STATE,
+            eventOriginator: EventOriginator.PUBLISHER_CLIENT,
+            isFromUserAction: null,
+            additionalParameters: {
+              state: subscriptionState,
+              productsOrSkus: JSON.stringify(productsOrSkus),
+            },
+          });
         }
       });
     });
 
-    it('should send subscription state', async () => {
-      let subscriptionState = null;
-      vi.spyOn(
-        PropensityServer.prototype,
-        'sendSubscriptionState'
-      ).mockImplementation((state) => (subscriptionState = state));
+    it('should send subscription state', () => {
       logger.sendSubscriptionState(SubscriptionState.UNKNOWN);
-      await logger.eventManagerPromise_;
-      expect(subscriptionState).toBe(SubscriptionState.UNKNOWN);
-    });
-
-    it('should report server errors', async () => {
-      const SENT_ERR = new Error('publisher not allowlisted');
-      //note that actual event manager will cause the error to be logged to the
-      //console instead of being immediately thrown.
-      vi.spyOn(fetcher, 'fetch').mockImplementation(() => {
-        throw SENT_ERR;
+      expect(receivedEvent).toEqual({
+        eventType: AnalyticsEvent.EVENT_SUBSCRIPTION_STATE,
+        eventOriginator: EventOriginator.PUBLISHER_CLIENT,
+        isFromUserAction: null,
+        additionalParameters: {
+          state: SubscriptionState.UNKNOWN,
+          productsOrSkus: null,
+        },
       });
-      eventManager.logEvent.mockRestore();
-      vi.spyOn(eventManager, 'logEvent').mockImplementation((event) => {
-        expect(() => {
-          propensityServerListener(event);
-        }).toThrow(SENT_ERR);
-      });
-      logger.sendSubscriptionState(SubscriptionState.UNKNOWN);
-      await logger.eventManagerPromise_;
-      expect(eventManager.logEvent).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('sendEvent', () => {
-    let receivedEvent;
-
-    beforeEach(() => {
-      receivedEvent = null;
-      propensityServerListener = (event) => (receivedEvent = event);
-    });
-
-    it('should send events to event manager', async () => {
+    it('should send events to event manager', () => {
       logger.sendEvent({
         name: Event.IMPRESSION_PAYWALL,
       });
-      await logger.eventManagerPromise_;
       expect(receivedEvent).toEqual({
         eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
         eventOriginator: EventOriginator.PUBLISHER_CLIENT,

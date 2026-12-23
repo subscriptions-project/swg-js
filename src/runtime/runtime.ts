@@ -56,7 +56,6 @@ import {PayClient} from './pay-client';
 import {PayCompleteFlow, PayStartFlow} from './pay-flow';
 import {Preconnect} from '../utils/preconnect';
 import {ProductType, WindowOpenMode, defaultConfig} from '../api/subscriptions';
-import {Propensity} from './propensity';
 import {Storage} from './storage';
 import {SubscriptionLinkingFlow} from './subscription-linking-flow';
 import {WaitForSubscriptionLookupApi} from './wait-for-subscription-lookup-api';
@@ -82,6 +81,7 @@ import type {
   ButtonOptions,
   ClientTheme,
   Config,
+  DeprecatedPropensityApi,
   LinkSubscriptionRequest,
   LinkSubscriptionResult,
   LinkSubscriptionsRequest,
@@ -110,11 +110,24 @@ import type {
 } from '../api/subscriptions';
 import type {LoggerApi} from '../api/logger-api';
 import type {Offer} from '../api/offer';
-import type {PropensityApi} from '../api/propensity-api';
 import type {SubscribeResponse} from '../api/subscribe-response';
 
 const RUNTIME_PROP = 'SWG';
 const RUNTIME_LEGACY_PROP = 'SUBSCRIPTIONS'; // MIGRATE
+
+const DEPRECATED_PROPENSITY_MODULE: DeprecatedPropensityApi = {
+  sendSubscriptionState() {},
+  sendEvent() {},
+  getPropensity: () =>
+    Promise.resolve({header: {ok: false}, body: {error: 'Deprecated'}}),
+};
+
+function getDeprecatedPropensityModule(): Promise<DeprecatedPropensityApi> {
+  warn(
+    '[swg.js:getPropensityModule]: This method has been deprecated and is a no-op.'
+  );
+  return Promise.resolve(DEPRECATED_PROPENSITY_MODULE);
+}
 
 /**
  * Reference to the runtime, for testing.
@@ -531,9 +544,8 @@ export class Runtime implements SubscriptionsInterface {
     this.buttonApi_.attach(button, optionsOrCallback, callback);
   }
 
-  async getPropensityModule(): Promise<PropensityApi> {
-    const runtime = await this.configured_(true);
-    return runtime.getPropensityModule();
+  getPropensityModule(): Promise<DeprecatedPropensityApi> {
+    return getDeprecatedPropensityModule();
   }
 
   async getLogger(): Promise<LoggerApi> {
@@ -650,7 +662,6 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
   private readonly logger_: Logger;
   private readonly entitlementsManager_: EntitlementsManager;
   private readonly clientConfigManager_: ClientConfigManager;
-  private readonly propensityModule_: Propensity;
   private readonly offersApi_: OffersApi;
   private readonly buttonApi_: ButtonApi;
   private readonly gisInteropManager_?: GisInteropManager;
@@ -741,12 +752,6 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     this.dialogManager_ = new DialogManager(
       this.doc_,
       this.clientConfigManager_
-    );
-
-    this.propensityModule_ = new Propensity(
-      this.win_,
-      this, // See note about 'this' above
-      this.fetcher_
     );
 
     // ALL CLEAR: Deps definition now complete.
@@ -900,9 +905,9 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
           }
           break;
         case 'enablePropensity':
-          if (!isBoolean(value)) {
-            error = 'enablePropensity must be a boolean, type: ' + typeof value;
-          }
+          warn(
+            '[swg.js:configure]: "enablePropensity" has been deprecated and is ignored.'
+          );
           break;
         case 'skipAccountCreationScreen':
           if (!isBoolean(value)) {
@@ -1221,10 +1226,6 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     );
   }
 
-  getPropensityModule(): Promise<PropensityApi> {
-    return Promise.resolve(this.propensityModule_);
-  }
-
   /**
    * This one exists as an internal helper so SwG logging doesn't require a promise.
    */
@@ -1244,6 +1245,10 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
    */
   getEventManager(): Promise<ClientEventManager> {
     return Promise.resolve(this.eventManager_);
+  }
+
+  getPropensityModule(): Promise<DeprecatedPropensityApi> {
+    return getDeprecatedPropensityModule();
   }
 
   getLogger(): Promise<Logger> {

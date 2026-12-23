@@ -27,7 +27,6 @@ const FRONTEND = 'https://news.google.com';
 const FRONTEND_CACHE = 'nocache';
 const PAY_ENVIRONMENT = 'SANDBOX';
 const PLAY_ENVIRONMENT = 'STAGING';
-const ADS_SERVER = 'https://pubads.g.doubleclick.net';
 const EXPERIMENTS = '';
 
 /**
@@ -39,7 +38,6 @@ const EXPERIMENTS = '';
  *   payEnvironment?: string,
  *   playEnvironment?: string,
  *   experiments?: string,
- *   adsServer?: string,
  * }=} options
  * @return {!Object<string, string>}
  */
@@ -64,6 +62,5 @@ export function resolveConfig(options = {}) {
     'PAY_ENVIRONMENT': options.payEnvironment || PAY_ENVIRONMENT,
     'PLAY_ENVIRONMENT': options.playEnvironment || PLAY_ENVIRONMENT,
     'EXPERIMENTS': options.experiments || EXPERIMENTS,
-    'ADS_SERVER': options.adsServer || ADS_SERVER,
   };
 }
