@@ -2,12 +2,6 @@ name: Prepare Release
 
 on:
   workflow_dispatch:
-    inputs:
-      draft:
-        description: 'Create as a draft pre-release'
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -19,6 +13,7 @@ concurrency:
 jobs:
   prepare-release:
     runs-on: ubuntu-latest
+    environment: release
     timeout-minutes: 15
     permissions:
       contents: write
@@ -116,34 +111,25 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.release-meta.outputs.version }}
           TARGET_SHA: ${{ steps.release-meta.outputs.target_sha }}
-          DRAFT: ${{ inputs.draft }}
         run: |
           set -euo pipefail
 
-          create_args=(
-            --repo "$GITHUB_REPOSITORY"
-            --target "$TARGET_SHA"
-            --title "SwG Release ${VERSION}"
-            --notes-file build/release/CHANGELOG.md
-            --prerelease
-          )
-          status="Pre-release"
-          if [[ "$DRAFT" == "true" ]]; then
-            create_args+=(--draft)
-            status="Draft pre-release"
-          fi
-
-          release_url="$(gh release create "${create_args[@]}" -- \
+          release_url="$(gh release create \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET_SHA" \
+            --title "SwG Release ${VERSION}" \
+            --notes-file build/release/CHANGELOG.md \
+            --prerelease -- \
             "$VERSION" \
             "build/release/swg-js-${VERSION}-qual.tar.gz" \
             "build/release/swg-js-${VERSION}-prod.tar.gz" \
             "build/release/SHA256SUMS.txt")"
-          echo "Created ${status} ${VERSION}: ${release_url}"
+          echo "Created Pre-release ${VERSION}: ${release_url}"
 
           {
             printf '## SwG Release `%s`\n\n' "$VERSION"
             printf -- '- **Tag:** `%s`\n' "$VERSION"
-            printf -- '- **Status:** %s\n' "$status"
+            printf -- '- **Status:** Pre-release\n'
             printf -- '- **GitHub Release:** [SwG Release %s](%s)\n\n' "$VERSION" "$release_url"
             printf '### Release Assets\n\n```\n'
             cat build/release/SHA256SUMS.txt
