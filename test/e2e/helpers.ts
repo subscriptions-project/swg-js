@@ -19,18 +19,13 @@ import type {FrameLocator, Locator, Page} from '@playwright/test';
 
 /**
  * Shared Playwright test fixture that fails any test if an uncaught JS
- * `pageerror` is thrown on the host page. Ignores `AbortError` rejections
- * rethrown by `DialogManager.handleCancellations` on expected dialog closes.
+ * `pageerror` is thrown on the host page.
  */
 const test = base.extend<{failOnPageError: void}>({
   failOnPageError: [
     async ({page}, use) => {
       const pageErrors: Error[] = [];
-      const onPageError = (err: Error) => {
-        if (err.name !== 'AbortError') {
-          pageErrors.push(err);
-        }
-      };
+      const onPageError = (err: Error) => pageErrors.push(err);
       page.on('pageerror', onPageError);
       await use();
       page.off('pageerror', onPageError);
