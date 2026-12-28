@@ -124,6 +124,15 @@ describes.realWin('installRuntime', (env) => {
     expect(getRuntime()).toBe(runtime1);
   });
 
+  it('catches rejected startSubscriptionsFlowIfNeeded on install', async () => {
+    vi.spyOn(
+      Runtime.prototype,
+      'startSubscriptionsFlowIfNeeded'
+    ).mockReturnValue(Promise.reject(new Error('no config')));
+    installRuntime(win);
+    await tick();
+  });
+
   it('handles recursive calls after installation', async () => {
     installRuntime(win);
 

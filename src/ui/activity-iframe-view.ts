@@ -194,7 +194,9 @@ export class ActivityIframeView extends View {
     } catch (err) {
       if (isCancelError(err as Error)) {
         callback();
+        return;
       }
+      throw err;
     }
   }
 
