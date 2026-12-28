@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-import {GOOGLE_ACCOUNTS_URL, getSwgInnerFrame} from '../helpers';
-import {expect, test} from '@playwright/test';
+import {GOOGLE_ACCOUNTS_URL, expect, getSwgInnerFrame, test} from '../helpers';
 
 test.describe('Subscription Linking', {tag: '@subscriptionLinking'}, () => {
   test('links a single subscription via linksaveiframe and opens Google Sign-In', async ({

@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-import {expect, test} from '@playwright/test';
-import {getSwgInnerFrame} from '../helpers';
+import {expect, getSwgInnerFrame, test} from '../helpers';
 
 test('Show regwall', {tag: '@extendedAccess'}, async ({page}) => {
   await page.goto('/examples/sample-pub/1?metering');

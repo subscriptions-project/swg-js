@@ -14,22 +14,29 @@
  * limitations under the License.
  */
 
-import {GOOGLE_DOMAIN_URL, expectPopupUrl, getSwgInnerFrame} from '../helpers';
-import {expect, test} from '@playwright/test';
+import {
+  GOOGLE_DOMAIN_URL,
+  expect,
+  expectPopupUrl,
+  expectSwgDialogScreenshot,
+  getSwgInnerFrame,
+  test,
+} from '../helpers';
 
 test('Enterprise Subscriptions', {tag: '@enterprise'}, async ({page}) => {
   await page.goto('/examples/sample-pub/config/rrme-subscriptions-prod/1');
 
   const frame = getSwgInnerFrame(page, 'subscriptionoffersiframe');
-  await expect(frame.locator('.jNru1c')).toContainText(
-    'Enterprise Subscription E2E Test Pub'
+  await expect(
+    frame.getByText('Enterprise Subscription E2E Test Pub').first()
+  ).toBeVisible();
+  const buyButton = frame.getByRole('button', {name: /Subscribe now/i}).first();
+  await expect(buyButton).toBeVisible();
+  await expectSwgDialogScreenshot(
+    page,
+    'enterprise-subscription.png',
+    'subscriptionoffersiframe'
   );
-  const buyButton = frame.locator('.skWZYc button').first();
-  await expect(buyButton).toContainText('Subscribe now');
-  await expect(page).toHaveScreenshot('enterprise-subscription.png', {
-    animations: 'disabled',
-    maxDiffPixelRatio: 0.1,
-  });
 
   await expectPopupUrl(page, buyButton, GOOGLE_DOMAIN_URL);
 });

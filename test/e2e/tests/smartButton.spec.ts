@@ -14,7 +14,14 @@
  * limitations under the License.
  */
 
-import {expect, test} from '@playwright/test';
+import {
+  GOOGLE_DOMAIN_URL,
+  expect,
+  expectPopupUrl,
+  getSwgInnerFrame,
+  test,
+  waitForSwgDialogStable,
+} from '../helpers';
 
 test.describe('Smart Button', {tag: '@smart'}, () => {
   test('Show Smart Button', async ({page}) => {
@@ -22,17 +29,32 @@ test.describe('Smart Button', {tag: '@smart'}, () => {
 
     await expect(page.locator('#smartButton')).toBeVisible();
     const frame = page.frameLocator('iframe[src*="smartboxiframe"]');
-    const label = frame.locator('.swg-button-light');
-    await expect(label).toBeVisible();
-    await expect(label).toHaveAttribute('aria-label', /Subscribe with Google/);
-    await expect(frame.locator('.Z40VLd')).toBeVisible();
+    const button = frame.getByRole('button', {
+      name: /Subscribe with Google/i,
+    });
+    await expect(button).toBeVisible();
+    await expect(frame.getByText(/Subscrib|Access/i).first()).toBeVisible();
   });
 
-  test('Show offers after clicking smart button', async ({page}) => {
+  test('Clicking Smart Button opens offers dialog and triggers Google Sign-In', async ({
+    page,
+  }) => {
     await page.goto('/examples/sample-pub/1?smartbutton');
 
-    const frame = page.frameLocator('iframe[src*="smartboxiframe"]');
-    await frame.locator('.swg-button-light').click();
-    await expect(page.locator('iframe.swg-dialog')).toBeVisible();
+    const smartBoxFrame = page.frameLocator('iframe[src*="smartboxiframe"]');
+    await smartBoxFrame
+      .getByRole('button', {name: /Subscribe with Google/i})
+      .click();
+
+    const offersFrame = getSwgInnerFrame(page, 'offersiframe');
+    await expect(
+      offersFrame.getByText('Subscribe with your Google Account')
+    ).toBeVisible();
+    await expect(offersFrame.getByText('$9.99/week').first()).toBeVisible();
+    await waitForSwgDialogStable(page, 'offersiframe');
+
+    const offer = offersFrame.locator('[data-sku]').first();
+    await expect(offer).toBeVisible();
+    await expectPopupUrl(page, offer, GOOGLE_DOMAIN_URL);
   });
 });

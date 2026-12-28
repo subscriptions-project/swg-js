@@ -1849,6 +1849,36 @@ describes.realWin('AudienceActionIframeFlow', (env) => {
     expect(gisLoginFlowDisposeSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('disposes GisLoginFlow on cancel', async () => {
+    vi.spyOn(runtime, 'gisInteropManager').mockReturnValue({
+      getState: () => GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED,
+      isConnectionExpected: () => true,
+      signIn: vi.fn(),
+      redirectOk: vi.fn(),
+    });
+    const gisLoginFlowDisposeSpy = vi.spyOn(GisLoginFlow.prototype, 'dispose');
+    const audienceActionFlow = new AudienceActionIframeFlow(runtime, {
+      action: 'TYPE_REGISTRATION_WALL',
+      configurationId: 'configId',
+      onCancel: onCancelSpy,
+      autoPromptType: AutoPromptType.SUBSCRIPTION,
+      calledManually: false,
+      onResult: () => {},
+    });
+    const openIframeSpy = vi
+      .spyOn(runtime.activities(), 'openIframe')
+      .mockResolvedValue(port);
+    vi.spyOn(port, 'acceptResult').mockImplementation(() =>
+      Promise.reject(new DOMException('cancel', 'AbortError'))
+    );
+
+    await audienceActionFlow.start();
+
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+    expect(onCancelSpy).toHaveBeenCalledTimes(1);
+    expect(gisLoginFlowDisposeSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('isAudienceActionType returns correct value for InterventionType', () => {
     expect(isAudienceActionType(InterventionType.TYPE_SUBSCRIPTION)).toBe(
       false

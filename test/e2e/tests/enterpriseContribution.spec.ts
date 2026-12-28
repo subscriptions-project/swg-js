@@ -14,8 +14,14 @@
  * limitations under the License.
  */
 
-import {GOOGLE_DOMAIN_URL, expectPopupUrl, getSwgInnerFrame} from '../helpers';
-import {expect, test} from '@playwright/test';
+import {
+  GOOGLE_DOMAIN_URL,
+  expect,
+  expectPopupUrl,
+  expectSwgDialogScreenshot,
+  getSwgInnerFrame,
+  test,
+} from '../helpers';
 
 test('Enterprise Contributions', {tag: '@enterprise'}, async ({page}) => {
   await page.goto(
@@ -23,14 +29,18 @@ test('Enterprise Contributions', {tag: '@enterprise'}, async ({page}) => {
   );
 
   const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
-  await expect(frame.locator('.jNru1c')).toContainText(
-    'Enterprise Contribution E2E Test Pub'
-  );
-  const contributeButton = frame.locator('.PNojLb button');
-  await expect(contributeButton).toContainText('Contribute $10.00 / month');
-  await expect(page).toHaveScreenshot('enterprise-contribution.png', {
-    animations: 'disabled',
+  await expect(
+    frame.getByText('Enterprise Contribution E2E Test Pub').first()
+  ).toBeVisible();
+  const contributeButton = frame.getByRole('button', {
+    name: /Contribute \$10\.00 \/ month/i,
   });
+  await expect(contributeButton).toBeVisible();
+  await expectSwgDialogScreenshot(
+    page,
+    'enterprise-contribution.png',
+    'contributionoffersiframe'
+  );
 
   await expectPopupUrl(page, contributeButton, GOOGLE_DOMAIN_URL);
 });

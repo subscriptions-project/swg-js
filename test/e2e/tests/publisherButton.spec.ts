@@ -14,8 +14,7 @@
  * limitations under the License.
  */
 
-import {GOOGLE_DOMAIN_URL} from '../helpers';
-import {expect, test} from '@playwright/test';
+import {GOOGLE_DOMAIN_URL, expect, test} from '../helpers';
 import type {Page} from '@playwright/test';
 
 const ADD_PREFERRED_SOURCE_URL =
@@ -42,9 +41,6 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
   test('renders Favorites button variants via publisher.js IIFE and opens popup', async ({
     page,
   }) => {
-    const pageErrors: Error[] = [];
-    page.on('pageerror', (err) => pageErrors.push(err));
-
     const requestedUrls = await stubPreferredSourcePopup(page);
 
     await page.goto('/demos/public/publisher-button.html');
@@ -152,15 +148,11 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
     expect(requestedUrls[0].searchParams.get('source')).toContain(
       '/demos/public/publisher-button.html'
     );
-    expect(pageErrors).toEqual([]);
   });
 
   test('supports manual init, legacy attribute alias, dark theme, and i18n', async ({
     page,
   }) => {
-    const pageErrors: Error[] = [];
-    page.on('pageerror', (err) => pageErrors.push(err));
-
     const testUrl = 'http://localhost:8000/__test__/publisher-manual.html';
     await page.route(testUrl, async (route) => {
       await route.fulfill({
@@ -232,15 +224,11 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
     expect(requestedUrls).toHaveLength(1);
     expect(requestedUrls[0].searchParams.get('hl')).toBe('fr');
     expect(requestedUrls[0].searchParams.get('source')).toBe(testUrl);
-    expect(pageErrors).toEqual([]);
   });
 
   test('loads publisher.mjs ESM bundle without auto-start and supports init + API flow', async ({
     page,
   }) => {
-    const pageErrors: Error[] = [];
-    page.on('pageerror', (err) => pageErrors.push(err));
-
     const testUrl = 'http://localhost:8000/__test__/publisher-esm.html';
     await page.route(testUrl, async (route) => {
       await route.fulfill({
@@ -330,6 +318,5 @@ test.describe('Publisher Button', {tag: '@publisher'}, () => {
     expect(requestedUrls).toHaveLength(2);
     expect(requestedUrls[0].searchParams.get('hl')).toBe('es');
     expect(requestedUrls[1].searchParams.get('hl')).toBe('es');
-    expect(pageErrors).toEqual([]);
   });
 });
