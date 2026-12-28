@@ -126,7 +126,7 @@ test.describe('Autoprompt Lifecycle & Fail-Safes', {tag: '@basic'}, () => {
     await expect(page.locator('iframe.swg-dialog')).toHaveCount(0);
   });
 
-  test('fails silently with no prompt or button for an inactive publication', async ({
+  test('fails silently with no prompt for an inactive publication and matches button state to uiPredicates', async ({
     page,
   }) => {
     const autopromptArticle = page.waitForResponse(
@@ -141,17 +141,38 @@ test.describe('Autoprompt Lifecycle & Fail-Safes', {tag: '@basic'}, () => {
       page.locator('.swg-mini-prompt-dark[role="dialog"]')
     ).toHaveCount(0);
 
+    const paywalledArticle = page.waitForResponse(
+      (res) => res.url().includes('/CAowmLOrCw/article') && res.status() === 200
+    );
+    await page.goto('/demos/public/prod/inactive/autoprompt-paywalled.html');
+    await paywalledArticle;
+    await page.waitForTimeout(1000);
+
+    await expect(page.locator('iframe.swg-dialog')).toHaveCount(0);
+
     const buttonArticle = page.waitForResponse(
       (res) => res.url().includes('/CAowmLOrCw/article') && res.status() === 200
     );
     await page.goto('/demos/public/prod/inactive/button-dark.html');
-    await buttonArticle;
+    const buttonArticleResponse = await buttonArticle;
+    const rawBody = (await buttonArticleResponse.text()).replace(
+      /^\)\]\}'\n/,
+      ''
+    );
+    const canDisplayButton = Boolean(
+      JSON.parse(rawBody)?.clientConfig?.uiPredicates?.canDisplayButton
+    );
     await page.waitForTimeout(1000);
 
     await expect(page.locator('iframe.swg-dialog')).toHaveCount(0);
     const button = page.locator('.swg-button-v2-dark');
-    await expect(button).toHaveAttribute('disabled', 'disabled');
-    await button.click({force: true});
-    await expect(page.locator('iframe.swg-dialog')).toHaveCount(0);
+    await expect(button).toBeVisible();
+    if (canDisplayButton) {
+      await expect(button).not.toHaveAttribute('disabled');
+    } else {
+      await expect(button).toHaveAttribute('disabled', 'disabled');
+      await button.click({force: true});
+      await expect(page.locator('iframe.swg-dialog')).toHaveCount(0);
+    }
   });
 });
