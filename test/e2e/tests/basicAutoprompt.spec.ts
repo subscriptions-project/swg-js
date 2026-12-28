@@ -14,8 +14,12 @@
  * limitations under the License.
  */
 
-import {expect, test} from '@playwright/test';
-import {getSwgInnerFrame} from '../helpers';
+import {
+  expect,
+  getSwgInnerFrame,
+  test,
+  waitForSwgDialogStable,
+} from '../helpers';
 
 test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
   test.describe('Mobile viewport (<= 480px)', () => {
@@ -38,10 +42,11 @@ test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
       await expect(miniPrompt).toBeHidden();
 
       const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
-      await expect(frame.locator('.h57Fgb')).toContainText('$1');
-      await expect(frame.locator('.PNojLb button')).toContainText(
-        'Contribute $1 / month'
-      );
+      await expect(frame.getByText('$1').first()).toBeVisible();
+      await expect(
+        frame.getByRole('button', {name: /Contribute \$1 \/ month/i})
+      ).toBeVisible();
+      await waitForSwgDialogStable(page, 'contributionoffersiframe');
     });
 
     test('dismisses mini prompt when close button is clicked', async ({
@@ -65,10 +70,11 @@ test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
       await page.goto('/demos/public/autoprompt-large-free.html');
 
       const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
-      await expect(frame.locator('.h57Fgb')).toContainText('$1');
-      await expect(frame.locator('.PNojLb button')).toContainText(
-        'Contribute $1 / month'
-      );
+      await expect(frame.getByText('$1').first()).toBeVisible();
+      await expect(
+        frame.getByRole('button', {name: /Contribute \$1 \/ month/i})
+      ).toBeVisible();
+      await waitForSwgDialogStable(page, 'contributionoffersiframe');
       await expect(
         page.locator('.swg-mini-prompt-dark[role="dialog"]')
       ).toHaveCount(0);
@@ -81,10 +87,11 @@ test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
     await page.goto('/demos/public/autoprompt-free.html');
 
     const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
-    await expect(frame.locator('.h57Fgb')).toContainText('$1');
-    await expect(frame.locator('.PNojLb button')).toContainText(
-      'Contribute $1 / month'
-    );
+    await expect(frame.getByText('$1').first()).toBeVisible();
+    await expect(
+      frame.getByRole('button', {name: /Contribute \$1 \/ month/i})
+    ).toBeVisible();
+    await waitForSwgDialogStable(page, 'contributionoffersiframe');
     await expect(
       page.locator('.swg-mini-prompt-dark[role="dialog"]')
     ).toHaveCount(0);
@@ -105,8 +112,10 @@ test.describe('Basic Autoprompt & Button Variants', {tag: '@basic'}, () => {
     await frButton.click();
 
     const frame = getSwgInnerFrame(page, 'contributionoffersiframe');
-    await expect(frame.locator('.h57Fgb')).toBeVisible();
-    await expect(frame.locator('.PNojLb button')).toContainText(/Contribuer/);
-    await expect(frame.locator('body')).toContainText('Déjà contributeur');
+    await expect(
+      frame.getByRole('button', {name: /Contribuer/i})
+    ).toBeVisible();
+    await expect(frame.getByText('Déjà contributeur')).toBeVisible();
+    await waitForSwgDialogStable(page, 'contributionoffersiframe');
   });
 });

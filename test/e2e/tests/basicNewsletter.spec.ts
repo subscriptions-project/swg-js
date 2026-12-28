@@ -16,27 +16,53 @@
 
 import {
   GOOGLE_ACCOUNTS_URL,
+  GOOGLE_NEWS_URL,
+  expect,
   expectPopupUrl,
+  expectSwgDialogScreenshot,
   getSwgInnerFrame,
+  test,
 } from '../helpers';
-import {expect, test} from '@playwright/test';
 
-test('Basic newsletter', {tag: '@basic'}, async ({page}) => {
-  await page.goto('/demos/public/newsletter.html');
-  await expect(page.locator('.swg-dialog')).toBeVisible();
+test.describe('Basic Newsletter', {tag: '@basic'}, () => {
+  test('Basic newsletter with Google Sign-In', async ({page}) => {
+    await page.goto('/demos/public/newsletter.html');
+    await expect(page.locator('.swg-dialog')).toBeVisible();
 
-  const frame = getSwgInnerFrame(page, 'newsletteriframe');
-  await expect(frame.locator('[jsname="ERYeZe"] label')).toContainText(
-    'Please sign up for my newsletter!'
-  );
-  await expect(page).toHaveScreenshot('basic-newsletter.png', {
-    animations: 'disabled',
+    const frame = getSwgInnerFrame(page, 'newsletteriframe');
+    const consentCheckbox = frame.getByRole('checkbox', {
+      name: /Please sign up for my newsletter!/i,
+    });
+    await expect(consentCheckbox).toBeVisible();
+    await expectSwgDialogScreenshot(
+      page,
+      'basic-newsletter.png',
+      'newsletteriframe'
+    );
+
+    await consentCheckbox.click();
+    await expectPopupUrl(
+      page,
+      frame.getByRole('button', {name: /Continue with Google/i}),
+      GOOGLE_ACCOUNTS_URL
+    );
   });
 
-  await frame.locator('[jsname="ERYeZe"] input').click();
-  await expectPopupUrl(
-    page,
-    frame.locator('[jsname="ykYhEd"]'),
-    GOOGLE_ACCOUNTS_URL
-  );
+  test('Basic BYOE newsletter with email', async ({page}) => {
+    await page.goto('/demos/public/newsletter.html');
+    await expect(page.locator('.swg-dialog')).toBeVisible();
+
+    const frame = getSwgInnerFrame(page, 'newsletteriframe');
+    const consentCheckbox = frame.getByRole('checkbox', {
+      name: /Please sign up for my newsletter!/i,
+    });
+    await expect(consentCheckbox).toBeVisible();
+
+    await consentCheckbox.click();
+    await expectPopupUrl(
+      page,
+      frame.getByRole('button', {name: /Continue with email/i}),
+      GOOGLE_NEWS_URL
+    );
+  });
 });

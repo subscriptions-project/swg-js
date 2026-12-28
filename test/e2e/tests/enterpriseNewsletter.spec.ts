@@ -16,32 +16,60 @@
 
 import {
   GOOGLE_ACCOUNTS_URL,
+  GOOGLE_NEWS_URL,
+  expect,
   expectPopupUrl,
+  expectSwgDialogScreenshot,
   getSwgInnerFrame,
+  test,
 } from '../helpers';
-import {expect, test} from '@playwright/test';
 
-test('Enterprise Newsletter', {tag: '@enterprise'}, async ({page}) => {
-  await page.goto(
-    '/examples/sample-pub/config/rrme-contributions-prod/1?showNewsletterSignup'
-  );
+const ENTERPRISE_NEWSLETTER_URL =
+  '/examples/sample-pub/config/rrme-contributions-prod/1?showNewsletterSignup';
 
-  const frame = getSwgInnerFrame(page, 'newsletteriframe');
-  await expect(frame.locator('[jsname="ekWun"]')).toContainText(
-    'Enterprise Contribution E2E Test Pub'
-  );
-  await expect(frame.locator('[jsname="ERYeZe"] label')).toContainText(
-    'I consent to this newsletter.'
-  );
-  await expect(page).toHaveScreenshot('enterprise-newsletter.png', {
-    animations: 'disabled',
-    maxDiffPixelRatio: 0.1,
+test.describe('Enterprise Newsletter', {tag: '@enterprise'}, () => {
+  test('Enterprise newsletter with Google Sign-In', async ({page}) => {
+    await page.goto(ENTERPRISE_NEWSLETTER_URL);
+
+    const frame = getSwgInnerFrame(page, 'newsletteriframe');
+    await expect(
+      frame.getByText('Enterprise Contribution E2E Test Pub').first()
+    ).toBeVisible();
+    const consentCheckbox = frame.getByRole('checkbox', {
+      name: /I consent to this newsletter\./i,
+    });
+    await expect(consentCheckbox).toBeVisible();
+    await expectSwgDialogScreenshot(
+      page,
+      'enterprise-newsletter.png',
+      'newsletteriframe'
+    );
+
+    await consentCheckbox.click();
+    await expectPopupUrl(
+      page,
+      frame.getByRole('button', {name: /Continue with Google/i}),
+      GOOGLE_ACCOUNTS_URL
+    );
   });
 
-  await frame.locator('[jsname="ERYeZe"] input').click();
-  await expectPopupUrl(
-    page,
-    frame.locator('[jsname="ykYhEd"]'),
-    GOOGLE_ACCOUNTS_URL
-  );
+  test('Enterprise BYOE newsletter with email', async ({page}) => {
+    await page.goto(ENTERPRISE_NEWSLETTER_URL);
+
+    const frame = getSwgInnerFrame(page, 'newsletteriframe');
+    await expect(
+      frame.getByText('Enterprise Contribution E2E Test Pub').first()
+    ).toBeVisible();
+    const consentCheckbox = frame.getByRole('checkbox', {
+      name: /I consent to this newsletter\./i,
+    });
+    await expect(consentCheckbox).toBeVisible();
+
+    await consentCheckbox.click();
+    await expectPopupUrl(
+      page,
+      frame.getByRole('button', {name: /Continue with email/i}),
+      GOOGLE_NEWS_URL
+    );
+  });
 });

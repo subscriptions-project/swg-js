@@ -258,6 +258,7 @@ export class AudienceActionIframeFlow implements AudienceActionFlow {
       this.params_.onCancel?.();
       this.cleanUpGoogletag();
       this.disposeAd?.();
+      this.gisLoginFlow?.dispose();
     });
 
     return this.dialogManager_.openView(
