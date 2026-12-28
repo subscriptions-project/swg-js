@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {Dialog} from './dialog';
+import type {Dialog} from './dialog';
 
 /**
  * abstract View Class. Used to render the content within the Dialog. The

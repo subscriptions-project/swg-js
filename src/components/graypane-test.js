@@ -27,7 +27,11 @@ describes.realWin('Graypane', (env) => {
   let element;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     win = env.win;
+    vi.spyOn(win, 'setTimeout').mockImplementation((...args) =>
+      window.setTimeout(...args)
+    );
     graypane = new Graypane(new GlobalDoc(win), 17);
     element = graypane.getElement();
   });
@@ -69,6 +73,7 @@ describes.realWin('Graypane', (env) => {
     expect(getStyle(element, 'display')).toBe('block');
     expect(getStyle(element, 'opacity')).toBe('0');
 
+    await vi.runAllTimersAsync();
     await p;
     expect(getStyle(element, 'opacity')).toBe('1');
   });
@@ -88,6 +93,7 @@ describes.realWin('Graypane', (env) => {
     expect(getStyle(element, 'display')).toBe('block');
     expect(getStyle(element, 'opacity')).toBe('1');
 
+    await vi.runAllTimersAsync();
     await p;
     expect(getStyle(element, 'display')).toBe('none');
     expect(getStyle(element, 'opacity')).toBe('0');

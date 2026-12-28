@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {ASSETS} from '../constants';
 import {AnalyticsEvent} from '../proto/api_messages';
-import {ButtonOptions, SmartButtonOptions} from '../api/subscriptions';
-import {ConfiguredRuntime} from './runtime';
-import {Deps} from './deps';
-import {Doc} from '../model/doc';
-import {I18N_STRINGS} from '../i18n/strings';
 import {SmartSubscriptionButtonApi, Theme} from './smart-button-api';
 import {createElement} from '../utils/dom';
 import {msg} from '../utils/i18n';
+import type {ButtonOptions, SmartButtonOptions} from '../api/subscriptions';
+import type {ConfiguredRuntime} from './runtime';
+import type {Deps} from './deps';
+import type {Doc} from '../model/doc';
 
 /**
  * Properties:
@@ -44,7 +44,7 @@ const BUTTON_INNER_HTML = `<div class="swg-button-v2-icon-$theme$"></div>$textCo
 
 /**
  * The button stylesheet can be found in the `/assets/swg-button.css`.
- * It's produced by the `gulp assets` task and deployed to
+ * It's produced by the `npm run assets` task and deployed to
  * `https://news.google.com/swg/js/v1/swg-button.css`.
  */
 export class ButtonApi {

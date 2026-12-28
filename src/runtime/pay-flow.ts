@@ -28,25 +28,11 @@ import {
   EntitlementsResponse,
 } from '../proto/api_messages';
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPorts} from '../components/activities';
 import {AnalyticsEvent, EventParams} from '../proto/api_messages';
-import {AnalyticsService} from './analytics-service';
-import {ClientConfigManager} from './client-config-manager';
-import {ClientEventManager} from './client-event-manager';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
-import {Entitlements} from '../api/entitlements';
 import {JwtHelper} from '../utils/jwt';
-import {PageConfig} from '../model/page-config';
-import {PayClient, PaymentCancelledError} from './pay-client';
-import {
-  PaymentData,
-  SwgCallbackData,
-} from '../../third_party/gpay/src/payjs_async';
 import {
   ProductType,
   SubscriptionFlows,
-  SubscriptionRequest,
   WindowOpenMode,
 } from '../api/subscriptions';
 import {PurchaseData, SubscribeResponse} from '../api/subscribe-response';
@@ -57,6 +43,21 @@ import {getPropertyFromJsonString} from '../utils/json';
 import {getSwgMode} from './services';
 import {isCancelError} from '../utils/errors';
 import {setImportantStyles} from '../utils/style';
+import type {ActivityPorts} from '../components/activities';
+import type {AnalyticsService} from './analytics-service';
+import type {ClientConfigManager} from './client-config-manager';
+import type {ClientEventManager} from './client-event-manager';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
+import type {Entitlements} from '../api/entitlements';
+import type {PageConfig} from '../model/page-config';
+import type {PayClient} from './pay-client';
+import type {PaymentCancelledError} from './pay-client';
+import type {
+  PaymentData,
+  SwgCallbackData,
+} from '../../third_party/gpay/src/payjs_async';
+import type {SubscriptionRequest} from '../api/subscriptions';
 
 const INLINE_CTA_ATTRIUBUTE_QUERY = 'div[rrm-inline-cta]';
 const INLINE_CTA_ATTRIUBUTE = 'rrm-inline-cta';

@@ -18,7 +18,6 @@ import {ActivityPorts} from '../components/activities';
 import {AddPreferredSourceButton} from '../ui/add-preferred-source-button';
 import {AddPreferredSourceFlow} from './add-preferred-source-flow';
 import {
-  AddPreferredSourceResponse,
   AddPreferredSourceStatus,
   AnalyticsEvent,
   EventParams,
@@ -26,27 +25,29 @@ import {
 } from '../proto/api_messages';
 import {AnalyticsService} from './analytics-service';
 import {ClientEventManager} from './client-event-manager';
-import {Config} from '../api/subscriptions';
 import {DIALOG_CSS} from '../ui/ui-css';
-import {Deps} from './deps';
-import {Doc, resolveDoc} from '../model/doc';
 import {PageConfig} from '../model/page-config';
-import {
-  PreferredSourceApi,
-  PreferredSourceButtonLabel,
-  PreferredSourceButtonOptions,
-} from '../api/preferred-source';
 import {Toast} from '../ui/toast';
 import {feUrl} from './services';
 import {getCanonicalUrl, getHttpOrigin} from '../utils/url';
 import {injectStyleSheet} from '../utils/dom';
+import {resolveDoc} from '../model/doc';
+import type {AddPreferredSourceResponse} from '../proto/api_messages';
 import type {Callbacks} from './callbacks';
 import type {ClientConfigManager} from './client-config-manager';
+import type {Config} from '../api/subscriptions';
+import type {Deps} from './deps';
 import type {DialogManager} from '../components/dialog-manager';
+import type {Doc} from '../model/doc';
 import type {EntitlementsManager} from './entitlements-manager';
 import type {GisInteropManager} from './gis/gis-interop-manager';
 import type {JsError} from './jserror';
 import type {PayClient} from './pay-client';
+import type {
+  PreferredSourceApi,
+  PreferredSourceButtonLabel,
+  PreferredSourceButtonOptions,
+} from '../api/preferred-source';
 import type {Storage} from './storage';
 
 export class PublisherRuntime implements Deps {
@@ -353,52 +354,43 @@ export class PublisherRuntime implements Deps {
 
 interface PublisherWindow extends Window {
   PREFERRED_SOURCE?:
-    | unknown[]
+    | Array<(api: PreferredSourceApi) => void>
     | {
-        api?: PreferredSourceApi;
-        push?: (...args: Function[]) => void;
-        ready?: () => Promise<PreferredSourceApi>;
+        api: PreferredSourceApi;
+        push: (...args: Array<(api: PreferredSourceApi) => void>) => void;
       };
+}
+
+/**
+ * Creates a PreferredSourceApi bound to a new PublisherRuntime instance without
+ * attaching globals or auto-initializing buttons (used by the ESM entrypoint).
+ */
+export function createPublisherApi(win: Window): PreferredSourceApi {
+  const runtime = new PublisherRuntime(win);
+  return {
+    init: runtime.init.bind(runtime),
+    addPreferredSource: runtime.addPreferredSource.bind(runtime),
+  };
 }
 
 /**
  * Installs the Publisher runtime on the given window and attaches global API handlers.
  */
-export function installPublisherRuntime(
-  win: Window,
-  options?: {autoStart?: boolean}
-): PreferredSourceApi {
+export function installPublisherRuntime(win: Window): PreferredSourceApi {
   // Only install the Publisher runtime once.
   const existingProp = (win as PublisherWindow).PREFERRED_SOURCE;
   if (existingProp && !Array.isArray(existingProp)) {
-    return (
-      existingProp.api ?? {
-        init: () => {},
-        addPreferredSource: () => {},
-      }
-    );
+    return existingProp.api;
   }
 
-  const isManual =
-    options?.autoStart === false ||
-    Boolean(
-      win.document?.querySelector?.(
-        'script[preferred-sources-control="manual"]'
-      )
-    );
+  const isManual = Boolean(
+    win.document?.querySelector?.('script[preferred-sources-control="manual"]')
+  );
 
-  const runtime = new PublisherRuntime(win);
-
-  // Set up the API object
-  const api: PreferredSourceApi = {
-    init: runtime.init.bind(runtime),
-    addPreferredSource: runtime.addPreferredSource.bind(runtime),
-  };
+  const api = createPublisherApi(win);
 
   // Flush queued callbacks
-  const waitingCallbacks = ([] as unknown[]).concat(
-    Array.isArray(existingProp) ? existingProp : []
-  );
+  const waitingCallbacks = Array.isArray(existingProp) ? [...existingProp] : [];
   for (const waitingCallback of waitingCallbacks) {
     if (typeof waitingCallback === 'function') {
       waitingCallback(api);
@@ -407,19 +399,18 @@ export function installPublisherRuntime(
 
   // Replace global array with an object so subsequent calls know it is installed
   (win as PublisherWindow).PREFERRED_SOURCE = {
-    push: (...args: Function[]): void => {
+    push: (...args: Array<(api: PreferredSourceApi) => void>): void => {
       args.forEach((arg) => {
         if (typeof arg === 'function') {
           arg(api);
         }
       });
     },
-    ready: (): Promise<PreferredSourceApi> => Promise.resolve(api),
     api,
   };
 
   if (!isManual) {
-    runtime.init();
+    api.init();
   }
 
   return api;

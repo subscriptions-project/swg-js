@@ -15,7 +15,6 @@
  */
 
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPorts} from '../components/activities';
 import {
   AlreadySubscribedResponse,
   AnalyticsEvent,
@@ -25,17 +24,7 @@ import {
   ViewSubscriptionsResponse,
 } from '../proto/api_messages';
 import {ArticleExperimentFlags} from './experiment-flags';
-import {ClientConfig} from '../model/client-config';
-import {ClientConfigManager} from './client-config-manager';
-import {ClientEventManager} from './client-event-manager';
-import {Deps} from './deps';
-import {DialogConfig} from '../components/dialog';
-import {DialogManager} from '../components/dialog-manager';
-import {
-  OffersRequest,
-  ProductType,
-  SubscriptionFlows,
-} from '../api/subscriptions';
+import {ProductType, SubscriptionFlows} from '../api/subscriptions';
 import {assert} from '../utils/log';
 import {feArgs, feUrl} from './services';
 import {
@@ -44,6 +33,14 @@ import {
   startSubscriptionPayFlow,
 } from '../utils/cta-utils';
 import {parseUrl} from '../utils/url';
+import type {ActivityPorts} from '../components/activities';
+import type {ClientConfig} from '../model/client-config';
+import type {ClientConfigManager} from './client-config-manager';
+import type {ClientEventManager} from './client-event-manager';
+import type {Deps} from './deps';
+import type {DialogConfig} from '../components/dialog';
+import type {DialogManager} from '../components/dialog-manager';
+import type {OffersRequest} from '../api/subscriptions';
 
 /**
  * Offers view is closable when request was originated from 'AbbrvOfferFlow'

@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-import {Doc as DocInterface, resolveDoc} from './doc';
 import {PageConfig} from './page-config';
 import {debugLog} from '../utils/log';
 import {hasNextNodeInDocumentOrder} from '../utils/dom';
+import {resolveDoc} from './doc';
 import {tryParseJson} from '../utils/json';
+import type {Doc as DocInterface} from './doc';
 
 const ALREADY_SEEN = '__SWG-SEEN__';
 const ALREADY_SEEN_FOR_ACCESS_INFO = 'alreadySeenForAccessInfo';

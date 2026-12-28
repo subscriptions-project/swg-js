@@ -14,7 +14,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
 /**
  * @fileoverview Provides functions that extract various kinds of CI state.
@@ -24,10 +23,6 @@
  * Returns true if this is a CI build.
  * @return {boolean}
  */
-function isCiBuild() {
+export function isCiBuild() {
   return !!process.env.CI;
 }
-
-module.exports = {
-  isCiBuild,
-};

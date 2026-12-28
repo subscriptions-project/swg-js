@@ -14,23 +14,33 @@
  * limitations under the License.
  */
 
-import {GOOGLE_DOMAIN_URL, expectPopupUrl, getSwgInnerFrame} from '../helpers';
-import {expect, test} from '@playwright/test';
+import {
+  GOOGLE_DOMAIN_URL,
+  expect,
+  expectPopupUrl,
+  expectSwgDialogScreenshot,
+  getSwgInnerFrame,
+  test,
+} from '../helpers';
 
 test('Show contribution options', {tag: '@contribution'}, async ({page}) => {
   await page.goto('/examples/sample-pub/1?showContributionOptions');
   await expect(page.locator('.swg-dialog')).toBeVisible();
 
   const frame = getSwgInnerFrame(page, 'contributionsiframe');
-  await expect(frame.locator('.K2Fgzb')).toContainText(
-    'Contribute with your Google Account'
-  );
-  await expect(frame.locator('.Borcjc').first()).toContainText('$0.99');
-  const contributeButton = frame.locator('.ContributionButtonText');
-  await expect(contributeButton).toContainText('Contribute $0.99/week');
-  await expect(page).toHaveScreenshot('classic-contribution.png', {
-    animations: 'disabled',
+  await expect(
+    frame.getByText('Contribute with your Google Account')
+  ).toBeVisible();
+  await expect(frame.getByText('$0.99').first()).toBeVisible();
+  const contributeButton = frame.getByRole('button', {
+    name: /Contribute \$0\.99\/week/i,
   });
+  await expect(contributeButton).toBeVisible();
+  await expectSwgDialogScreenshot(
+    page,
+    'classic-contribution.png',
+    'contributionsiframe'
+  );
 
   await expectPopupUrl(page, contributeButton, GOOGLE_DOMAIN_URL);
 });

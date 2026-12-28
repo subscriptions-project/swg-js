@@ -277,6 +277,14 @@ describes.realWin('GisInteropManager', (env) => {
         GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED
       );
     });
+
+    it('should ignore unrecognized message types while loading iframe', async () => {
+      await dispatchFromGisIframe({type: 'RRM_GIS_PING'});
+
+      expect(manager.getState()).toBe(
+        GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
+      );
+    });
   });
 
   describe('in COMMUNICATION_IFRAME_ESTABLISHED state', async () => {
@@ -331,6 +339,17 @@ describes.realWin('GisInteropManager', (env) => {
       });
 
       expect(communicationIframePostMessageSpy).not.toHaveBeenCalled();
+    });
+
+    it('should ignore unrecognized message types when established', async () => {
+      await dispatchFromCommunicationIframe({
+        type: 'RRM_GIS_PING',
+      });
+
+      expect(communicationIframePostMessageSpy).not.toHaveBeenCalled();
+      expect(manager.getState()).toBe(
+        GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED
+      );
     });
 
     describe('in YIELDED state', () => {
@@ -460,6 +479,19 @@ describes.realWin('GisInteropManager', (env) => {
         expect(eventManagerMock.logSwgEvent).not.toHaveBeenCalledWith(
           AnalyticsEvent.EVENT_GIS_INTEROP_TOKEN_UPDATED
         );
+        expect(
+          entitlementsManagerMock.updateEntitlements
+        ).not.toHaveBeenCalled();
+        expect(manager.getState()).toBe(
+          GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS
+        );
+      });
+
+      it('should ignore RRM_GIS_TOKEN_UPDATED without swgUserToken', async () => {
+        await dispatchFromCommunicationIframe({
+          type: 'RRM_GIS_TOKEN_UPDATED',
+        });
+
         expect(
           entitlementsManagerMock.updateEntitlements
         ).not.toHaveBeenCalled();

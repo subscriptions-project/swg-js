@@ -15,10 +15,10 @@
  */
 
 import {ActivityIframeView} from '../ui/activity-iframe-view';
-import {ActivityPorts} from '../components/activities';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
 import {feArgs, feUrl} from './services';
+import type {ActivityPorts} from '../components/activities';
+import type {Deps} from './deps';
+import type {DialogManager} from '../components/dialog-manager';
 
 const NO_PROMISE_ERR = 'No account promise provided';
 

@@ -16,13 +16,7 @@
 
 import {ASSETS} from '../constants';
 
-/**
- * Template literal helper to enable syntax highlighting for our CSS below.
- */
-const css = String.raw;
-
-/** @const {string} */
-export const UI_CSS = css`
+export const UI_CSS = `
   body {
     padding: 0;
     margin: 0;
@@ -125,9 +119,8 @@ export const UI_CSS = css`
  * of 3p article pages.
  *
  * These styles affect <iframe> elements, not their inner contents.
- * @const {string}
  */
-export const DIALOG_CSS = css`
+export const DIALOG_CSS = `
   /** Common styles across all window sizes. */
   .swg-dialog,
   .swg-toast,

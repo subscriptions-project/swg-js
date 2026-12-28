@@ -15,8 +15,8 @@
  */
 
 import {ErrorUtils} from '../utils/errors';
-import {Message} from '../proto/api_messages';
 import {parseUrl, serializeProtoMessageForUrl} from '../utils/url';
+import type {Message} from '../proto/api_messages';
 
 const jsonSaftyPrefix = /^(\)\]\}'\n)/;
 

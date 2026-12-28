@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-import {JwtHelper} from '../utils/jwt';
 import {Timestamp} from '../proto/api_messages';
 import {debugLog, warn} from '../utils/log';
 import {getPropertyFromJsonString} from '../utils/json';
+import type {JwtHelper} from '../utils/jwt';
 
 /** Source for Google-provided non-metering entitlements. */
 export const GOOGLE_SOURCE = 'google';
@@ -50,8 +50,7 @@ export class Entitlements {
       entitlements: Entitlements,
       callback?: (() => void) | null
     ) => void,
-    isReadyToPay: boolean | null = false,
-    readonly decryptedDocumentKey: string | null = null
+    isReadyToPay: boolean | null = false
   ) {
     // Simplify to boolean.
     this.isReadyToPay = !!isReadyToPay;
@@ -65,8 +64,7 @@ export class Entitlements {
       this.product_,
       this.ackHandler_,
       this.consumeHandler_,
-      this.isReadyToPay,
-      this.decryptedDocumentKey
+      this.isReadyToPay
     );
   }
 

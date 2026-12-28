@@ -216,6 +216,16 @@ describes.realWin('MiniPromptApi', (env) => {
       await expectMiniPromptCreated();
     });
 
+    it('should handle click without clickCallback', async () => {
+      setTheme();
+      miniPromptApi.create({autoPromptType: AutoPromptType.CONTRIBUTION});
+      const miniPrompt = gd.getBody().children[0];
+      const titleContainer = miniPrompt.children[0];
+      await titleContainer.click();
+      expect(miniPrompt.style.visibility).toBe('hidden');
+      expect(events).toHaveLength(2);
+    });
+
     it('should create a subscription prompt', async () => {
       setTheme();
       autoPromptType = AutoPromptType.SUBSCRIPTION;

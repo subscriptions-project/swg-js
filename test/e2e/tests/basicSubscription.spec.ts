@@ -14,8 +14,14 @@
  * limitations under the License.
  */
 
-import {GOOGLE_DOMAIN_URL, expectPopupUrl, getSwgInnerFrame} from '../helpers';
-import {expect, test} from '@playwright/test';
+import {
+  GOOGLE_DOMAIN_URL,
+  expect,
+  expectPopupUrl,
+  expectSwgDialogScreenshot,
+  getSwgInnerFrame,
+  test,
+} from '../helpers';
 
 test('Basic subscription', {tag: '@basic'}, async ({page}) => {
   await page.goto('/demos/public/prod/subscriptions/button-dark.html');
@@ -25,15 +31,39 @@ test('Basic subscription', {tag: '@basic'}, async ({page}) => {
   await button.click();
 
   const frame = getSwgInnerFrame(page, 'subscriptionoffersiframe');
-  await expect(frame.locator('.jNru1c')).toContainText(
-    'Swgjs Subscription Demos'
+  await expect(
+    frame.getByRole('heading', {name: 'Swgjs Subscription Demos', exact: true})
+  ).toBeVisible();
+  const buyButton = frame.getByRole('button', {name: /Subscribe now/i}).first();
+  await expect(buyButton).toBeVisible();
+  await expectSwgDialogScreenshot(
+    page,
+    'basic-subscription.png',
+    'subscriptionoffersiframe'
   );
-  const buyButton = frame.locator('.skWZYc button').first();
-  await expect(buyButton).toContainText('Subscribe now');
-  await expect(page).toHaveScreenshot('basic-subscription.png', {
-    animations: 'disabled',
-    maxDiffPixelRatio: 0.1,
-  });
 
   await expectPopupUrl(page, buyButton, GOOGLE_DOMAIN_URL);
 });
+
+test(
+  'Basic subscription Already a subscriber opens checkentitlements flow',
+  {tag: '@basic'},
+  async ({page}) => {
+    await page.goto('/demos/public/prod/subscriptions/button-dark.html');
+
+    const button = page.locator('.swg-button-v2-dark');
+    await expect(button).toBeVisible();
+    await button.click();
+
+    const frame = getSwgInnerFrame(page, 'subscriptionoffersiframe');
+    const alreadySubscriber = frame.getByRole('button', {
+      name: /Already a subscriber/i,
+    });
+    await expect(alreadySubscriber).toBeVisible();
+    await expectPopupUrl(
+      page,
+      alreadySubscriber,
+      /news\.google\.com\/swg\/ui\/v1\/checkentitlements\?.*publicationId=CAow6YGuCw/
+    );
+  }
+);

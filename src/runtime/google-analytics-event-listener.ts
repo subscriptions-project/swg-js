@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-import {
+import {analyticsEventToGoogleAnalyticsEvent} from './event-type-mapping';
+import {isFunction} from '../utils/types';
+import type {
   ClientEvent,
   ClientEventParams,
   GoogleAnalyticsParameters,
 } from '../api/client-event-manager-api';
-import {ClientEventManager} from './client-event-manager';
-import {CtaMode, EventParams} from '../proto/api_messages';
-import {Deps} from './deps';
-import {analyticsEventToGoogleAnalyticsEvent} from './event-type-mapping';
-import {isFunction} from '../utils/types';
+import type {ClientEventManager} from './client-event-manager';
+import type {CtaMode, EventParams} from '../proto/api_messages';
+import type {Deps} from './deps';
 
 const CTA_MODE_MAP: {[key in CtaMode]: string} = {
   0: 'unknown', // unkown value

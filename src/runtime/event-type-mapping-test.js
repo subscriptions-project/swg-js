@@ -20,7 +20,6 @@ import {
   SubscriptionSpecificAnalyticsEventToGoogleAnalyticsEvent,
   analyticsEventToEntitlementResult,
   analyticsEventToGoogleAnalyticsEvent,
-  analyticsEventToPublisherEvent,
   publisherEventToAnalyticsEvent,
   showcaseEventToAnalyticsEvents,
 } from './event-type-mapping';
@@ -28,32 +27,14 @@ import {Event} from '../api/logger-api';
 import {ShowcaseEvent, SubscriptionFlows} from '../api/subscriptions';
 
 describes.realWin('Publisher and analytics events', () => {
-  it('publisher to analytics to publisher should be identical', () => {
-    // Ensure all publisher events convert to analytics events and back.
+  it('maps every publisher event uniquely to an analytics event', () => {
+    const mapped = new Set();
     for (const publisherEvent of Object.values(Event)) {
       const analyticsEvent = publisherEventToAnalyticsEvent(publisherEvent);
       expect(analyticsEvent).not.toBeNull();
       expect(analyticsEvent).not.toBeUndefined();
-
-      const publisherEvent2 = analyticsEventToPublisherEvent(analyticsEvent);
-      expect(publisherEvent2).toBe(publisherEvent);
-    }
-  });
-
-  it('analytics to publisher to analytics should be identical', () => {
-    for (const analyticsEvent of Object.values(AnalyticsEvent)) {
-      const publisherEvent = analyticsEventToPublisherEvent(analyticsEvent);
-
-      // Not all analytics events convert to publisher events - this is OK.
-      if (publisherEvent == null) {
-        continue;
-      }
-
-      // But all analytics events that convert to publisher events should also
-      // be able to convert back.
-      expect(publisherEventToAnalyticsEvent(publisherEvent)).toBe(
-        analyticsEvent
-      );
+      expect(mapped.has(analyticsEvent)).toBe(false);
+      mapped.add(analyticsEvent);
     }
   });
 });

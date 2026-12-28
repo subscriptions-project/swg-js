@@ -1,13 +1,13 @@
-import {BasicSubscriptions} from '../api/basic-subscriptions';
-import {
+import type {BasicSubscriptions} from '../api/basic-subscriptions';
+import type {
   GaaGoogle3pSignInButton,
   GaaGoogleSignInButton,
   GaaMetering,
   GaaMeteringRegwall,
   GaaSignInWithGoogleButton,
 } from '../runtime/extended-access';
-import {GoogleUserDef} from '../runtime/extended-access/interfaces';
-import {Subscriptions} from '../api/subscriptions';
+import type {GoogleUserDef} from '../runtime/extended-access/interfaces';
+import type {Subscriptions} from '../api/subscriptions';
 
 export {};
 

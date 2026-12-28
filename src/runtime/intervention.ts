@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {InterventionType} from '../api/intervention-type';
+import type {InterventionType} from '../api/intervention-type';
 
 /**
  * CTA / Prompt variations.

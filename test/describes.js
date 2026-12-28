@@ -55,9 +55,11 @@ function describeEnv(factory) {
     return describeFunc(name, function () {
       const env = Object.create(null);
 
-      beforeEach(async () => {
+      beforeEach(() => {
         // Set up all fixtures.
-        await Promise.all(fixtures.map((fixture) => fixture.setup(env)));
+        for (const fixture of fixtures) {
+          fixture.setup(env);
+        }
       });
 
       afterEach(() => {
@@ -127,26 +129,21 @@ class RealWinFixture {
 
   /** @override */
   setup(env) {
-    return new Promise((resolve, reject) => {
-      const iframe = document.createElement('iframe');
-      env.iframe = iframe;
-      iframe.name = 'test_' + iframeCount++;
-      iframe.srcdoc = '<!doctype><html><head><body style="margin:0">';
-      iframe.onload = () => {
-        const win = iframe.contentWindow;
-        env.win = win;
+    const iframe = document.createElement('iframe');
+    env.iframe = iframe;
+    iframe.name = 'test_' + iframeCount++;
+    document.body.appendChild(iframe);
 
-        // Flag as being a test window.
-        win.TEST_IFRAME = true;
+    const win = iframe.contentWindow;
+    iframe.contentDocument.body.style.margin = '0';
 
-        // Block external resource requests.
-        doNotLoadExternalResourcesInTest(win);
+    env.win = win;
 
-        resolve();
-      };
-      iframe.onerror = reject;
-      document.body.appendChild(iframe);
-    });
+    // Flag as being a test window.
+    win.TEST_IFRAME = true;
+
+    // Block external resource requests.
+    doNotLoadExternalResourcesInTest(win);
   }
 
   /** @override */
@@ -186,9 +183,26 @@ function doNotLoadExternalResourcesInTest(win) {
       },
     });
 
-    if (tagName == 'iframe') {
-      element.srcdoc = '<h1>Fake iframe</h1>';
-    }
+    // Block setAttribute('src', ...) for external URLs as well while allowing
+    // about:blank so child iframes load without async srcdoc navigation.
+    const setAttribute = element.setAttribute;
+    const getAttribute = element.getAttribute;
+    element.setAttribute = function (name, value) {
+      if (String(name).toLowerCase() === 'src') {
+        if (String(value) !== 'about:blank') {
+          element.fakeSrc = String(value);
+          return;
+        }
+        element.fakeSrc = '';
+      }
+      return setAttribute.apply(this, arguments);
+    };
+    element.getAttribute = function (name) {
+      if (String(name).toLowerCase() === 'src' && element.fakeSrc) {
+        return element.fakeSrc;
+      }
+      return getAttribute.apply(this, arguments);
+    };
 
     return element;
   };

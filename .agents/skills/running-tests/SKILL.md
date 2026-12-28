@@ -5,7 +5,7 @@ description: How to correctly run unit tests in the Subscribe with Google (swg-j
 
 # Running Unit Tests in swg-js
 
-Unit tests run in headless Chromium via [Vitest](https://vitest.dev/) (`vitest.config.ts`).
+Unit tests run in headless Chromium via [Vitest](https://vitest.dev/) (`vitest.config.mts`).
 
 ## Running All Unit Tests
 

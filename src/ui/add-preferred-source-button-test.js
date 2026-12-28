@@ -14,11 +14,11 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../i18n/strings';
 import {AddPreferredSourceButton} from './add-preferred-source-button';
 import {AddPreferredSourceStatus, AnalyticsEvent} from '../proto/api_messages';
 import {ClientEventManager} from '../runtime/client-event-manager';
 import {GOOGLE_G_LOGO_IMAGE_DATA} from '../utils/assets';
-import {I18N_STRINGS} from '../i18n/strings';
 import {resolveDoc} from '../model/doc';
 
 describes.realWin('AddPreferredSourceButton', (env) => {

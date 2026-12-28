@@ -13,15 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const gulp = require('gulp-help')(require('gulp'));
-const log = require('fancy-log');
-const path = require('path');
-const srcGlobs = require('../config').presubmitGlobs;
-const through2 = require('through2');
-
-const {red, blue} = require('ansi-colors');
+import {blue, expandGlobs, log, red} from './helpers.js';
+import {presubmitGlobs as srcGlobs} from '../config.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const dedicatedCopyrightNoteSources = /(\.js|\.css|\.go)$/;
 
@@ -54,7 +50,6 @@ const forbiddenTerms = {
       'examples/sample-pub/sample-pub-app.js',
       'examples/sample-pub/service/sample-pub-oauth-app.js',
       'examples/sample-pub/service/authorization-app.js',
-      'src/runtime/propensity-server.ts',
     ],
   },
   'getCookie\\W': {
@@ -347,43 +342,37 @@ function isMissingTerms(file) {
  * Check a file for all the required terms and
  * any forbidden terms and log any errors found.
  */
-function checkRules() {
+export function checkRules() {
   let forbiddenFound = false;
   let missingRequirements = false;
-  return gulp
-    .src(srcGlobs)
-    .pipe(
-      through2.obj((file, enc, cb) => {
-        forbiddenFound = hasAnyTerms(file) || forbiddenFound;
-        missingRequirements = isMissingTerms(file) || missingRequirements;
-        cb();
-      })
-    )
-    .on('end', () => {
-      if (forbiddenFound) {
-        log(
-          blue(
-            'Please remove these usages or consult with the Subscribe' +
-              ' with Google team.'
-          )
-        );
-      }
-      if (missingRequirements) {
-        log(
-          blue(
-            'Adding these terms (e.g. by adding a required LICENSE ' +
-              'to the file)'
-          )
-        );
-      }
-      if (forbiddenFound || missingRequirements) {
-        process.exit(1);
-      }
-    });
+  const files = expandGlobs(srcGlobs);
+  for (const relative of files) {
+    const file = {
+      path: path.resolve(relative),
+      relative,
+      contents: fs.readFileSync(relative),
+    };
+    forbiddenFound = hasAnyTerms(file) || forbiddenFound;
+    missingRequirements = isMissingTerms(file) || missingRequirements;
+  }
+  if (forbiddenFound) {
+    log(
+      blue(
+        'Please remove these usages or consult with the Subscribe' +
+          ' with Google team.'
+      )
+    );
+  }
+  if (missingRequirements) {
+    log(
+      blue('Adding these terms (e.g. by adding a required LICENSE to the file)')
+    );
+  }
+  if (forbiddenFound || missingRequirements) {
+    process.exit(1);
+  }
 }
 
-module.exports = {
-  checkRules,
-};
-checkRules.description =
-  'Run validation against files to check for forbidden and required terms';
+if (import.meta.main) {
+  checkRules();
+}

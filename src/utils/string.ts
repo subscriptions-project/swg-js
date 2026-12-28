@@ -93,8 +93,6 @@ function toHex(buffer: ArrayBuffer): string {
 /**
  * Returns a hexadecimal 128 character string that is the
  * SHA-512 hash of the passed string.
- * @param {string} stringToHash
- * @return {!Promise<string>}
  */
 export async function hash(stringToHash: string): Promise<string> {
   const subtle = self.crypto?.subtle;

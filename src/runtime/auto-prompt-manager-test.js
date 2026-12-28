@@ -1522,6 +1522,29 @@ describes.realWin('AutoPromptManager', (env) => {
       );
       expect(contributionPromptFnSpy).not.toHaveBeenCalled();
     });
+
+    it('leaves non-miniprompt types unchanged on wide desktop viewports', async () => {
+      win./*OK*/ innerWidth = 500;
+
+      await autoPromptManager.showAutoPrompt({
+        autoPromptType: AutoPromptType.CONTRIBUTION_LARGE,
+        alwaysShow: true,
+      });
+
+      expect(logEventSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: AnalyticsEvent.EVENT_DISABLE_MINIPROMPT_DESKTOP,
+        })
+      );
+      expect(contributionPromptFnSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores unknown events passed directly to storeEvent', async () => {
+      await autoPromptManager.storeEvent(AnalyticsEvent.UNKNOWN);
+
+      expect(storageGetSpy).not.toHaveBeenCalled();
+      expect(storageSetSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('Call to Action (CTA) Button', () => {

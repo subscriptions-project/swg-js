@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import {Config} from '../../api/subscriptions';
-import {GrantReasonType, PaywallType} from './constants';
+import type {Config} from '../../api/subscriptions';
+import type {GrantReasonType, PaywallType} from './constants';
 
 /**
  * User object that Publisher JS receives after users sign in.

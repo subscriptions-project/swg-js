@@ -798,6 +798,23 @@ describes.realWin('GaaMetering', () => {
         'Showcase articles must define a product ID with either JSON-LD or Microdata.'
       );
     });
+
+    it('falls back when JSON-LD lacks productID and ignores empty microdata productID', () => {
+      removeJsonLdScripts();
+      const ldJsonScript = self.document.createElement('script');
+      ldJsonScript.type = 'application/ld+json';
+      ldJsonScript.textContent = '{"@type": "NewsArticle"}';
+      self.document.head.appendChild(ldJsonScript);
+      microdata.innerHTML =
+        '<div itemscope itemtype="http://schema.org/Product" itemprop="isPartOf">' +
+        '<meta itemprop="productID" content=""/>' +
+        '</div>';
+
+      expect(() => GaaMetering.getProductIDFromPageConfig_()).toThrow(
+        'Showcase articles must define a product ID with either JSON-LD or Microdata.'
+      );
+      ldJsonScript.remove();
+    });
   });
 
   describe('isArticleFreeFromPageConfig_', () => {
@@ -851,6 +868,16 @@ describes.realWin('GaaMetering', () => {
       removeJsonLdScripts();
       // Remove microdata
       microdata.innerHTML = '';
+
+      expect(GaaMetering.isArticleFreeFromPageConfig_()).toBe(false);
+    });
+
+    it('returns false when microdata isAccessibleForFree content is empty', () => {
+      removeJsonLdScripts();
+      microdata.innerHTML =
+        '<div itemscope itemtype="http://schema.org/NewsArticle">' +
+        '<meta itemprop="isAccessibleForFree" content=""/>' +
+        '</div>';
 
       expect(GaaMetering.isArticleFreeFromPageConfig_()).toBe(false);
     });
@@ -2122,10 +2149,9 @@ describes.realWin('GaaMetering', () => {
         granted: false,
       };
       const validateUserStateSpy = vi.spyOn(GaaMetering, 'validateUserState');
-      const registerUserPromise = new Promise(async (resolve) => {
-        await GaaMetering.getGaaUserPromise();
-        resolve(returnedUserState);
-      });
+      const registerUserPromise = GaaMetering.getGaaUserPromise().then(
+        () => returnedUserState
+      );
 
       // Mock showWithNativeRegistrationButton to return jwt
       const showWithNativeRegistrationButtonPromise = new Promise((resolve) => {
@@ -2163,6 +2189,47 @@ describes.realWin('GaaMetering', () => {
         'registerUserPromise resolved'
       );
       expect(validateUserStateSpy).toHaveBeenCalledWith(returnedUserState);
+    });
+
+    it('invokes showPaywall on native subscribe request and ignores invalid registerUserPromise result', async () => {
+      const showPaywallSpy = vi.fn();
+      const unlockArticleSpy = vi.fn();
+      const registerUserPromise = GaaMetering.getGaaUserPromise().then(
+        () => ({})
+      );
+      const showWithNativeRegistrationButtonPromise = Promise.resolve(
+        SIGN_IN_WITH_GOOGLE_JWT
+      );
+      vi.spyOn(
+        GaaMeteringRegwall,
+        'showWithNativeRegistrationButton'
+      ).mockReturnValue(showWithNativeRegistrationButtonPromise);
+
+      GaaMetering.init({
+        googleApiClientId: GOOGLE_API_CLIENT_ID,
+        allowedReferrers: ['example.com', 'test.com', 'localhost'],
+        userState: {
+          granted: false,
+        },
+        unlockArticle: unlockArticleSpy,
+        showPaywall: showPaywallSpy,
+        handleSwGEntitlement: () => {},
+        registerUserPromise,
+        handleLoginPromise: new Promise(() => {}),
+        publisherEntitlementPromise: Promise.resolve({granted: false}),
+      });
+
+      const nativeSubscribeCallback =
+        subscriptionsMock.setOnNativeSubscribeRequest.mock.calls[0][0];
+      nativeSubscribeCallback();
+      expect(showPaywallSpy).toHaveBeenCalledTimes(1);
+
+      await tick();
+      await GaaMetering.getOnReadyPromise();
+      await showWithNativeRegistrationButtonPromise;
+      await registerUserPromise;
+      await tick();
+      expect(unlockArticleSpy).not.toHaveBeenCalled();
     });
 
     it('shows GoogleRegwall with 3P button when authorizationUrl is supplied', async () => {
@@ -2346,15 +2413,11 @@ describes.realWin('GaaMetering', () => {
 
     it('calls unlockArticleIfGranted if handleLoginUserState is valid', async () => {
       const unlockArticleIfGranted = vi.fn();
-      const handleLoginPromise = new Promise(async (resolve) => {
-        await GaaMetering.getLoginPromise();
-        const handleLoginUserState = {
-          id: 12345,
-          registrationTimestamp: Date.now() / 1000,
-          granted: false,
-        };
-        resolve(handleLoginUserState);
-      });
+      const handleLoginPromise = GaaMetering.getLoginPromise().then(() => ({
+        id: 12345,
+        registrationTimestamp: Date.now() / 1000,
+        granted: false,
+      }));
       GaaMetering.handleLoginRequest(
         handleLoginPromise,
         unlockArticleIfGranted
@@ -2370,13 +2433,9 @@ describes.realWin('GaaMetering', () => {
 
     it("doens't unlock article if handleLoginUserState is invalid", async () => {
       const unlockArticleIfGranted = vi.fn();
-      const handleLoginPromise = new Promise(async (resolve) => {
-        await GaaMetering.getLoginPromise();
-        const userStateInvalid = {
-          id: 12345,
-        };
-        resolve(userStateInvalid);
-      });
+      const handleLoginPromise = GaaMetering.getLoginPromise().then(() => ({
+        id: 12345,
+      }));
 
       GaaMetering.handleLoginRequest(
         handleLoginPromise,
@@ -2560,7 +2619,7 @@ describes.realWin('GaaMetering', () => {
       const onReadyPromise = GaaMetering.getOnReadyPromise();
       setTimeout(() => {
         self.window.dispatchEvent(new Event('load'));
-      }, 500);
+      }, 0);
       await expect(onReadyPromise).resolves.toBeUndefined();
     });
   });

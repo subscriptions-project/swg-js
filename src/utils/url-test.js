@@ -172,6 +172,10 @@ describes.realWin('parseUrl', () => {
     expect(parseUrl('data:12345').origin).toBe('data:12345');
   });
 
+  it('should preserve protocol+host origin for custom scheme URLs with a host', () => {
+    expect(parseUrl('foo://example.com/path').origin).toBe('foo://example.com');
+  });
+
   it('should parse URL query string', () => {
     const url = '?test=1&name=new&product=something';
     const parsedQueryObject = parseQueryString(url);

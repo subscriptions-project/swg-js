@@ -16,16 +16,13 @@
 
 import {AttributionParams} from '../model/attribution-params';
 import {AutoPromptConfig} from '../model/auto-prompt-config';
-import {
-  ClientConfig,
-  ClientConfigJson,
-  UiPredicates,
-} from '../model/client-config';
-import {ClientOptions} from '../api/basic-subscriptions';
+import {ClientConfig, UiPredicates} from '../model/client-config';
 import {ClientTheme} from '../api/subscriptions';
-import {Deps} from './deps';
-import {Fetcher} from './fetcher';
 import {serviceUrl} from './services';
+import type {ClientConfigJson} from '../model/client-config';
+import type {ClientOptions} from '../api/basic-subscriptions';
+import type {Deps} from './deps';
+import type {Fetcher} from './fetcher';
 
 /**
  * Manager of how the client should be configured. Fetches and stores

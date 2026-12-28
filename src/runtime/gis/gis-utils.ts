@@ -1,16 +1,16 @@
-import {Deps} from '../deps';
-import {
-  GisCredentialResponse,
-  ProcessGisCredentialResult,
-} from '../../api/subscriptions';
-import {GisInteropManager} from './gis-interop-manager';
 import {InterventionType} from '../../api/intervention-type';
-import {Message} from '../../proto/api_messages';
 import {StorageKeys} from '../../utils/constants';
 import {XhrFetcher} from '../fetcher';
 import {addQueryParam, parseUrl} from '../../utils/url';
 import {serviceUrl} from '../services';
 import {setImportantStyles} from '../../utils/style';
+import type {Deps} from '../deps';
+import type {
+  GisCredentialResponse,
+  ProcessGisCredentialResult,
+} from '../../api/subscriptions';
+import type {GisInteropManager} from './gis-interop-manager';
+import type {Message} from '../../proto/api_messages';
 
 /**
  * The mode of the GIS.

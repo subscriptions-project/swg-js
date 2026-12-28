@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-import {CSSResultOrNative, css} from 'lit';
 import {MdOutlinedButton} from '@material/web/button/outlined-button.js';
+import {css} from 'lit';
+import type {CSSResultOrNative} from 'lit';
 
 export class PublisherOutlinedButton extends MdOutlinedButton {
   static override styles: CSSResultOrNative[] = [

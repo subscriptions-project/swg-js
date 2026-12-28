@@ -14,24 +14,30 @@
  * limitations under the License.
  */
 
-import {GOOGLE_DOMAIN_URL, expectPopupUrl, getSwgInnerFrame} from '../helpers';
-import {expect, test} from '@playwright/test';
+import {
+  GOOGLE_DOMAIN_URL,
+  expect,
+  expectPopupUrl,
+  getSwgInnerFrame,
+  test,
+  waitForSwgDialogStable,
+} from '../helpers';
 
 test.describe('Manual initialization', {tag: '@buyflow'}, () => {
   test('Show offers on web', async ({page}) => {
     await page.goto('/examples/sample-pub/1?manualInitialization');
     await expect(page).toHaveTitle('16 Top Spots for Hiking - The Scenic');
-    await expect(page.locator('iframe.swg-dialog')).toBeVisible();
 
     const frame = getSwgInnerFrame(page, 'offersiframe');
-    await expect(frame.locator('.K2Fgzb')).toContainText(
-      'Subscribe with your Google Account'
-    );
-    await expect(frame.locator('.wlhaj.I3RyHc')).toContainText(
-      'Already subscribed?'
-    );
-    await expect(frame.locator('.amekj').first()).toContainText('Weekly');
-    await expect(frame.locator('.e02Wob').first()).toContainText('$9.99/week');
+    await expect(
+      frame.getByText('Subscribe with your Google Account')
+    ).toBeVisible();
+    await expect(
+      frame.getByRole('button', {name: /Already subscribed\?/i})
+    ).toBeVisible();
+    await expect(frame.getByText('Weekly').first()).toBeVisible();
+    await expect(frame.getByText('$9.99/week').first()).toBeVisible();
+    await waitForSwgDialogStable(page, 'offersiframe');
   });
 
   test('Selecting an offer triggers Google Sign-In prompt', async ({page}) => {
@@ -39,7 +45,7 @@ test.describe('Manual initialization', {tag: '@buyflow'}, () => {
     await expect(page).toHaveTitle('16 Top Spots for Hiking - The Scenic');
 
     const frame = getSwgInnerFrame(page, 'offersiframe');
-    const offer = frame.locator('.qLPyoc').first();
+    const offer = frame.locator('[data-sku]').first();
     await expect(offer).toBeVisible();
     await expectPopupUrl(page, offer, GOOGLE_DOMAIN_URL);
   });

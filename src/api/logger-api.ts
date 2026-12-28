@@ -39,12 +39,12 @@ export enum Event {
    * IMPRESSION_PAYWALL event.
    * User hits a paywall.
    * Every impression should be qualified as active or passive.
-   * The field 'active' of PropensityEvent, which carries this
+   * The field 'active' of PublisherEvent, which carries this
    * event, must be set to true or false to indicate this.
    * If the user has run out of metering, and that’s why was shown
    * a paywall, that would be a passive impression of the paywall.
    * For example:
-   * const propensityEvent = {
+   * const publisherEvent = {
    *  name: 'paywall',
    *  active: false,
    * }
@@ -54,11 +54,11 @@ export enum Event {
    * IMPRESSION_AD event.
    * User has been shown a subscription ad.
    * Every impression should be qualified as active or passive.
-   * The field 'active' of PropensityEvent, which carries this
+   * The field 'active' of PublisherEvent, which carries this
    * event, must be set to true or false to indicate this.
    * The JSON block can provide the name of the subscription ad
    * creative or campaign. Ad impressions are usually passive.
-   * const propensityEvent = {
+   * const publisherEvent = {
    *   name: 'ad_shown',
    *   active: false,
    *   data: {'ad_name': 'fall_ad'}
@@ -69,7 +69,7 @@ export enum Event {
    * IMPRESSION_OFFERS event.
    * User has been shown a list of available offers for subscription.
    * Every impression should be qualified as active or passive.
-   * The field 'active' of PropensityEvent, which carries this
+   * The field 'active' of PublisherEvent, which carries this
    * event, must be set to true or false to indicate this.
    * The JSON block can provide a list of products displayed,
    * and the source to indicate why the user was shown the offer.
@@ -77,14 +77,14 @@ export enum Event {
    * In the cases below, the user took action before seeing the offers,
    * and therefore considered active impression.
    * For example:
-   * const propensityEvent = {
+   * const publisherEvent = {
    *   name: 'offers_shown',
    *   active: true,
    *   data: {'offers': ['basic-monthly', 'premium-weekly'],
    *           'source': 'ad-click'}
    * }
    * For example:
-   * const propensityEvent = {
+   * const publisherEvent = {
    *   name: 'offers_shown',
    *   active: true,
    *   data: {'offers': ['basic-monthly', 'premium-weekly'],
@@ -93,7 +93,7 @@ export enum Event {
    * If the user was shown the offers as a result of paywall metering
    * expiration, it is considered a passive impression.
    * For example:
-   * const propensityEvent = {
+   * const publisherEvent = {
    *   name: 'offers_shown',
    *   active: false,
    *   data: {'offers': ['basic-monthly', 'premium-weekly'],
@@ -119,13 +119,13 @@ export enum Event {
    *   or ACTION_PAYMENT_FLOW_STARTED depending on if that button
    *   took the user to a checkout page on the publishers site or
    *   directly started the payment flow).
-   * The field 'active' of PropensityEvent, which carries this
+   * The field 'active' of PublisherEvent, which carries this
    * event, must be set to true since this is a user action.
    * The JSON block with this event can provide additional information
    * such as the source, indicating what caused the user to navigate
    * to this page.
    * For example:
-   * const propensityEvent = {
+   * const publisherEvent = {
    *   name: 'subscriptions_landing_page',
    *   active: true,
    *   data: {'source': 'marketing_via_email'}
@@ -135,7 +135,7 @@ export enum Event {
   /**
    * ACTION_OFFER_SELECTED event.
    * User has selected an offer.
-   * The field 'active' of PropensityEvent, which carries this
+   * The field 'active' of PublisherEvent, which carries this
    * event, must be set to true since this is a user action.
    * The JSON block can provide the product selected.
    * For example: {
@@ -150,11 +150,11 @@ export enum Event {
   /**
    * ACTION_PAYMENT_FLOW_STARTED event.
    * User has started payment flow.
-   * The field 'active' of PropensityEvent, which carries this
+   * The field 'active' of PublisherEvent, which carries this
    * event, must be set to true since this is a user action.
    * The JSON block can provide the product selected.
    * For example:
-   * const propensityEvent = {
+   * const publisherEvent = {
    *   name: 'payment_flow_started',
    *   active: true,
    *   data: {product': 'basic-monthly'}
@@ -164,11 +164,11 @@ export enum Event {
   /**
    * ACTION_PAYMENT_COMPLETED.
    * User has made the payment for a subscription.
-   * The field 'active' of PropensityEvent, which carries this
+   * The field 'active' of PublisherEvent, which carries this
    * event, must be set to true since this is a user action.
    * The JSON block can provide the product user paid for.
    * For example:
-   * const propensityEvent = {
+   * const publisherEvent = {
    *   name: 'payment_complete',
    *   active: true,
    *   data: {product': 'basic-monthly'}
@@ -177,12 +177,12 @@ export enum Event {
   ACTION_PAYMENT_COMPLETED = 'payment_complete',
   /**
    * EVENT_CUSTOM: custom publisher event.
-   * The field 'active' of PropensityEvent, which carries this
+   * The field 'active' of PublisherEvent, which carries this
    * event, must be set to true or false depending on if the event
    * was generated as a result of a user action.
    * The JSON block can provide the event name for the custom event.
    * For example:
-   * const propensityEvent = {
+   * const publisherEvent = {
    *   name: 'custom',
    *   active: true,
    *   data: {
@@ -195,7 +195,7 @@ export enum Event {
 }
 
 /**
- * Propensity Event
+ * Publisher Event
  * Properties:
  * - name: Required. Name should be valid string in the Event
  *         enum within src/api/logger-api.js.
@@ -223,7 +223,6 @@ export interface LoggerApi {
    * Send a buy-flow event that occurred on the publisher's site to Google.  The
    * ultimate destination is controlled by configuration settings.  Publisher
    * configuration available:
-   *   enablePropensity - Sends data to the Propensity to Subscribe ads server.
    *   enableSwgAnalytics - Sends data to Google's analytics server for buy-flow
    *     comparison purposes.
    */

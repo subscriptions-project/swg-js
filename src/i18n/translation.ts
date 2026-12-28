@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {I18N_STRINGS} from './strings';
+import * as I18N_STRINGS from './strings';
 
 /* Language code to string mapping. English is always provided. */
 export type Translation = {

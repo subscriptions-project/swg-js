@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-import {
-  ClientTheme,
+import type {ClientTheme} from './subscriptions';
+import type {Entitlements} from './entitlements';
+import type {
   GisCredentialResponse,
   ProcessGisCredentialResult,
 } from './subscriptions';
-import {Entitlements} from './entitlements';
-import {SubscribeResponse} from './subscribe-response';
+import type {SubscribeResponse} from './subscribe-response';
 
 /**
  * Interface for users of the basic tier of Subscribe with Google.

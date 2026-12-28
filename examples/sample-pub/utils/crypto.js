@@ -14,20 +14,17 @@
  * limitations under the License.
  */
 
-// To resolve 'exports', 'Buffers' is not defined no-undef error.
-/*eslint-env node*/
-
 /**
  * @param {!Object<string, *>} object
  * @return {string}
  */
-exports.encrypt = (object) => 'encrypted(' + JSON.stringify(object) + ')';
+export const encrypt = (object) => 'encrypted(' + JSON.stringify(object) + ')';
 
 /**
  * @param {string} s
  * @return {!Object<string, *>}
  */
-exports.decrypt = (s) => {
+export const decrypt = (s) => {
   if (s.indexOf('encrypted(') != 0) {
     throw new Error('Cannot decrypt "' + s + '"');
   }
@@ -43,10 +40,31 @@ exports.decrypt = (s) => {
  * @param {string} s
  * @return {string}
  */
-exports.toBase64 = (s) => Buffer.from(s).toString('base64');
+export const toBase64 = (s) => Buffer.from(s).toString('base64');
 
 /**
  * @param {string} s
  * @return {string}
  */
-exports.fromBase64 = (s) => Buffer.from(s, 'base64').toString();
+export const fromBase64 = (s) => Buffer.from(s, 'base64').toString();
+
+/**
+ * Decodes a JWT payload without verifying its signature.
+ *
+ * @param {string} token
+ * @return {?Object<string, *>}
+ */
+export const decodeJwtPayload = (token) => {
+  if (typeof token !== 'string') {
+    return null;
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) {
+    return null;
+  }
+  try {
+    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+};

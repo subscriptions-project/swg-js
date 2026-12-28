@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-import {AnalyticsEvent, EventOriginator} from '../../proto/api_messages';
-import {ShowcaseEvent, Subscriptions} from '../../api/subscriptions';
+import {EventOriginator} from '../../proto/api_messages';
 import {parseQueryString} from '../../utils/url';
 import {showcaseEventToAnalyticsEvents} from '../event-type-mapping';
+import type {AnalyticsEvent} from '../../proto/api_messages';
+import type {ShowcaseEvent} from '../../api/subscriptions';
+import type {Subscriptions} from '../../api/subscriptions';
 
 /**
  * Returns true if the query string contains fresh Google Article Access (GAA) params.
@@ -74,7 +76,7 @@ export async function configureGoogleSignIn(): Promise<void> {
   // Wait for Google Sign-In API.
   await new Promise<void>((resolve) => {
     const apiCheckInterval = setInterval(() => {
-      if (!!self.gapi) {
+      if (self.gapi) {
         clearInterval(apiCheckInterval);
         resolve();
       }
@@ -86,7 +88,9 @@ export async function configureGoogleSignIn(): Promise<void> {
 
   // Specify "redirect" mode. It plays nicer with webviews.
   // Only initialize Google Sign-In once.
-  self.gapi.auth2.getAuthInstance() || self.gapi.auth2.init();
+  if (!self.gapi.auth2.getAuthInstance()) {
+    self.gapi.auth2.init();
+  }
 }
 
 /**

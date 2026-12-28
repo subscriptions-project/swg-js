@@ -15,9 +15,9 @@
  */
 
 import {AudienceActionIframeFlow} from '../runtime/audience-action-flow';
-import {Deps} from '../runtime/deps';
-import {Intervention} from '../runtime/intervention';
 import {InterventionType} from './intervention-type';
+import type {Deps} from '../runtime/deps';
+import type {Intervention} from '../runtime/intervention';
 
 /**
  * Opt-in data passed to the AvailableIntervention.show callback for an opt-in

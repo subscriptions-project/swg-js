@@ -38,9 +38,6 @@ export class AutoPromptConfig {
   impressionConfig: ImpressionConfig;
   frequencyCapConfig: FrequencyCapConfig;
 
-  /**
-   * @param {!AutoPromptConfigParams=} params
-   */
   constructor({
     displayDelaySeconds,
     numImpressionsBetweenPrompts,

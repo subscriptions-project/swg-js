@@ -15,17 +15,17 @@
  */
 
 import {AnalyticsEvent} from '../../proto/api_messages';
-import {ClientEventManager} from '../client-event-manager';
-import {Doc} from '../../model/doc';
-import {EntitlementsManager} from '../entitlements-manager';
-import {PageConfig} from '../../model/page-config';
-import {Storage} from '../storage';
 import {StorageKeys} from '../../utils/constants';
 import {addQueryParams} from '../../utils/url';
 import {createElement} from '../../utils/dom';
 import {feOrigin} from '../services';
 import {feUrl} from '../services';
 import {setImportantStyles} from '../../utils/style';
+import type {ClientEventManager} from '../client-event-manager';
+import type {Doc} from '../../model/doc';
+import type {EntitlementsManager} from '../entitlements-manager';
+import type {PageConfig} from '../../model/page-config';
+import type {Storage} from '../storage';
 
 /**
  * The states of the GisInteropManager.
@@ -181,21 +181,26 @@ export class GisInteropManager {
   }
 
   private messageHandler(ev: MessageEvent) {
-    if (this.state === GisInteropManagerStates.WAITING_FOR_PING) {
-      this.handleWaitingForPingState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME
-    ) {
-      this.handleLoadingCommunicationIframeState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED ||
-      this.state === GisInteropManagerStates.YIELDED
-    ) {
-      this.handleCommunicationIframeEstablishedState(ev);
-    } else if (
-      this.state === GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS
-    ) {
-      this.handleTokenUpdateInProgressState(ev);
+    switch (this.state) {
+      case GisInteropManagerStates.WAITING_FOR_PING:
+        this.handleWaitingForPingState(ev);
+        break;
+      case GisInteropManagerStates.LOADING_COMMUNICATION_IFRAME:
+        this.handleLoadingCommunicationIframeState(ev);
+        break;
+      case GisInteropManagerStates.COMMUNICATION_IFRAME_ESTABLISHED:
+      case GisInteropManagerStates.YIELDED:
+        this.handleCommunicationIframeEstablishedState(ev);
+        break;
+      case GisInteropManagerStates.TOKEN_UPDATE_IN_PROGRESS:
+        this.handleTokenUpdateInProgressState(ev);
+        break;
+      /* v8 ignore start -- compile-time exhaustiveness check */
+      default: {
+        const exhaustive: never = this.state;
+        void exhaustive;
+      }
+      /* v8 ignore stop */
     }
   }
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {ActivityIframePort, ActivityPorts} from '../components/activities';
+import * as I18N_STRINGS from '../i18n/strings';
 import {
   AnalyticsContext,
   AnalyticsEvent,
@@ -23,13 +23,8 @@ import {
   EventOriginator,
   EventParams,
   FinishedLoggingResponse,
-  Timestamp,
 } from '../proto/api_messages';
-import {ClientEvent} from '../api/client-event-manager-api';
 import {ClientEventManager} from './client-event-manager';
-import {Deps} from './deps';
-import {Doc} from '../model/doc';
-import {I18N_STRINGS} from '../i18n/strings';
 import {INTERNAL_RUNTIME_VERSION} from '../constants';
 import {createElement} from '../utils/dom';
 import {feUrl} from './services';
@@ -45,6 +40,11 @@ import {getSwgTransactionId} from '../utils/string';
 import {log} from '../utils/log';
 import {setImportantStyles} from '../utils/style';
 import {toDuration, toTimestamp} from '../utils/date-utils';
+import type {ActivityIframePort, ActivityPorts} from '../components/activities';
+import type {ClientEvent} from '../api/client-event-manager-api';
+import type {Deps} from './deps';
+import type {Doc} from '../model/doc';
+import type {Timestamp} from '../proto/api_messages';
 
 const iframeStyles = {
   opacity: '0',
@@ -319,7 +319,7 @@ export class AnalyticsService {
     const meta = new AnalyticsEventMeta();
     meta.setEventOriginator(event.eventOriginator);
     meta.setIsFromUserAction(!!event.isFromUserAction);
-    if (!!event.configurationId) {
+    if (event.configurationId) {
       meta.setConfigurationId(event.configurationId);
     }
     // Update the request's timestamp.

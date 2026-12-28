@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import {PageConfig} from '../model/page-config';
 import {StorageKeysWithoutPublicationIdSuffix} from '../utils/constants';
+import type {PageConfig} from '../model/page-config';
 
 const PREFIX = 'subscribe.google.com';
 const TWO_WEEKS = 2 * 7 * 24 * 60 * 60 * 1000;

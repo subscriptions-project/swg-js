@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import {Duration} from '../model/auto-prompt-config';
-import {InterventionType} from './intervention-type';
+import type {Duration} from '../model/auto-prompt-config';
+import type {InterventionType} from './intervention-type';
 
 export interface ActionOrchestration {
   interventionFunnel: InterventionFunnel;

@@ -113,7 +113,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
     expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
@@ -148,7 +148,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
     expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
@@ -176,7 +176,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
     expect(logSwgEventSpy).toHaveBeenCalledTimes(2);
@@ -211,7 +211,7 @@ describes.realWin('MeterToastApi', (env) => {
       expect(openIframeSpy).toHaveBeenCalledTimes(1);
       expect(openIframeSpy).toHaveBeenCalledWith(
         expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-        'https://news.google.com/swg/ui/v1/meteriframe?_=_&origin=about%3Asrcdoc',
+        'https://news.google.com/swg/ui/v1/meteriframe?_=_&origin=about%3Ablank',
         iframeArgs
       );
     });
@@ -276,6 +276,47 @@ describes.realWin('MeterToastApi', (env) => {
     expect(messageStub).toHaveBeenCalledTimes(1);
     expect(messageStub).toHaveBeenCalledWith(TOAST_CLOSE_REQUEST);
     expect(onConsumeCallbackFake).toHaveBeenCalledTimes(1);
+  });
+
+  it('should close iframe on click without an onConsumeCallback set', async () => {
+    meterToastApi = new MeterToastApi(runtime);
+    vi.spyOn(meterToastApi, 'isMobile_').mockReturnValue(true);
+    const messageStub = vi.spyOn(port, 'execute').mockImplementation(() => {});
+    await meterToastApi.start();
+    await win.dispatchEvent(new Event('click'));
+    expect(messageStub).toHaveBeenCalledTimes(1);
+    expect(messageStub).toHaveBeenCalledWith(TOAST_CLOSE_REQUEST);
+  });
+
+  it('handles cancellation without an onConsumeCallback set', async () => {
+    meterToastApi = new MeterToastApi(runtime);
+    vi.spyOn(meterToastApi, 'isMobile_').mockReturnValue(true);
+    port.acceptResult = () =>
+      Promise.reject(new DOMException('abort', 'AbortError'));
+    await meterToastApi.start();
+    await tick(1);
+    expect(openIframeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles removeCloseEventListener safely on desktop before start', () => {
+    meterToastApi.isMobile_.mockReturnValue(false);
+    expect(() => meterToastApi.removeCloseEventListener()).not.toThrow();
+  });
+
+  it('skips mobile shadow and desktop loading width when media queries do not match', async () => {
+    vi.spyOn(win, 'matchMedia').mockReturnValue({
+      matches: false,
+      addListener: () => {},
+    });
+    await meterToastApi.start();
+    const dialogEl = runtime.dialogManager().getDialog().getElement();
+    const loadingEl = runtime
+      .dialogManager()
+      .getDialog()
+      .getLoadingView()
+      .getElement();
+    expect(getStyle(dialogEl, 'box-shadow')).not.toBe(IFRAME_BOX_SHADOW);
+    expect(getStyle(loadingEl, 'width')).not.toBe(MINIMIZED_IFRAME_SIZE);
   });
 
   it('should not close iframe on scroll events on mobile', async () => {
@@ -432,7 +473,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
 
@@ -456,7 +497,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
     const element = runtime.dialogManager().getDialog().getElement();
@@ -474,7 +515,7 @@ describes.realWin('MeterToastApi', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
       iframeArgs
     );
 
@@ -496,21 +537,21 @@ describes.realWin('MeterToastApi', (env) => {
       description:
         'should open the iframe without locale set if no language or forceLangInIframes set in clientConfig',
       expectedPath:
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
     },
     {
       description:
         'should open the iframe without locale set if no language but forceLangInIframes enabled in clientConfig',
       forceLangInIframes: true,
       expectedPath:
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
     },
     {
       description:
         'should open the iframe without locale set if language set but forceLangInIframes disabled in clientConfig',
       lang: 'pt-BR',
       expectedPath:
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc',
+        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank',
     },
     {
       description:
@@ -518,7 +559,7 @@ describes.realWin('MeterToastApi', (env) => {
       lang: 'pt-BR',
       forceLangInIframes: true,
       expectedPath:
-        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Asrcdoc&hl=pt-BR',
+        'https://news.google.com/swg/ui/v1/metertoastiframe?_=_&origin=about%3Ablank&hl=pt-BR',
     },
   ].forEach(({description, lang, forceLangInIframes, expectedPath}) => {
     it(description, async () => {
@@ -581,6 +622,19 @@ describes.realWin('MeterToastApi', (env) => {
     expect(loginStub).toHaveBeenCalledWith({
       linkRequested: false,
     });
+  });
+
+  it('ignores AlreadySubscribedResponse when subscriberOrMember is false', async () => {
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+
+    await meterToastApi.start();
+    const response = new AlreadySubscribedResponse();
+    response.setSubscriberOrMember(false);
+    messageMap['AlreadySubscribedResponse'](response);
+
+    expect(loginStub).not.toHaveBeenCalled();
   });
 
   it('should send an empty EntitlementsResponse to show the no entitlement found toast on Activity iFrame view', async () => {

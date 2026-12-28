@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import * as I18N_STRINGS from '../../i18n/strings';
 import {AnalyticsEvent} from '../../proto/api_messages';
 import {
   GOOGLE_3P_SIGN_IN_BUTTON_ID,
@@ -24,7 +25,6 @@ import {
   SIGN_IN_WITH_GOOGLE_BUTTON_ID,
 } from './html-templates';
 import {GaaMeteringRegwall} from './';
-import {I18N_STRINGS} from '../../i18n/strings';
 import {JwtHelper} from '../../utils/jwt';
 import {
   POST_MESSAGE_COMMAND_3P_BUTTON_CLICK,
@@ -475,6 +475,12 @@ describes.realWin('GaaMeteringRegwall', () => {
     it('handles GSI error', async () => {
       const gaaUserPromise = GaaMeteringRegwall.show({
         iframeUrl: GSI_IFRAME_URL,
+      });
+
+      // Non-matching postMessage stamp is ignored.
+      postMessage({
+        stamp: 'other-stamp',
+        command: POST_MESSAGE_COMMAND_ERROR,
       });
 
       // Send intro post message.
@@ -1178,6 +1184,21 @@ describes.realWin('GaaMeteringRegwall', () => {
       expect(GaaMeteringRegwall.getPublisherNameFromPageConfig_()).toBe(
         PUBLISHER_NAME
       );
+    });
+
+    it('ignores microdata publisher name elements with empty content', () => {
+      self.document.head.innerHTML = '';
+      const el = self.document.createElement('div');
+      el.innerHTML =
+        '<div itemscope itemtype="http://schema.org/Organization" itemprop="publisher">' +
+        '<meta itemprop="name" content=""/>' +
+        '</div>';
+      self.document.body.appendChild(el);
+
+      expect(
+        GaaMeteringRegwall.getPublisherNameFromMicrodataPageConfig_()
+      ).toBeUndefined();
+      el.remove();
     });
   });
 });

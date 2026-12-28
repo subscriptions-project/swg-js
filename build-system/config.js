@@ -13,37 +13,35 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-/** @const  */
-module.exports = {
-  lintGlobs: [
-    '**/*.{js,ts}',
-    '!**/*.extern.js',
-    '!src/api/*.js', // Avoid "unused" prefixes in APIs.
-    '!src/proto/*.js', // Auto generated code,
-    '!{node_modules,build,dist,third_party,tests_output,playwright-report,test-results}/**/*.*',
-    '!{testing,examples}/**/*.*',
-    '!eslint-rules/**/*.*',
-    '!test/coverage/**/*.*',
-    '!test/describes.js',
-    '!build-system/extern.js',
-    '!vite.config.js',
-  ],
-  jsonGlobs: [
-    '**/*.json',
-    '!{node_modules,build,dist,third_party,build-system,playwright-report,test-results}/**/*.*',
-  ],
-  presubmitGlobs: [
-    '**/*.{css,js,ts}',
-    '!**/*.stories.js',
-    '!{node_modules,build,dist,playwright-report,test-results}/**/*.*',
-    '!build-system/tasks/*.js',
-    '!build-system/server/*.js',
-    '!examples/sample-pub/**/*',
-    '!gulpfile.js',
-    '!third_party/**/*.*',
-    '!test/coverage/**/*.*',
-  ],
-  changelogIgnoreFileTypes: /\.md|\.json|\.yaml|LICENSE|CONTRIBUTORS$/,
-};
+/** @const */
+export const lintGlobs = [
+  '**/*.{js,ts,mts}',
+  '!**/*.extern.js',
+  '!src/api/*.js', // Avoid "unused" prefixes in APIs.
+  '!src/proto/*.js', // Auto generated code,
+  '!{node_modules,build,dist,third_party,tests_output,playwright-report,test-results}/**/*.*',
+  '!{testing,examples}/**/*.*',
+  '!test/coverage/**/*.*',
+  '!test/describes.js',
+  '!build-system/extern.js',
+  '!demos/public/qual/subscriptions/gis-test.js',
+];
+
+/** @const */
+export const jsonGlobs = [
+  '**/*.json',
+  '!{node_modules,build,dist,third_party,build-system,playwright-report,test-results}/**/*.*',
+];
+
+/** @const */
+export const presubmitGlobs = [
+  '**/*.{css,js,ts}',
+  '!**/*.stories.js',
+  '!{node_modules,build,dist,playwright-report,test-results}/**/*.*',
+  '!build-system/tasks/*.js',
+  '!build-system/server/*.js',
+  '!examples/sample-pub/**/*',
+  '!third_party/**/*.*',
+  '!test/coverage/**/*.*',
+];

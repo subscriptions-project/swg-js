@@ -19,18 +19,22 @@ jobs:
           persist-credentials: false
 
       - name: Install the right version of Nodejs
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: 'package.json'
+          cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci --omit optional
+        run: npm ci
 
       - name: Check lint & rules
-        run: npx gulp check
+        run: npm run check
 
       - name: Check types
         run: npx tsc --project tsconfig.json
+
+      - name: Test build-system
+        run: npm run test:build-system
 
   e2e:
     runs-on: ubuntu-latest
@@ -41,15 +45,17 @@ jobs:
           persist-credentials: false
 
       - name: Install the right version of Nodejs
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: 'package.json'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
+      # ubuntu-latest pre-installs Chromium OS deps; omit --with-deps to skip apt-get.
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: E2E Tests
         run: . ./build_and_run_e2e.sh
@@ -77,15 +83,17 @@ jobs:
           persist-credentials: false
 
       - name: Install the right version of Nodejs
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: 'package.json'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
+      # ubuntu-latest pre-installs Chromium OS deps; omit --with-deps to skip apt-get.
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Unit Tests
         run: npm run coverage

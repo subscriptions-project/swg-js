@@ -14,13 +14,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
 /**
  * @fileoverview Provides functions for executing tasks in a child process.
  */
 
-const childProcess = require('child_process');
+import childProcess from 'node:child_process';
 
 const shellCmd = process.platform == 'win32' ? 'cmd' : '/bin/sh';
 const shellFlag = process.platform == 'win32' ? '/C' : '-c';
@@ -108,10 +107,4 @@ function getStderr(cmd, options) {
   return getOutput(cmd, options).stderr;
 }
 
-module.exports = {
-  exec,
-  execOrDie,
-  execScriptAsync,
-  getStderr,
-  getStdout,
-};
+export {exec, execOrDie, execScriptAsync, getStderr, getStdout};

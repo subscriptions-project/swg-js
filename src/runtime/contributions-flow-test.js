@@ -291,7 +291,7 @@ describes.realWin('ContributionsFlow', (env) => {
     expect(openIframeSpy).toHaveBeenCalledTimes(1);
     expect(openIframeSpy).toHaveBeenCalledWith(
       expect.toSatisfy((arg) => arg.tagName == 'IFRAME'),
-      'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&origin=about%3Asrcdoc',
+      'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&origin=about%3Ablank',
       {
         _client: 'SwG 0.0.0',
         publicationId: 'pub1',
@@ -562,5 +562,19 @@ describes.realWin('ContributionsFlow', (env) => {
     expect(loginStub).toHaveBeenCalledWith({
       linkRequested: true,
     });
+  });
+
+  it('ignores AlreadySubscribedResponse when subscriberOrMember is false', async () => {
+    const loginStub = vi
+      .spyOn(runtime.callbacks(), 'triggerLoginRequest')
+      .mockImplementation(() => {});
+    vi.spyOn(runtime.activities(), 'openIframe').mockResolvedValue(port);
+
+    await contributionsFlow.start();
+    const response = new AlreadySubscribedResponse();
+    response.setSubscriberOrMember(false);
+    messageMap[response.label()](response);
+
+    expect(loginStub).not.toHaveBeenCalled();
   });
 });

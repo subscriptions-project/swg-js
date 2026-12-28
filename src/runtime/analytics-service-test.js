@@ -147,8 +147,19 @@ describes.realWin('AnalyticsService', (env) => {
       const txId = 'tx-id-101';
       analyticsService.setTransactionId(txId);
       expect(analyticsService.getTransactionId()).toBe(txId);
+      // Setting the same transaction ID again should not log a new tx event.
+      const logSwgEventSpy = vi.spyOn(runtime.eventManager(), 'logSwgEvent');
+      analyticsService.setTransactionId(txId);
+      expect(logSwgEventSpy).not.toHaveBeenCalled();
       expect(analyticsService.getContext().getUrl()).toBe(URL);
       expect(analyticsService.getContext().getIsLockedContent()).toBe(true);
+    });
+
+    it('returns 0 load event start delay when timing diff is not positive', () => {
+      vi.spyOn(analyticsService, 'getPerformanceEntryList_').mockReturnValue([
+        {loadEventStart: 10, unloadEventEnd: 10},
+      ]);
+      expect(analyticsService.getLoadEventStartDelay_()).toBe(0);
     });
 
     it('should close', () => {
@@ -319,6 +330,7 @@ describes.realWin('AnalyticsService', (env) => {
     });
 
     it('should not wait forever when things seem functional', async () => {
+      vi.useFakeTimers();
       // This sends another event and waits for it to be sent
       eventManagerCallback({
         eventType: AnalyticsEvent.IMPRESSION_PAYWALL,
@@ -329,7 +341,9 @@ describes.realWin('AnalyticsService', (env) => {
       // Tests will not automatically inform analytics service when they are
       // done logging the way a real setup would (no inner iframe for tests).
       // So waiting should trigger a timeout error and resolve the promise.
-      await analyticsService.getLoggingPromise();
+      const loggingPromise = analyticsService.getLoggingPromise();
+      await vi.advanceTimersByTimeAsync(500);
+      await loggingPromise;
       expect(loggedErrors.length).toBe(1);
     });
 
@@ -608,6 +622,9 @@ describes.realWin('AnalyticsService', (env) => {
       analyticsService.addLabels(['L1', 'L2']);
       expect(analyticsService.context_.getLabelList()).toEqual(['L1', 'L2']);
 
+      analyticsService.removeLabels([]);
+      expect(analyticsService.context_.getLabelList()).toEqual(['L1', 'L2']);
+
       analyticsService.removeLabels(['L2', 'L2', 'L3']);
       expect(analyticsService.context_.getLabelList()).toEqual(['L1']);
     });
@@ -697,14 +714,12 @@ describes.realWin('AnalyticsService', (env) => {
     it('should not log publisher events by default', () => {
       testOriginator(EventOriginator.SWG_CLIENT, true);
       testOriginator(EventOriginator.SWG_SERVER, true);
-      testOriginator(EventOriginator.PROPENSITY_CLIENT, false);
       testOriginator(EventOriginator.PUBLISHER_CLIENT, false);
     });
 
     it('should log publisher events if configured', () => {
       runtime.configure({enableSwgAnalytics: true});
       testOriginator(EventOriginator.SWG_CLIENT, true);
-      testOriginator(EventOriginator.PROPENSITY_CLIENT, true);
       testOriginator(EventOriginator.PUBLISHER_CLIENT, true);
 
       // Should still not log showcase events

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {Translation} from '../i18n/translation';
+import type {Translation} from '../i18n/translation';
 
 /** English is the default language. */
 const DEFAULT_LANGUAGE_CODE = 'en';

@@ -22,11 +22,66 @@ import {
   EventOriginator,
   EventParams,
 } from '../proto/api_messages';
+import {AnalyticsMode} from '../api/subscriptions';
+import {AnalyticsService} from './analytics-service';
+import {ArticleExperimentFlags} from './experiment-flags';
+import {ButtonApi} from './button-api';
+import {Callbacks} from './callbacks';
+import {ClientConfigManager} from './client-config-manager';
+import {ClientEventManager} from './client-event-manager';
+import {ContributionsFlow} from './contributions-flow';
+import {DIALOG_CSS} from '../ui/ui-css';
+import {DeferredAccountFlow} from './deferred-account-flow';
+import {DialogManager} from '../components/dialog-manager';
+import {EntitlementsManager} from './entitlements-manager';
+import {FreeAccess} from './free-access';
+import {GisInteropManager} from './gis/gis-interop-manager';
+import {GoogleAnalyticsEventListener} from './google-analytics-event-listener';
+import {JsError} from './jserror';
 import {
-  AnalyticsMode,
+  LinkCompleteFlow,
+  LinkSaveFlow,
+  LinkbackFlow,
+} from './link-accounts-flow';
+import {Logger} from './logger';
+import {LoginNotificationApi} from './login-notification-api';
+import {LoginPromptApi} from './login-prompt-api';
+import {OffersApi} from './offers-api';
+import {PageConfig} from '../model/page-config';
+import {
+  PageConfigResolver,
+  getControlFlag,
+} from '../model/page-config-resolver';
+import {PayClient} from './pay-client';
+import {PayCompleteFlow, PayStartFlow} from './pay-flow';
+import {Preconnect} from '../utils/preconnect';
+import {ProductType, WindowOpenMode, defaultConfig} from '../api/subscriptions';
+import {Storage} from './storage';
+import {SubscriptionLinkingFlow} from './subscription-linking-flow';
+import {WaitForSubscriptionLookupApi} from './wait-for-subscription-lookup-api';
+import {XhrFetcher} from './fetcher';
+import {assert} from '../utils/log';
+import {
+  convertPotentialTimestampToMilliseconds,
+  toTimestamp,
+} from '../utils/date-utils';
+import {debugLog} from '../utils/log';
+import {getLanguageCodeFromElement} from '../utils/i18n';
+import {injectStyleSheet} from '../utils/dom';
+import {isBoolean} from '../utils/types';
+import {isSecure} from '../utils/url';
+import {processGisCredentialInternal} from './gis/gis-utils';
+import {queryStringHasFreshGaaParams} from './extended-access/utils';
+import {resolveDoc} from '../model/doc';
+import {setExperiment} from './experiments';
+import {showcaseEventToAnalyticsEvents} from './event-type-mapping';
+import {warn} from '../utils/log';
+import type {AvailableIntervention} from '../api/available-intervention';
+import type {
   ButtonOptions,
   ClientTheme,
   Config,
+  DeprecatedPropensityApi,
   LinkSubscriptionRequest,
   LinkSubscriptionResult,
   LinkSubscriptionsRequest,
@@ -39,84 +94,40 @@ import {
   SubscriptionRequest,
   Subscriptions,
 } from '../api/subscriptions';
-import {AnalyticsService} from './analytics-service';
-import {ArticleExperimentFlags} from './experiment-flags';
-import {AvailableIntervention} from '../api/available-intervention';
-import {ButtonApi} from './button-api';
-import {Callbacks} from './callbacks';
-import {ClientConfigManager} from './client-config-manager';
-import {ClientEventManager} from './client-event-manager';
-import {ClientEventManagerApi} from '../api/client-event-manager-api';
-import {ContributionsFlow} from './contributions-flow';
-import {DIALOG_CSS} from '../ui/ui-css';
-import {
-  DeferredAccountCreationRequest,
-  DeferredAccountCreationResponse,
-} from '../api/deferred-account-creation';
-import {DeferredAccountFlow} from './deferred-account-flow';
-import {Deps} from './deps';
-import {DialogManager} from '../components/dialog-manager';
-import {Doc as DocInterface, resolveDoc} from '../model/doc';
-import {Entitlements} from '../api/entitlements';
-import {EntitlementsManager} from './entitlements-manager';
-import {Fetcher as FetcherInterface, XhrFetcher} from './fetcher';
-import {FreeAccess} from './free-access';
-import {FreeAccessApi} from '../api/free-access-api';
-import {GetEntitlementsParamsExternalDef} from '../api/subscriptions';
-import {
+import type {ClientEventManagerApi} from '../api/client-event-manager-api';
+import type {DeferredAccountCreationRequest} from '../api/deferred-account-creation';
+import type {DeferredAccountCreationResponse} from '../api/deferred-account-creation';
+import type {Deps} from './deps';
+import type {Doc as DocInterface} from '../model/doc';
+import type {Entitlements} from '../api/entitlements';
+import type {Fetcher as FetcherInterface} from './fetcher';
+import type {FreeAccessApi} from '../api/free-access-api';
+import type {GetEntitlementsParamsExternalDef} from '../api/subscriptions';
+import type {
   GisCredentialResponse,
   ProcessGisCredentialResult,
-  ProductType,
   Subscriptions as SubscriptionsInterface,
-  WindowOpenMode,
-  defaultConfig,
 } from '../api/subscriptions';
-import {GisInteropManager} from './gis/gis-interop-manager';
-import {GoogleAnalyticsEventListener} from './google-analytics-event-listener';
-import {JsError} from './jserror';
-import {
-  LinkCompleteFlow,
-  LinkSaveFlow,
-  LinkbackFlow,
-} from './link-accounts-flow';
-import {Logger} from './logger';
-import {LoggerApi} from '../api/logger-api';
-import {LoginNotificationApi} from './login-notification-api';
-import {LoginPromptApi} from './login-prompt-api';
-import {Offer} from '../api/offer';
-import {OffersApi} from './offers-api';
-import {PageConfig} from '../model/page-config';
-import {
-  PageConfigResolver,
-  getControlFlag,
-} from '../model/page-config-resolver';
-import {PayClient} from './pay-client';
-import {PayCompleteFlow, PayStartFlow} from './pay-flow';
-import {Preconnect} from '../utils/preconnect';
-import {Propensity} from './propensity';
-import {PropensityApi} from '../api/propensity-api';
-import {Storage} from './storage';
-import {SubscribeResponse} from '../api/subscribe-response';
-import {SubscriptionLinkingFlow} from './subscription-linking-flow';
-import {WaitForSubscriptionLookupApi} from './wait-for-subscription-lookup-api';
-import {assert} from '../utils/log';
-import {
-  convertPotentialTimestampToMilliseconds,
-  toTimestamp,
-} from '../utils/date-utils';
-import {debugLog} from '../utils/log';
-import {getLanguageCodeFromElement} from '../utils/i18n';
-import {injectStyleSheet} from '../utils/dom';
-import {isBoolean} from '../utils/types';
-import {isSecure} from '../utils/url';
-import {processGisCredentialInternal} from './gis/gis-utils';
-import {queryStringHasFreshGaaParams} from './extended-access';
-import {setExperiment} from './experiments';
-import {showcaseEventToAnalyticsEvents} from './event-type-mapping';
-import {warn} from '../utils/log';
+import type {LoggerApi} from '../api/logger-api';
+import type {Offer} from '../api/offer';
+import type {SubscribeResponse} from '../api/subscribe-response';
 
 const RUNTIME_PROP = 'SWG';
 const RUNTIME_LEGACY_PROP = 'SUBSCRIPTIONS'; // MIGRATE
+
+const DEPRECATED_PROPENSITY_MODULE: DeprecatedPropensityApi = {
+  sendSubscriptionState() {},
+  sendEvent() {},
+  getPropensity: () =>
+    Promise.resolve({header: {ok: false}, body: {error: 'Deprecated'}}),
+};
+
+function getDeprecatedPropensityModule(): Promise<DeprecatedPropensityApi> {
+  warn(
+    '[swg.js:getPropensityModule]: This method has been deprecated and is a no-op.'
+  );
+  return Promise.resolve(DEPRECATED_PROPENSITY_MODULE);
+}
 
 /**
  * Reference to the runtime, for testing.
@@ -533,9 +544,8 @@ export class Runtime implements SubscriptionsInterface {
     this.buttonApi_.attach(button, optionsOrCallback, callback);
   }
 
-  async getPropensityModule(): Promise<PropensityApi> {
-    const runtime = await this.configured_(true);
-    return runtime.getPropensityModule();
+  getPropensityModule(): Promise<DeprecatedPropensityApi> {
+    return getDeprecatedPropensityModule();
   }
 
   async getLogger(): Promise<LoggerApi> {
@@ -656,7 +666,6 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
   private readonly logger_: Logger;
   private readonly entitlementsManager_: EntitlementsManager;
   private readonly clientConfigManager_: ClientConfigManager;
-  private readonly propensityModule_: Propensity;
   private readonly offersApi_: OffersApi;
   private readonly buttonApi_: ButtonApi;
   private readonly gisInteropManager_?: GisInteropManager;
@@ -747,12 +756,6 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     this.dialogManager_ = new DialogManager(
       this.doc_,
       this.clientConfigManager_
-    );
-
-    this.propensityModule_ = new Propensity(
-      this.win_,
-      this, // See note about 'this' above
-      this.fetcher_
     );
 
     // ALL CLEAR: Deps definition now complete.
@@ -906,9 +909,9 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
           }
           break;
         case 'enablePropensity':
-          if (!isBoolean(value)) {
-            error = 'enablePropensity must be a boolean, type: ' + typeof value;
-          }
+          warn(
+            '[swg.js:configure]: "enablePropensity" has been deprecated and is ignored.'
+          );
           break;
         case 'skipAccountCreationScreen':
           if (!isBoolean(value)) {
@@ -995,16 +998,14 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     this.analyticsService_.start();
 
     // Auto update internal things tracking the user's current SKU.
-    if (entitlements) {
-      try {
-        const skus = entitlements.entitlements.map(
-          (entitlement) => entitlement.getSku() || 'unknown subscriptionToken'
-        );
-        if (skus.length > 0) {
-          this.analyticsService_.setSku(skus.join(','));
-        }
-      } catch {}
-    }
+    try {
+      const skus = entitlements.entitlements.map(
+        (entitlement) => entitlement.getSku() || 'unknown subscriptionToken'
+      );
+      if (skus.length > 0) {
+        this.analyticsService_.setSku(skus.join(','));
+      }
+    } catch {}
 
     const experiment = await this.entitlementsManager_
       .getExperimentConfigFlags()
@@ -1229,10 +1230,6 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
     );
   }
 
-  getPropensityModule(): Promise<PropensityApi> {
-    return Promise.resolve(this.propensityModule_);
-  }
-
   /**
    * This one exists as an internal helper so SwG logging doesn't require a promise.
    */
@@ -1252,6 +1249,10 @@ export class ConfiguredRuntime implements Deps, SubscriptionsInterface {
    */
   getEventManager(): Promise<ClientEventManager> {
     return Promise.resolve(this.eventManager_);
+  }
+
+  getPropensityModule(): Promise<DeprecatedPropensityApi> {
+    return getDeprecatedPropensityModule();
   }
 
   getLogger(): Promise<Logger> {

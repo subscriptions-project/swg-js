@@ -13,36 +13,55 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const $$ = require('gulp-load-plugins')();
-const fs = require('fs-extra');
-const jsifyCssAsync = require('./jsify-css').jsifyCssAsync;
-const pathLib = require('path');
-const {endBuildStep, mkdirSync} = require('./helpers');
+import {endBuildStep, mkdirSync} from './helpers.js';
+import {jsifyCssAsync} from './jsify-css.js';
+import fs from 'node:fs';
+import pathLib from 'node:path';
 
-async function assets() {
+/**
+ * Compiles CSS assets and copies SVGs into the output directory.
+ *
+ * @param {{outDir?: string}=} options
+ * @return {!Promise<void>}
+ */
+export async function assets(options = {}) {
+  const outDir = options.outDir || 'dist';
+
   // Make directories.
-  mkdirSync('dist');
-  mkdirSync('dist/i18n');
+  mkdirSync(outDir);
+  mkdirSync(pathLib.join(outDir, 'i18n'));
 
   // Compile CSS.
   await Promise.all([
-    compileCss('assets/swg-button.css', 'dist/swg-button.css', {
-      sourceMap: false,
-    }),
-    compileCss('assets/swg-mini-prompt.css', 'dist/swg-mini-prompt.css', {
-      sourceMap: false,
-    }),
+    compileCss(
+      'assets/swg-button.css',
+      pathLib.join(outDir, 'swg-button.css'),
+      {
+        sourceMap: false,
+      }
+    ),
+    compileCss(
+      'assets/swg-mini-prompt.css',
+      pathLib.join(outDir, 'swg-mini-prompt.css'),
+      {
+        sourceMap: false,
+      }
+    ),
   ]);
 
   // Copy SVGs.
-  fs.copySync('assets/loader.svg', 'dist/loader.svg', {overwrite: true});
-  fs.copySync('assets/i18n/', 'dist/i18n/', {overwrite: true});
+  fs.cpSync('assets/loader.svg', pathLib.join(outDir, 'loader.svg'), {
+    force: true,
+  });
+  fs.cpSync('assets/i18n', pathLib.join(outDir, 'i18n'), {
+    recursive: true,
+    force: true,
+  });
 }
 
 /**
- * Compile all the css and drop in the build folder.
+ * Compile CSS and write it to the destination path.
  *
  * @param {string} srcFile Source file.
  * @param {string} outputFile Destination file.
@@ -51,16 +70,6 @@ async function assets() {
  */
 function compileCss(srcFile, outputFile, options) {
   options = options || {};
-
-  if (options.watch) {
-    $$.watch(srcFile, () => {
-      compileCss(
-        srcFile,
-        outputFile,
-        Object.assign({}, options, {watch: false})
-      );
-    });
-  }
 
   const startTime = Date.now();
   return jsifyCssAsync(srcFile, options)
@@ -73,7 +82,9 @@ function compileCss(srcFile, outputFile, options) {
     });
 }
 
-module.exports = {
-  assets,
-};
-assets.description = 'Prepare assets';
+if (import.meta.main) {
+  assets().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

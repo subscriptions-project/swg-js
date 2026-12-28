@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import {ActionOrchestration} from '../api/action-orchestration';
 import {
   AnalyticsEvent,
   EntitlementJwt,
@@ -23,33 +22,19 @@ import {
   EntitlementsRequest,
   EventOriginator,
   EventParams,
-  Timestamp,
 } from '../proto/api_messages';
-import {AnalyticsService} from './analytics-service';
 import {AvailableIntervention} from '../api/available-intervention';
-import {ClientConfig} from '../model/client-config';
-import {ClientEvent} from '../api/client-event-manager-api';
-import {
-  Config,
-  GetEntitlementsParamsExternalDef,
-  GetEntitlementsParamsInternalDef,
-} from '../api/subscriptions';
 import {ContentType} from '../api/basic-subscriptions';
-import {Deps} from './deps';
 import {
   Entitlement,
   Entitlements,
   GOOGLE_METERING_SOURCE,
   PRIVILEGED_SOURCE,
 } from '../api/entitlements';
-import {Fetcher} from './fetcher';
-import {Intervention} from './intervention';
 import {InterventionType} from '../api/intervention-type';
 import {JwtHelper} from '../utils/jwt';
 import {MeterClientTypes} from '../api/metering';
 import {MeterToastApi} from './meter-toast-api';
-import {PageConfig} from '../model/page-config';
-import {Storage} from './storage';
 import {StorageKeys} from '../utils/constants';
 import {Toast} from '../ui/toast';
 import {
@@ -63,10 +48,25 @@ import {base64UrlEncodeFromBytes, utf8EncodeSync} from '../utils/bytes';
 import {feArgs, feUrl} from './services';
 import {getTimestamps, getVisitFrequency} from '../utils/cta-utils';
 import {hash} from '../utils/string';
-import {queryStringHasFreshGaaParams} from './extended-access';
+import {queryStringHasFreshGaaParams} from './extended-access/utils';
 import {serviceUrl} from './services';
 import {toTimestamp} from '../utils/date-utils';
 import {warn} from '../utils/log';
+import type {ActionOrchestration} from '../api/action-orchestration';
+import type {AnalyticsService} from './analytics-service';
+import type {ClientConfig} from '../model/client-config';
+import type {ClientEvent} from '../api/client-event-manager-api';
+import type {
+  Config,
+  GetEntitlementsParamsExternalDef,
+  GetEntitlementsParamsInternalDef,
+} from '../api/subscriptions';
+import type {Deps} from './deps';
+import type {Fetcher} from './fetcher';
+import type {Intervention} from './intervention';
+import type {PageConfig} from '../model/page-config';
+import type {Storage} from './storage';
+import type {Timestamp} from '../proto/api_messages';
 
 const SERVICE_ID = 'subscribe.google.com';
 
@@ -191,30 +191,11 @@ export class EntitlementsManager {
   async getEntitlements(
     params?: GetEntitlementsParamsExternalDef
   ): Promise<Entitlements> {
-    // Remain backwards compatible by accepting
-    // `encryptedDocumentKey` string as a first param.
-    if (typeof params === 'string') {
-      // TODO: Delete the fallback if nobody needs it. Use a log to verify.
-      if (Date.now() > 1600289016959) {
-        // TODO: Remove the conditional check for this warning
-        // after the AMP extension is updated to pass an object.
-        warn(
-          `[swg.js:getEntitlements]: If present, the first param of getEntitlements() should be an object of type GetEntitlementsParamsExternalDef.`
-        );
-      }
-
-      params = {
-        encryption: {encryptedDocumentKey: params},
-      };
-    }
-
     if (!this.responsePromise_) {
       this.responsePromise_ = this.getEntitlementsFlow_(params);
     }
     const response = await this.responsePromise_;
-    if (response.isReadyToPay != null) {
-      this.analyticsService_.setReadyToPay(response.isReadyToPay);
-    }
+    this.analyticsService_.setReadyToPay(response.isReadyToPay);
     return response;
   }
 
@@ -419,8 +400,7 @@ export class EntitlementsManager {
     const irtp = await this.storage_.get(StorageKeys.IS_READY_TO_PAY);
 
     // Try cache first.
-    const needsDecryption = !!(params && params.encryption);
-    if (raw && !needsDecryption) {
+    if (raw) {
       const cached = this.getValidJwtEntitlements_(
         raw,
         /* requireNonExpired */ true,
@@ -541,7 +521,6 @@ export class EntitlementsManager {
   parseEntitlements(json: {
     isReadyToPay?: boolean;
     signedEntitlements?: string;
-    decryptedDocumentKey?: string | null;
     swgUserToken?: string | null;
     entitlements?: {};
   }): Entitlements {
@@ -552,17 +531,13 @@ export class EntitlementsManager {
       this.storage_.set(StorageKeys.IS_READY_TO_PAY, String(isReadyToPay));
     }
     const signedData = json['signedEntitlements'];
-    const decryptedDocumentKey = json['decryptedDocumentKey'];
     const swgUserToken = json['swgUserToken'];
-    if (swgUserToken) {
-      this.saveSwgUserToken_(swgUserToken);
-    }
+    this.saveSwgUserToken_(swgUserToken);
     if (signedData) {
       const entitlements = this.getValidJwtEntitlements_(
         signedData,
         /* requireNonExpired */ false,
-        isReadyToPay,
-        decryptedDocumentKey
+        isReadyToPay
       );
       if (entitlements) {
         return entitlements;
@@ -570,12 +545,7 @@ export class EntitlementsManager {
     } else {
       const plainEntitlements = json['entitlements'];
       if (plainEntitlements) {
-        return this.createEntitlements_(
-          '',
-          plainEntitlements,
-          isReadyToPay,
-          decryptedDocumentKey
-        );
+        return this.createEntitlements_('', plainEntitlements, isReadyToPay);
       }
     }
     // Empty response.
@@ -594,8 +564,7 @@ export class EntitlementsManager {
   private getValidJwtEntitlements_(
     raw: string,
     requireNonExpired: boolean,
-    isReadyToPay?: boolean,
-    decryptedDocumentKey?: string | null
+    isReadyToPay?: boolean
   ): Entitlements | null {
     try {
       const jwt = this.jwtHelper_.decode(raw) as {
@@ -612,12 +581,7 @@ export class EntitlementsManager {
       const entitlementsClaim = jwt['entitlements'];
       return (
         (entitlementsClaim &&
-          this.createEntitlements_(
-            raw,
-            entitlementsClaim,
-            isReadyToPay,
-            decryptedDocumentKey
-          )) ||
+          this.createEntitlements_(raw, entitlementsClaim, isReadyToPay)) ||
         null
       );
     } catch (e) {
@@ -632,8 +596,7 @@ export class EntitlementsManager {
   private createEntitlements_(
     raw: string,
     json: unknown,
-    isReadyToPay?: boolean,
-    decryptedDocumentKey?: string | null
+    isReadyToPay?: boolean
   ): Entitlements {
     return new Entitlements(
       SERVICE_ID,
@@ -642,8 +605,7 @@ export class EntitlementsManager {
       this.pageConfig_.getProductId(),
       this.ack_.bind(this),
       this.consume_.bind(this),
-      isReadyToPay,
-      decryptedDocumentKey
+      isReadyToPay
     );
   }
 
@@ -807,11 +769,6 @@ export class EntitlementsManager {
     url = addPreviewKeyToUrl(this.win_.location, url);
 
     url = addPageReferrerToUrl(this.win_.document, url);
-
-    // Add encryption param.
-    if (params?.encryption) {
-      url = addQueryParam(url, 'crypt', params.encryption.encryptedDocumentKey);
-    }
 
     // Add swgUserToken param.
     if (swgUserToken) {

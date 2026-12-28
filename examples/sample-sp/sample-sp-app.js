@@ -13,9 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const app = (module.exports = require('express').Router());
+import express from 'express';
+
+const app = express.Router();
 
 /**
  * Default test response.
@@ -40,7 +41,7 @@ const RESPONSES = new Set([
  */
 app.get('/api', (req, res) => {
   const options = {
-    root: __dirname,
+    root: import.meta.dirname,
     dotfiles: 'deny',
   };
 
@@ -75,3 +76,5 @@ function getParameterByName_(url, param) {
   }
   return results[2].replace(/\+/g, ' ');
 }
+
+export default app;

@@ -13,79 +13,48 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-'use strict';
 
-const $$ = require('gulp-load-plugins')();
-const autoprefixer = require('autoprefixer');
-const cssnanoDecl = require('cssnano');
-const fs = require('fs-extra');
-const os = require('os');
-const postcss = require('postcss');
-const postcssImport = require('postcss-import');
+import {bundle} from 'lightningcss';
+import {log, red} from './helpers.js';
+import os from 'node:os';
 
-// NOTE: see https://github.com/ai/browserslist#queries for `browsers` list
-const cssprefixer = autoprefixer({
-  overrideBrowserslist: [
-    'last 5 ChromeAndroid versions',
-    'last 5 iOS versions',
-    'last 3 FirefoxAndroid versions',
-    'last 5 Android versions',
-    'last 2 ExplorerMobile versions',
-    'last 2 OperaMobile versions',
-    'last 2 OperaMini versions',
-  ],
-});
+// Match the JS bundle target (`target: 'ios12'` in vite-config.js).
+// Lightning CSS encodes browser versions as `(major << 16) | (minor << 8) | patch`.
+const TARGETS = {
+  // eslint-disable-next-line google-camelcase/google-camelcase
+  ios_saf: 12 << 16,
+};
 
-// See http://cssnano.co/optimisations/ for full list.
-// We try and turn off any optimization that is marked unsafe.
-const cssnano = cssnanoDecl({
-  autoprefixer: false,
-  convertValues: false,
-  discardUnused: false,
-  // `mergeIdents` this is only unsafe if you rely on those animation names in JavaScript.
-  mergeIdents: true,
-  reduceIdents: false,
-  zindex: false,
-  svgo: {
-    encode: true,
-  },
-});
+const decoder = new TextDecoder();
 
 /**
- * 'Jsify' a CSS file - Adds vendor specific css prefixes to the css file,
- * compresses the file, removes the copyright comment, and adds the sourceURL
- * to the stylesheet
+ * 'Jsify' a CSS file - Bundles `@import`s, adds vendor prefixes / lowers syntax
+ * for iOS 12+, minifies the file, removes comments, and appends the sourceURL
+ * to the stylesheet.
  *
  * @param {string} filename css file
  * @param {?Object=} options
  * @return {!Promise<string>} that resolves with the css content after
  *    processing
  */
-exports.jsifyCssAsync = async (filename, options = {}) => {
-  options = Object.assign(
-    {
-      sourceMap: true,
-    },
-    options
-  );
-  const originalCss = fs.readFileSync(filename, 'utf8');
-  const transformers = [cssprefixer, cssnano];
-  const result = await postcss(transformers)
-    .use(postcssImport)
-    .process(originalCss.toString(), {
-      'from': filename,
-    });
+export async function jsifyCssAsync(filename, options = {}) {
+  const {sourceMap = true} = options;
+  const result = bundle({
+    filename,
+    minify: true,
+    targets: TARGETS,
+  });
 
   // Log warnings.
-  for (const warning of result.warnings()) {
-    $$.util.log($$.util.colors.red(warning.toString()));
+  for (const warning of result.warnings) {
+    log(red(warning.message));
   }
 
   // Add source URLs.
-  let newCss = result.css;
-  if (options.sourceMap) {
+  let newCss = decoder.decode(result.code);
+  if (sourceMap) {
     newCss += '\n/*# sourceURL=/' + filename + '*/';
   }
 
   return newCss + os.EOL;
-};
+}

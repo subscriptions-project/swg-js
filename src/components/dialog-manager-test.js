@@ -236,6 +236,14 @@ describes.realWin('DialogManager', (env) => {
     dialogManager.popupOpened();
     expect(graypaneStubs.isAttached()).toBe(true);
     expect(graypaneStubs.show).toHaveBeenCalledTimes(1);
+
+    // Clicking graypane when popupWin_ is null should be a no-op.
+    dialogManager.popupGraypane_.getElement().click();
+
+    // Opening a second time while already attached should not re-attach.
+    dialogManager.popupOpened();
+    expect(graypaneStubs.attach).toHaveBeenCalledTimes(1);
+    expect(graypaneStubs.show).toHaveBeenCalledTimes(2);
   });
 
   it('should open graypane w/popup window and handle click', () => {

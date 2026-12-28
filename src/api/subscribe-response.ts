@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-import {Entitlements} from './entitlements';
-import {UserData} from './user-data';
+import type {Entitlements} from './entitlements';
+import type {UserData} from './user-data';
 
 export class SubscribeResponse {
   constructor(

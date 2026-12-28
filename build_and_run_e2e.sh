@@ -1,11 +1,7 @@
 #!/bin/bash
 
-# Build all binaries, in parallel.
-npx vite build -- --target=classic &
-npx vite build -- --target=gaa &
-npx vite build -- --target=basic &
-npx vite build -- --target=publisher &
-wait
+# Build all minified production bundles.
+npm run build -- --minified
 
 # Run E2E tests and report failures.
 if [[ "$1" == "update-screenshots" ]]; then

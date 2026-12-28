@@ -24,7 +24,7 @@ import {parseQueryString} from '../utils/url';
  * Client-side experiments in SwG.
  *
  * The experiments can be set in a few different ways:
- *  1. By gulp build rules using `--experiments=${experimentsString}` argument.
+ *  1. By Vite build rules using `--experiments=${experimentsString}` argument.
  *  2. By `#swg.experiments=${experimentsString}` parameter in the URL's
  *     fragment.
  *  3. By `swg.configure({experiments: [array]})` call.

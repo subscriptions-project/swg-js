@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import {ActivityPortDef} from '../components/activities';
+import type {ActivityPortDef} from '../components/activities';
 
 export async function acceptPortResultData(
   port: ActivityPortDef,

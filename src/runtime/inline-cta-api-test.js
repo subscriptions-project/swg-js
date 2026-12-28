@@ -178,7 +178,7 @@ describes.realWin('InlineCtaApi', (env) => {
     it('getUrl returns correct url', () => {
       const urlPrefix = '/url_prefix';
       const resultUrl =
-        'https://news.google.com/swg/ui/v1/url_prefix?_=_&origin=about%3Asrcdoc&configurationId=survey_config_id&isClosable=true&calledManually=false&previewEnabled=false&publicationId=pub1&ctaMode=CTA_MODE_INLINE&gisMode=GIS_MODE_DISABLED';
+        'https://news.google.com/swg/ui/v1/url_prefix?_=_&origin=about%3Ablank&configurationId=survey_config_id&isClosable=true&calledManually=false&previewEnabled=false&publicationId=pub1&ctaMode=CTA_MODE_INLINE&gisMode=GIS_MODE_DISABLED';
 
       const url = inlineCtaApi.getUrl_(
         urlPrefix,
@@ -194,7 +194,12 @@ describes.realWin('InlineCtaApi', (env) => {
 
       inlineCtaApi.clearInlineCta_(newsletterSnippet);
 
-      expect(newsletterSnippet.firsChild).toBe(undefined);
+      expect(newsletterSnippet.firstChild).toBeNull();
+
+      // Calling again when empty should be a safe no-op.
+      expect(() =>
+        inlineCtaApi.clearInlineCta_(newsletterSnippet)
+      ).not.toThrow();
     });
   });
 
@@ -413,7 +418,7 @@ describes.realWin('InlineCtaApi', (env) => {
         .mockReturnValue('pt-BR');
       const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
-        'https://news.google.com/swg/ui/v1/newsletteriframe?_=_&origin=about%3Asrcdoc&configurationId=newsletter_config_id&isClosable=true&calledManually=false&previewEnabled=false&publicationId=pub1&ctaMode=CTA_MODE_INLINE&gisMode=GIS_MODE_DISABLED&hl=pt-BR';
+        'https://news.google.com/swg/ui/v1/newsletteriframe?_=_&origin=about%3Ablank&configurationId=newsletter_config_id&isClosable=true&calledManually=false&previewEnabled=false&publicationId=pub1&ctaMode=CTA_MODE_INLINE&gisMode=GIS_MODE_DISABLED&hl=pt-BR';
       const resultArgs = {
         supportsEventManager: true,
         productType: 'UI_CONTRIBUTION',
@@ -461,7 +466,7 @@ describes.realWin('InlineCtaApi', (env) => {
 
       const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
-        'https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=about%3Asrcdoc&configurationId=regwall_config_id&isClosable=true&calledManually=false&previewEnabled=false&publicationId=pub1&ctaMode=CTA_MODE_INLINE&gisMode=GIS_MODE_OVERLAY';
+        'https://news.google.com/swg/ui/v1/regwalliframe?_=_&origin=about%3Ablank&configurationId=regwall_config_id&isClosable=true&calledManually=false&previewEnabled=false&publicationId=pub1&ctaMode=CTA_MODE_INLINE&gisMode=GIS_MODE_OVERLAY';
       const resultArgs = {
         supportsEventManager: true,
         productType: 'UI_CONTRIBUTION',
@@ -500,6 +505,34 @@ describes.realWin('InlineCtaApi', (env) => {
         gisInteropManagerMock.setCompleteLoginCallback
       ).toHaveBeenCalledWith(null);
       expect(gisInteropManagerMock.redirectOk).toHaveBeenCalledTimes(1);
+    });
+
+    it('handles CompleteAudienceActionResponse without user token', async () => {
+      setEntitlements();
+      setArticleResponse([NEWSLETTER_INTERVENTION]);
+      const storageSetSpy = vi.spyOn(storage, 'set');
+      await inlineCtaApi.attachInlineCtasWithAttribute({});
+
+      const clearSpy = vi
+        .spyOn(entitlementsManager, 'clear')
+        .mockResolvedValue(null);
+      getEntitlementsSpy.mockResolvedValue(null);
+      const response = new CompleteAudienceActionResponse();
+      response.setActionCompleted(true);
+      response.setAlreadyCompleted(false);
+      messageMap[response.label()](response);
+
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+      expect(storageSetSpy).not.toHaveBeenCalledWith(
+        StorageKeys.USER_TOKEN,
+        expect.anything(),
+        true
+      );
+      expect(storageSetSpy).toHaveBeenCalledWith(
+        StorageKeys.READ_TIME,
+        EXPECTED_TIME_STRING,
+        false
+      );
     });
 
     it('handleSurveyDataTransferRequest called on SurveyDataTransferRequest', async () => {
@@ -592,7 +625,7 @@ describes.realWin('InlineCtaApi', (env) => {
     it('opens iframe with configurationId when experiment enabled', async () => {
       const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
-        'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE&configurationId=contribution_config_id&origin=about%3Asrcdoc';
+        'https://news.google.com/swg/ui/v1/contributionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE&configurationId=contribution_config_id&origin=about%3Ablank';
       const resultArgs = {
         'productId': productId,
         'publicationId': pubId,
@@ -748,7 +781,7 @@ describes.realWin('InlineCtaApi', (env) => {
     it('opens iframe for subscription with configurationId when experiment enabled', async () => {
       const element = expect.toSatisfy((arg) => arg.tagName == 'IFRAME');
       const resultUrl =
-        'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE&configurationId=subscription_config_id&origin=about%3Asrcdoc';
+        'https://news.google.com/swg/ui/v1/subscriptionoffersiframe?_=_&publicationId=pub1&ctaMode=CTA_MODE_INLINE&configurationId=subscription_config_id&origin=about%3Ablank';
       const resultArgs = {
         'analyticsContext': [],
         'publicationId': pubId,

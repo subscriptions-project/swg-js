@@ -54,4 +54,16 @@ describes.realWin('SmartSubscriptionButtonApi', (env) => {
       _client: 'SwG 0.0.0',
     });
   });
+
+  it('ignores smart box messages when not clicked', () => {
+    const clickCallback = vi.fn();
+    smartButton = new SmartSubscriptionButtonApi(
+      deps,
+      button,
+      {},
+      clickCallback
+    );
+    smartButton.handleSmartBoxClick_({getIsClicked: () => false});
+    expect(clickCallback).not.toHaveBeenCalled();
+  });
 });
