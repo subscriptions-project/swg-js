@@ -242,6 +242,11 @@ test.describe('Inline CTA & GIS Overlay', {tag: '@basic'}, () => {
     const overlayButton = page.locator('[data-gis-overlay-button="true"]');
     await expect(overlayButton).toBeAttached();
 
+    const gisRenderCount = await page.evaluate(
+      () => (window as unknown as {__gisRenderCount: number}).__gisRenderCount
+    );
+    expect(gisRenderCount).toBe(1);
+
     const overlayMetrics = await overlayButton.evaluate((btn) => {
       const overlay = btn.parentElement as HTMLElement;
       const rect = overlay.getBoundingClientRect();

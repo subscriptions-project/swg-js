@@ -86,6 +86,9 @@ test.describe('Autoprompt Lifecycle & Fail-Safes', {tag: '@basic'}, () => {
     await expect(frame.getByText('Back to homepage')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.mouse.click(10, 10);
+    // Allow enough time for DialogManager.completeView (100ms delay + 300ms
+    // close transition) to settle before asserting the paywall stayed open.
+    await page.waitForTimeout(500);
     await expect(page.locator('iframe.swg-dialog')).toBeVisible();
   });
 
