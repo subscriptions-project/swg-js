@@ -203,8 +203,8 @@ export class Runtime implements SubscriptionsInterface {
   private productOrPublicationId_: string | null = null;
   private startedConfiguringRuntime_ = false;
   private configuredRuntimeResolver_:
-    | ((runtime: ConfiguredRuntime | Promise<ConfiguredRuntime>) => void)
-    | null = null;
+    ((runtime: ConfiguredRuntime | Promise<ConfiguredRuntime>) => void) | null =
+    null;
   private pageConfigResolver_: PageConfigResolver | null = null;
 
   private readonly creationTimestamp_: number;

@@ -1781,9 +1781,7 @@ describes.realWin('GaaMetering', () => {
           'localhost',
           'google.com',
         ],
-        userState: {
-          /* anonymous user*/
-        },
+        userState: {/* anonymous user*/},
         paywallType: 'SERVER_SIDE',
         unlockArticle,
         showPaywall: () => {},
