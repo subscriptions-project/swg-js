@@ -3,7 +3,7 @@
     "target": "ESNext",
     "useDefineForClassFields": false,
     "module": "ESNext",
-    "lib": ["ESNext", "DOM"],
+    "lib": ["ES2022", "DOM"],
     "types": ["google-publisher-tag", "node"],
     "moduleResolution": "Bundler",
     "strict": true,

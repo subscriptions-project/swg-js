@@ -122,9 +122,11 @@ export class GisInteropManager {
     this.communicationIframeEstablishedPromise = new Promise((resolve) => {
       this.communicationIframeEstablishedPromiseResolve = resolve;
     });
-    const {promise, resolve} = Promise.withResolvers<string>();
-    this.updatedTokenPromise = promise;
-    this.updatedTokenPromiseResolve = resolve;
+    let resolveUpdatedToken!: (value: string) => void;
+    this.updatedTokenPromise = new Promise<string>((resolve) => {
+      resolveUpdatedToken = resolve;
+    });
+    this.updatedTokenPromiseResolve = resolveUpdatedToken;
     this.storage.get(StorageKeys.HAS_GIS_CONNECTION, false).then((value) => {
       if (value === 'true') {
         this.hasSessionConnection = true;
