@@ -178,10 +178,7 @@ export class PublisherRuntime implements Deps {
 
   private resolveTheme_(override?: string | null): 'light' | 'dark' | 'auto' {
     const theme = (override || this.options_.theme) as
-      | 'light'
-      | 'dark'
-      | 'auto'
-      | undefined;
+      'light' | 'dark' | 'auto' | undefined;
     if (theme === 'dark' || theme === 'light' || theme === 'auto') {
       return theme;
     }

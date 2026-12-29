@@ -412,9 +412,9 @@ export class GaaMetering {
       noIssues = false;
     }
 
-    if (
-      !('allowedReferrers' in params && Array.isArray(params.allowedReferrers))
-    ) {
+    if (!(
+      'allowedReferrers' in params && Array.isArray(params.allowedReferrers)
+    )) {
       debugLog('Missing allowedReferrers or it is not an array');
       noIssues = false;
     }
@@ -425,12 +425,10 @@ export class GaaMetering {
         : ['showPaywall', 'unlockArticle'];
 
     for (let reqFuncNo = 0; reqFuncNo < reqFunc.length; reqFuncNo++) {
-      if (
-        !(
-          reqFunc[reqFuncNo] in params &&
-          typeof params[reqFunc[reqFuncNo]] === 'function'
-        )
-      ) {
+      if (!(
+        reqFunc[reqFuncNo] in params &&
+        typeof params[reqFunc[reqFuncNo]] === 'function'
+      )) {
         debugLog(`Missing ${reqFunc[reqFuncNo]} or it is not a function`);
         noIssues = false;
       }
@@ -454,12 +452,10 @@ export class GaaMetering {
       reqPromiseNo < reqPromise.length;
       reqPromiseNo++
     ) {
-      if (
-        !(
-          reqPromise[reqPromiseNo] in params &&
-          GaaMetering.isPromise(params[reqPromise[reqPromiseNo]])
-        )
-      ) {
+      if (!(
+        reqPromise[reqPromiseNo] in params &&
+        GaaMetering.isPromise(params[reqPromise[reqPromiseNo]])
+      )) {
         debugLog(`Missing ${reqPromise[reqPromiseNo]} or it is not a promise`);
         noIssues = false;
       }
@@ -721,9 +717,9 @@ export class GaaMetering {
 
     let noIssues = true;
 
-    if (
-      !('granted' in newUserState && typeof newUserState.granted === 'boolean')
-    ) {
+    if (!(
+      'granted' in newUserState && typeof newUserState.granted === 'boolean'
+    )) {
       debugLog(
         'userState.granted is missing or invalid (must be true or false)'
       );
@@ -756,12 +752,10 @@ export class GaaMetering {
         noIssues = false;
       } else {
         // Check if the provided timestamp is an integer
-        if (
-          !(
-            typeof newUserState.registrationTimestamp === 'number' &&
-            newUserState.registrationTimestamp % 1 === 0
-          )
-        ) {
+        if (!(
+          typeof newUserState.registrationTimestamp === 'number' &&
+          newUserState.registrationTimestamp % 1 === 0
+        )) {
           debugLog(
             'userState.registrationTimestamp invalid, userState.registrationTimestamp needs to be an integer and in seconds'
           );
