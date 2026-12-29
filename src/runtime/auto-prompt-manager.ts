@@ -734,14 +734,12 @@ export class AutoPromptManager {
       return;
     }
 
-    if (
-      !(
-        IMPRESSION_EVENTS_TO_ACTION_MAP.has(analyticsEvent) ||
-        DISMISSAL_EVENTS_TO_ACTION_MAP.has(analyticsEvent) ||
-        COMPLETION_EVENTS_TO_ACTION_MAP.has(analyticsEvent) ||
-        GENERIC_COMPLETION_EVENTS.find((e) => e === analyticsEvent)
-      )
-    ) {
+    if (!(
+      IMPRESSION_EVENTS_TO_ACTION_MAP.has(analyticsEvent) ||
+      DISMISSAL_EVENTS_TO_ACTION_MAP.has(analyticsEvent) ||
+      COMPLETION_EVENTS_TO_ACTION_MAP.has(analyticsEvent) ||
+      GENERIC_COMPLETION_EVENTS.find((e) => e === analyticsEvent)
+    )) {
       return;
     }
 

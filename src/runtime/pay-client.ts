@@ -51,8 +51,7 @@ export class PayClient {
   private redirectVerifierHelper_: RedirectVerifierHelper;
   private response_: Promise<PaymentData> | null = null;
   private responseCallback_:
-    | ((paymentDataPromise: Promise<PaymentData>) => void)
-    | null = null;
+    ((paymentDataPromise: Promise<PaymentData>) => void) | null = null;
   private request_: PaymentDataRequest | null = null;
 
   constructor(deps: Deps) {

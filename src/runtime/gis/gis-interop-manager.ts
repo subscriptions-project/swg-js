@@ -105,8 +105,7 @@ export class GisInteropManager {
   private hasSessionConnection = false;
   private regwallClickPending = false;
   private completeLoginCallback:
-    | ((swgUserToken: string) => Promise<boolean>)
-    | null = null;
+    ((swgUserToken: string) => Promise<boolean>) | null = null;
   private readonly messageHandlerBound = this.messageHandler.bind(this);
   private readonly communicationIframeEstablishedPromise: Promise<void>;
   private communicationIframeEstablishedPromiseResolve!: () => void;

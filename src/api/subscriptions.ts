@@ -583,8 +583,7 @@ export interface SaveSubscriptionRequest {
  * Callback for retrieving subscription request
  */
 export type SaveSubscriptionRequestCallback = () =>
-  | Promise<SaveSubscriptionRequest>
-  | SaveSubscriptionRequest;
+  Promise<SaveSubscriptionRequest> | SaveSubscriptionRequest;
 
 export interface ButtonOptions {
   /** Sets the button SVG and title. Default is "en". */
