@@ -19,11 +19,26 @@ describe('material-web-components', () => {
     vi.spyOn(customElements, 'get').mockReturnValue(HTMLElement);
     const defineSpy = vi.spyOn(customElements, 'define');
 
-    await import('./material-web-components');
+    await import('./material-web-components?already-registered');
 
     expect(defineSpy).not.toHaveBeenCalledWith(
       'publisher-md-outlined-button',
       expect.anything()
+    );
+  });
+
+  it('defines publisher-md-outlined-button if not already registered', async () => {
+    vi.spyOn(customElements, 'get').mockReturnValue(undefined);
+    const defineSpy = vi
+      .spyOn(customElements, 'define')
+      .mockImplementation(() => {});
+
+    const {PublisherOutlinedButton} =
+      await import('./material-web-components?unregistered');
+
+    expect(defineSpy).toHaveBeenCalledWith(
+      'publisher-md-outlined-button',
+      PublisherOutlinedButton
     );
   });
 });

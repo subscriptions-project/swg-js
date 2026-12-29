@@ -66,4 +66,31 @@ describes.realWin('SmartSubscriptionButtonApi', (env) => {
     smartButton.handleSmartBoxClick_({getIsClicked: () => false});
     expect(clickCallback).not.toHaveBeenCalled();
   });
+
+  it('passes messageTextColor when provided', () => {
+    addDefaultArguments.mockClear();
+    smartButton = new SmartSubscriptionButtonApi(deps, button, {
+      messageTextColor: '#123456',
+    });
+    smartButton.start();
+    expect(addDefaultArguments).toHaveBeenCalledWith({
+      publicationId: '...',
+      theme: 'light',
+      lang: 'en',
+      messageTextColor: '#123456',
+      _client: 'SwG 0.0.0',
+    });
+  });
+
+  it('invokes callback when smart box message is clicked', () => {
+    const clickCallback = vi.fn();
+    smartButton = new SmartSubscriptionButtonApi(
+      deps,
+      button,
+      {},
+      clickCallback
+    );
+    smartButton.handleSmartBoxClick_({getIsClicked: () => true});
+    expect(clickCallback).toHaveBeenCalledTimes(1);
+  });
 });

@@ -3074,4 +3074,27 @@ describes.realWin('EntitlementsManager', (env) => {
       expect(startSpy).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('standalone edge cases', () => {
+    it('returns null from getArticle before any request and null from getLastMeterToast', async () => {
+      expect(await manager.getArticle()).toBeNull();
+      expect(manager.getLastMeterToast()).toBeNull();
+    });
+
+    it('returns empty flags when article or experimentFlags is missing', () => {
+      expect(manager.parseArticleExperimentConfigFlags(null)).toEqual([]);
+      expect(
+        manager.parseArticleExperimentConfigFlags({experimentConfig: {}})
+      ).toEqual([]);
+    });
+
+    it('returns empty entitlements when signedEntitlements JWT omits entitlements claim', () => {
+      const header = base64UrlEncodeFromBytes(utf8EncodeSync('{}'));
+      const payload = base64UrlEncodeFromBytes(utf8EncodeSync('{}'));
+      const entitlements = manager.parseEntitlements({
+        signedEntitlements: `${header}.${payload}.sig`,
+      });
+      expect(entitlements.entitlements).toEqual([]);
+    });
+  });
 });
