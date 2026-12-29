@@ -16,21 +16,36 @@
 
 import {bundle} from 'lightningcss';
 import {log, red} from './helpers.js';
+import {resolveConfig as resolveViteConfig} from 'vite';
 import os from 'node:os';
 
-// Match the JS bundle target (`target: 'ios12'` in vite-config.js).
-// Lightning CSS encodes browser versions as `(major << 16) | (minor << 8) | patch`.
-const TARGETS = {
-  // eslint-disable-next-line google-camelcase/google-camelcase
-  ios_saf: 12 << 16,
-};
+let baselineCssTargetsPromise;
+
+/**
+ * Resolves Lightning CSS browser targets matching Vite's
+ * `baseline-widely-available` JS build target.
+ *
+ * @return {!Promise<!Object>}
+ */
+export function getBaselineCssTargets() {
+  if (!baselineCssTargetsPromise) {
+    baselineCssTargetsPromise = resolveViteConfig(
+      {
+        configFile: false,
+        css: {transformer: 'lightningcss'},
+      },
+      'build'
+    ).then((config) => config.css.lightningcss.targets);
+  }
+  return baselineCssTargetsPromise;
+}
 
 const decoder = new TextDecoder();
 
 /**
  * 'Jsify' a CSS file - Bundles `@import`s, adds vendor prefixes / lowers syntax
- * for iOS 12+, minifies the file, removes comments, and appends the sourceURL
- * to the stylesheet.
+ * for Vite's `baseline-widely-available` browser targets, minifies the file,
+ * removes comments, and appends the sourceURL to the stylesheet.
  *
  * @param {string} filename css file
  * @param {?Object=} options
@@ -39,10 +54,11 @@ const decoder = new TextDecoder();
  */
 export async function jsifyCssAsync(filename, options = {}) {
   const {sourceMap = true} = options;
+  const targets = await getBaselineCssTargets();
   const result = bundle({
     filename,
     minify: true,
-    targets: TARGETS,
+    targets,
   });
 
   // Log warnings.

@@ -15,7 +15,7 @@
  */
 
 import {assets} from './assets.js';
-import {jsifyCssAsync} from './jsify-css.js';
+import {getBaselineCssTargets, jsifyCssAsync} from './jsify-css.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import nodeTest from 'node:test';
@@ -23,6 +23,17 @@ import os from 'node:os';
 import path from 'node:path';
 
 nodeTest.describe('jsify-css', () => {
+  nodeTest.it(
+    'resolves Baseline Widely Available targets from Vite',
+    async () => {
+      const targets = await getBaselineCssTargets();
+      assert.ok(targets.chrome > 0);
+      assert.ok(targets.firefox > 0);
+      assert.ok(targets.safari > 0);
+      assert.ok(targets.ios_saf > 0);
+    }
+  );
+
   nodeTest.it(
     'minifies swg-button.css without sourceURL when disabled',
     async () => {
@@ -42,7 +53,7 @@ nodeTest.describe('jsify-css', () => {
   );
 
   nodeTest.it(
-    'preserves iOS 12 compatibility and appends sourceURL by default',
+    'targets Baseline Widely Available and appends sourceURL by default',
     async () => {
       const css = await jsifyCssAsync('assets/swg-mini-prompt.css');
 
@@ -52,20 +63,16 @@ nodeTest.describe('jsify-css', () => {
       assert.ok(!css.includes('Copyright'));
       // z-index values stay intact.
       assert.ok(css.includes('z-index:1111'));
-      // Logical margin properties require iOS 14.5+; Lightning CSS lowers them
-      // to physical properties for iOS 12 compatibility.
+      // Baseline Widely Available supports logical margin properties and range
+      // media queries natively without expanding to physical fallbacks.
       assert.ok(css.includes('margin:0;'));
-      assert.ok(css.includes('margin-top:.67em'));
-      assert.ok(css.includes('margin-bottom:.67em'));
-      assert.ok(css.includes('margin-left:0'));
-      assert.ok(css.includes('margin-right:0'));
-      assert.ok(!css.includes('margin-block:'));
-      assert.ok(!css.includes('margin-inline:'));
+      assert.ok(css.includes('margin-block:.67em'));
+      assert.ok(css.includes('margin-inline:0'));
     }
   );
 
   nodeTest.it(
-    'inlines @import rules and lowers logical properties for iOS 12',
+    'inlines @import rules and minifies CSS for Baseline Widely Available',
     async (t) => {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swg-jsify-css-'));
       t.after(() => fs.rmSync(tmpDir, {recursive: true, force: true}));
@@ -83,7 +90,7 @@ nodeTest.describe('jsify-css', () => {
       const css = await jsifyCssAsync(entryFile, {sourceMap: false});
       assert.equal(
         css,
-        '.part{margin-top:1px;padding:0}.main{color:#fff}' + os.EOL
+        '.part{margin-block-start:1px;padding:0}.main{color:#fff}' + os.EOL
       );
     }
   );
@@ -123,7 +130,7 @@ nodeTest.describe('assets task', () => {
       );
       assert.ok(!buttonCss.includes('sourceURL'));
       assert.ok(!miniPromptCss.includes('sourceURL'));
-      assert.ok(!miniPromptCss.includes('margin-block:'));
+      assert.ok(miniPromptCss.includes('margin-block:.67em'));
     }
   );
 });
