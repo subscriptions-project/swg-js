@@ -54,19 +54,11 @@ export default defineConfig({
     },
     testTimeout: process.env.CI ? 10000 : 5000,
     hookTimeout: 5000,
-    // Existing unit tests inherit Karma's behavior of ignoring background
-    // unhandled promise rejections; continue failing on uncaught exceptions.
-    onUnhandledError(error: {type?: string}) {
-      if (error.type === 'Unhandled Rejection') {
-        return false;
-      }
-      return undefined;
-    },
     coverage: {
       provider: 'v8',
       reportsDirectory: 'test/coverage',
       reporter: process.env.CI
-        ? ['lcovonly']
+        ? ['lcovonly', ['text', {skipFull: true}]]
         : ['html', 'text', 'text-summary'],
       include: ['src/**/*.{js,ts}'],
       exclude: [

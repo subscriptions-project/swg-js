@@ -28,7 +28,7 @@ describes.realWin('SmartSubscriptionButtonApi', (env) => {
     deps = {
       activities: () => ({
         addDefaultArguments,
-        openIframe: () => Promise.resolve(),
+        openIframe: () => Promise.resolve({on: vi.fn()}),
       }),
       win: () => env.win,
       pageConfig: () => ({getPublicationId: () => '...'}),

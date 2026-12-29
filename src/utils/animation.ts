@@ -30,7 +30,10 @@ export async function transition(
   durationMillis: number,
   curve: string
 ): Promise<void> {
-  const win = el.ownerDocument.defaultView!;
+  const win = el.ownerDocument.defaultView;
+  if (!win) {
+    return;
+  }
   const previousTransitionValue = el.style.transition || '';
 
   await new Promise((resolve) => {

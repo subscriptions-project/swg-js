@@ -407,6 +407,19 @@ describes.realWin('EntitlementsManager', (env) => {
       expectGetSwgUserTokenCalled();
     });
 
+    it('omits pageReferrer param when document.referrer is empty', async () => {
+      vi.spyOn(win.document, 'referrer', 'get').mockReturnValue('');
+      stubNoResponse();
+
+      await manager.getEntitlements();
+
+      expect(fetcherSpy).toHaveBeenCalledTimes(1);
+      expectGet(
+        'https://news.google.com/swg/_/api/v1/publication/pub1/article?locked=true&contentType=CLOSED&visitFrequency=VISIT_FREQUENCY_NEW'
+      );
+      expectGetSwgUserTokenCalled();
+    });
+
     it('should accept swgUserToken from local storage', async () => {
       stubNoResponse();
       storageValues[StorageKeys.USER_TOKEN] = 'abc';
@@ -3038,10 +3051,9 @@ describes.realWin('EntitlementsManager', (env) => {
       const actionFlowSpy = vi.mocked(
         audienceActionFlow.AudienceActionIframeFlow
       );
-      const startSpy = vi.spyOn(
-        audienceActionFlow.AudienceActionIframeFlow.prototype,
-        'start'
-      );
+      const startSpy = vi
+        .spyOn(audienceActionFlow.AudienceActionIframeFlow.prototype, 'start')
+        .mockResolvedValue();
 
       availableIntervention.show({
         isClosable: true,

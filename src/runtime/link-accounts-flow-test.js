@@ -742,7 +742,8 @@ describes.realWin('LinkSaveFlow', (env) => {
 
   it('should return false if cancel error occurs', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
-    resultResolver(Promise.reject(createCancelError('linking failed')));
+    port.acceptResult = () =>
+      Promise.reject(createCancelError('linking failed'));
 
     const result = await linkSaveFlow.start();
     expect(result).toBe(false);
@@ -764,7 +765,7 @@ describes.realWin('LinkSaveFlow', (env) => {
 
   it('rethrows non-cancel errors', async () => {
     linkSaveFlow = new LinkSaveFlow(runtime, () => {});
-    resultResolver(Promise.reject(new Error('linking failed')));
+    port.acceptResult = () => Promise.reject(new Error('linking failed'));
 
     await expect(linkSaveFlow.start()).rejects.toThrow('linking failed');
     expect(openIframeSpy).toHaveBeenCalledTimes(1);

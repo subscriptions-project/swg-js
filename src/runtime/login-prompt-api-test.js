@@ -94,7 +94,8 @@ describes.realWin('LoginPromptApi', (env) => {
       .spyOn(runtime.dialogManager(), 'completeView')
       .mockImplementation(() => {});
 
-    resultResolver(Promise.reject(new DOMException('cancel', 'AbortError')));
+    port.acceptResult = () =>
+      Promise.reject(new DOMException('cancel', 'AbortError'));
     await expect(loginPromptApi.start()).rejects.toThrow(/cancel/);
 
     expect(triggerFlowCanceledSpy).toHaveBeenCalledTimes(1);
@@ -114,7 +115,7 @@ describes.realWin('LoginPromptApi', (env) => {
       .spyOn(runtime.dialogManager(), 'completeView')
       .mockImplementation(() => {});
 
-    resultResolver(Promise.reject(new Error('broken')));
+    port.acceptResult = () => Promise.reject(new Error('broken'));
     await expect(loginPromptApi.start()).rejects.toThrow(/broken/);
 
     expect(triggerFlowCanceledSpy).not.toHaveBeenCalled();

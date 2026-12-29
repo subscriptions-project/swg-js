@@ -205,7 +205,7 @@ describes.realWin('GaaMetering', () => {
         callback();
       }),
       setShowcaseEntitlement: vi.fn(),
-      getEntitlements: vi.fn(),
+      getEntitlements: vi.fn(() => new Promise(() => {})),
       getEventManager: () => Promise.resolve({logEvent}),
     };
     self.SWG = {

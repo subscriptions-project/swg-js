@@ -79,7 +79,7 @@ describes.realWin('LoginNotificationApi', (env) => {
     const openIframeSpy = vi
       .spyOn(runtime.activities(), 'openIframe')
       .mockResolvedValue(port);
-    resultResolver(Promise.reject(new Error('broken')));
+    port.acceptResult = () => Promise.reject(new Error('broken'));
     const completeViewSpy = vi
       .spyOn(runtime.dialogManager(), 'completeView')
       .mockImplementation(() => {});

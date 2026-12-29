@@ -237,7 +237,7 @@ describe('Callbacks', () => {
 
   it('should trigger and execute entitlementsResponse', async () => {
     const spy = vi.fn();
-    const p = Promise.resolve();
+    const p = Promise.resolve({clone: () => {}});
     callbacks.setOnLinkComplete(spy); // Make sure there's no ID conflict.
     callbacks.setOnEntitlementsResponse(spy);
     expect(callbacks.triggerEntitlementsResponse(p)).toBe(true);

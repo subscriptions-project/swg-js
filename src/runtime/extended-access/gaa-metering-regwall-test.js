@@ -441,18 +441,20 @@ describes.realWin('GaaMeteringRegwall', () => {
       expect(self.document.getElementById(REGWALL_CONTAINER_ID)).toBeNull();
     });
 
-    it('fails if GAA URL params are missing', () => {
+    it('fails if GAA URL params are missing', async () => {
       // Remove GAA URL params.
       QueryStringUtils.getQueryString.mockRestore();
 
-      GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
+      await expect(
+        GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL})
+      ).rejects.toContain('URL needs fresh GAA params.');
 
       expect(self.console.warn).toHaveBeenCalledWith(
         '[swg-gaa.js:GaaMeteringRegwall.show]: URL needs fresh GAA params.'
       );
     });
 
-    it('fails if GAA URL params are expired', () => {
+    it('fails if GAA URL params are expired', async () => {
       // Add GAA URL params with expiration of 7 seconds.
       QueryStringUtils.getQueryString.mockReturnValue(
         '?gaa_at=gaa&gaa_n=n0nc3&gaa_sig=s1gn4tur3&gaa_ts=7'
@@ -461,7 +463,9 @@ describes.realWin('GaaMeteringRegwall', () => {
       // Move clock a little past 7 seconds.
       vi.advanceTimersByTime(7001);
 
-      GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL});
+      await expect(
+        GaaMeteringRegwall.show({iframeUrl: GSI_IFRAME_URL})
+      ).rejects.toContain('URL needs fresh GAA params.');
 
       expect(self.console.warn).toHaveBeenCalledWith(
         '[swg-gaa.js:GaaMeteringRegwall.show]: URL needs fresh GAA params.'

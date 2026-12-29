@@ -78,6 +78,25 @@ describes.realWin('PageConfigResolver', (env) => {
       const configPromise = new PageConfigResolver(gd).resolveConfig();
       await expect(configPromise).rejects.toThrow();
     });
+
+    it('reuses pending promise and rejects when check() already failed', async () => {
+      let readyState = 'loading';
+      Object.defineProperty(doc, 'readyState', {get: () => readyState});
+      const pendingResolver = new PageConfigResolver(gd);
+      const firstPromise = pendingResolver.resolveConfig();
+      const secondPromise = pendingResolver.resolveConfig();
+      expect(secondPromise).toBe(firstPromise);
+      addMeta('subscriptions-product-id', 'pub1:label1');
+      readyState = 'complete';
+      expect((await firstPromise).getProductId()).toBe('pub1:label1');
+
+      const failedResolver = new PageConfigResolver(gd);
+      doc.head.innerHTML = '';
+      expect(failedResolver.check()).toBeNull();
+      await expect(failedResolver.resolveConfig()).rejects.toMatch(
+        /No config could be discovered/
+      );
+    });
   });
 
   describe('parse json-ld', () => {
