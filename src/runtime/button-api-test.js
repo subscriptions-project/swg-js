@@ -458,4 +458,34 @@ describes.realWin('ButtonApi', (env) => {
       );
     });
   });
+
+  describe('disabled buttons and event logging', () => {
+    it('sets disabled attribute when enable is false on subscribe and contribute buttons', () => {
+      const subBtn = doc.createElement('button');
+      const contribBtn = doc.createElement('button');
+      const noCallbackBtn = doc.createElement('button');
+
+      buttonApi.attachSubscribeButton(subBtn, {enable: false}, handler);
+      buttonApi.attachContributeButton(contribBtn, {enable: false}, handler);
+      buttonApi.attachSubscribeButton(noCallbackBtn, {enable: true});
+      noCallbackBtn.click();
+
+      expect(subBtn.getAttribute('disabled')).toBe('disabled');
+      expect(contribBtn.getAttribute('disabled')).toBe('disabled');
+    });
+
+    it('logs events via configured runtime eventManager', async () => {
+      vi.mocked(ButtonApi.prototype.logSwgEvent_).mockRestore();
+      const logSwgEventSpy = vi
+        .spyOn(runtime.eventManager(), 'logSwgEvent')
+        .mockImplementation(() => {});
+
+      await buttonApi.logSwgEvent_(AnalyticsEvent.IMPRESSION_SWG_BUTTON, false);
+
+      expect(logSwgEventSpy).toHaveBeenCalledWith(
+        AnalyticsEvent.IMPRESSION_SWG_BUTTON,
+        false
+      );
+    });
+  });
 });

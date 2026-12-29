@@ -51,6 +51,10 @@ describes.realWin('showcaseEventToAnalyticsEvents', () => {
       }
     }
   });
+
+  it('returns empty array for unknown showcase event', () => {
+    expect(showcaseEventToAnalyticsEvents('UNKNOWN_EVENT')).toEqual([]);
+  });
 });
 
 describes.realWin('analyticsEventToEntitlementResult', () => {
@@ -156,5 +160,15 @@ describes.realWin('analyticsEventToGoogleAnalyticsEvent', () => {
     );
     const expected = undefined;
     expect(actual).toBe(expected);
+  });
+
+  it('falls back to general mapping for other subscription flows', () => {
+    const actual = analyticsEventToGoogleAnalyticsEvent(
+      AnalyticsEvent.IMPRESSION_OFFERS,
+      ''
+    );
+    expect(actual).toBe(
+      AnalyticsEventToGoogleAnalyticsEvent[AnalyticsEvent.IMPRESSION_OFFERS]
+    );
   });
 });

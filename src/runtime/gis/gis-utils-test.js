@@ -155,6 +155,21 @@ describe('gis-utils', () => {
       expect(response.swgUserToken).toBe('newSwgUserToken');
       expect(entitlementsManagerMock.updateEntitlements).not.toHaveBeenCalled();
     });
+
+    it('omits sut query param when no swgUserToken is stored', async () => {
+      storageMock.get.mockResolvedValue(null);
+      const params = {
+        idToken: 'fakeIdToken',
+        gisClientId: 'fakeClientId',
+      };
+
+      await mixRrmGisTokens(deps, params);
+
+      expect(sendPostStub).toHaveBeenCalledTimes(1);
+      const [url] = sendPostStub.mock.calls[0];
+      expect(url).not.toContain('sut=');
+      expect(url).toContain('id_token=fakeIdToken');
+    });
   });
 
   describe('processGisCredentialInternal', () => {

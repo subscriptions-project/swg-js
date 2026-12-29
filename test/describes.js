@@ -139,6 +139,19 @@ class RealWinFixture {
 
     env.win = win;
 
+    // Isolate web storage per test so parallel and shuffled test files cannot
+    // leak localStorage/sessionStorage state across same-origin iframes.
+    Object.defineProperty(win, 'localStorage', {
+      value: createMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(win, 'sessionStorage', {
+      value: createMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+
     // Flag as being a test window.
     win.TEST_IFRAME = true;
 
@@ -205,5 +218,33 @@ function doNotLoadExternalResourcesInTest(win) {
     };
 
     return element;
+  };
+}
+
+/**
+ * Returns an isolated in-memory Storage implementation for a test iframe.
+ * @return {!Storage}
+ */
+function createMemoryStorage() {
+  const store = new Map();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key) {
+      return store.has(String(key)) ? store.get(String(key)) : null;
+    },
+    key(index) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key) {
+      store.delete(String(key));
+    },
+    setItem(key, value) {
+      store.set(String(key), String(value));
+    },
   };
 }
