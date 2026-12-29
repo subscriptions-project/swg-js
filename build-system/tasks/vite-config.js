@@ -165,7 +165,7 @@ export function createViteBuildConfig(options = {}) {
 
   const buildConfig = {
     emptyOutDir: false,
-    target: 'ios12',
+    target: 'baseline-widely-available',
     sourcemap: true,
     minify: unminified ? false : 'terser',
     rolldownOptions: {
@@ -184,12 +184,7 @@ export function createViteBuildConfig(options = {}) {
       // eslint-disable-next-line google-camelcase/google-camelcase
       mangle: {properties: {keep_quoted: true, regex: '_$'}},
 
-      // Disables converting computed properties ({['hello']: 5}) into regular prop ({ hello: 5}).
-      // This was an assumption baked into closure.
       compress: {
-        // eslint-disable-next-line google-camelcase/google-camelcase
-        computed_props: false,
-
         // Settled on this count by incrementing number until there was no more
         // effect on minification quality.
         passes: 3,
