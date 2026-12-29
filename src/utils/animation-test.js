@@ -51,4 +51,19 @@ describe('transition', () => {
     await promise;
     expect(getStyle(el, 'transition')).toBe('');
   });
+
+  it('returns early when element document has no defaultView', async () => {
+    const detachedDoc = document.implementation.createHTMLDocument('');
+    const detachedEl = detachedDoc.createElement('div');
+    expect(detachedEl.ownerDocument.defaultView).toBeNull();
+
+    await transition(
+      detachedEl,
+      {transform: 'translateY(11px)'},
+      100,
+      'ease-in'
+    );
+    expect(detachedEl.style.transform).toBe('');
+    expect(detachedEl.style.transition).toBe('');
+  });
 });

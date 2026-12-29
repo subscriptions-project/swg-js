@@ -58,7 +58,7 @@ export default defineConfig({
       provider: 'v8',
       reportsDirectory: 'test/coverage',
       reporter: process.env.CI
-        ? ['lcovonly']
+        ? ['lcovonly', ['text', {skipFull: true}]]
         : ['html', 'text', 'text-summary'],
       include: ['src/**/*.{js,ts}'],
       exclude: [
