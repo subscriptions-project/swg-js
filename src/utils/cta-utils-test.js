@@ -19,6 +19,7 @@ import {
   CtaMode,
   EventParams,
   SkuSelectedResponse,
+  ViewSubscriptionsResponse,
 } from '../proto/api_messages';
 import {AnalyticsService} from '../runtime/analytics-service';
 import {ClientConfig} from '../model/client-config';
@@ -39,6 +40,7 @@ import {
   isActionEligible,
   showAlreadyOptedInToast,
   startContributionPayFlow,
+  startNativeFlow,
   startSubscriptionPayFlow,
 } from './cta-utils';
 
@@ -1056,6 +1058,76 @@ describes.realWin('CTA utils', (env) => {
 
       // Then it returns VISIT_FREQUENCY_CASUAL (accounting for 1 past fresh visit + 1 current visit)
       expect(result).toBe('VISIT_FREQUENCY_CASUAL');
+    });
+  });
+
+  describe('startNativeFlow', () => {
+    it('triggers subscribe request when response is native', () => {
+      const triggerSubscribeRequest = vi.fn();
+      vi.spyOn(deps, 'callbacks').mockReturnValue({triggerSubscribeRequest});
+      const response = new ViewSubscriptionsResponse();
+      response.setNative(true);
+
+      startNativeFlow(deps, response);
+
+      expect(triggerSubscribeRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not trigger subscribe request when response is not native', () => {
+      const triggerSubscribeRequest = vi.fn();
+      vi.spyOn(deps, 'callbacks').mockReturnValue({triggerSubscribeRequest});
+      const response = new ViewSubscriptionsResponse();
+      response.setNative(false);
+
+      startNativeFlow(deps, response);
+
+      expect(triggerSubscribeRequest).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getTimestamps empty storage', () => {
+    it('returns empty object when no timestamps are stored', async () => {
+      vi.spyOn(deps, 'storage').mockReturnValue({
+        get: vi.fn().mockResolvedValue(null),
+      });
+
+      expect(await getTimestamps(deps)).toEqual({});
+    });
+  });
+
+  describe('standalone branch edge cases', () => {
+    it('skips pay flows when SkuSelectedResponse has no sku', () => {
+      const startSpy = vi
+        .spyOn(PayStartFlow.prototype, 'start')
+        .mockImplementation(() => {});
+
+      startContributionPayFlow(deps, new SkuSelectedResponse());
+      startSubscriptionPayFlow(deps, new SkuSelectedResponse());
+
+      expect(startSpy).not.toHaveBeenCalled();
+    });
+
+    it('omits useNewOfferCard param on legacy offers URL when query param is absent', () => {
+      const clientConfig = new ClientConfig({useUpdatedOfferFlows: false});
+      const clientConfigManager = new ClientConfigManager(
+        deps,
+        pubId,
+        new XhrFetcher(win)
+      );
+      const url = getSubscriptionUrl(
+        clientConfig,
+        clientConfigManager,
+        new PageConfig(productId),
+        ''
+      );
+      expect(url).toContain('/offersiframe');
+      expect(url).not.toContain('useNewOfferCard');
+    });
+
+    it('returns true from isActionEligible for non-survey/non-ad action types', () => {
+      expect(isActionEligible({type: 'TYPE_NEWSLETTER_SIGNUP'}, deps, {})).toBe(
+        true
+      );
     });
   });
 });

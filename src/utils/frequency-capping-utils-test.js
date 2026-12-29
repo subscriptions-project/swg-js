@@ -446,5 +446,78 @@ describes.realWin('Frequency Capping utils', () => {
 
       expect(result).toBe(false);
     });
+
+    it('handles nanos-only duration without seconds', () => {
+      const duration = {nanos: 60 * SECOND_IN_NANO};
+      const impressions = [CURRENT_TIME - 30 * SECOND_IN_MS];
+
+      expect(isFrequencyCapped(duration, impressions)).toBe(true);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns undefined when all orchestrations are prompt-frequency-capped', () => {
+      const cappedTimestamps = {
+        [CONTRIBUTION_ID]: {
+          impressions: [CURRENT_TIME - SECOND_IN_MS],
+          dismissals: [CURRENT_TIME - SECOND_IN_MS],
+          completions: [],
+        },
+        [SURVEY_ID]: {
+          impressions: [CURRENT_TIME - SECOND_IN_MS],
+          dismissals: [CURRENT_TIME - SECOND_IN_MS],
+          completions: [],
+        },
+      };
+
+      const result = getFrequencyCappedOrchestration(
+        eventManager,
+        ORCHESTRATION,
+        cappedTimestamps,
+        INTERVENTION_FUNNEL,
+        VALID_FREQUENCY_CAP_CONFIG
+      );
+
+      expect(result).toBeUndefined();
+    });
+
+    it('uses completions for type-keyed timestamps in global frequency cap', () => {
+      const typeKeyedOrchestration = [
+        {
+          type: 'TYPE_CONTRIBUTION',
+          closability: 'DISMISSIBLE',
+        },
+      ];
+      const timestamps = {
+        TYPE_CONTRIBUTION: {
+          impressions: [CURRENT_TIME - SECOND_IN_MS],
+          dismissals: [],
+          completions: [],
+        },
+      };
+
+      const result = getFrequencyCappedOrchestration(
+        eventManager,
+        typeKeyedOrchestration,
+        timestamps,
+        INTERVENTION_FUNNEL,
+        VALID_FREQUENCY_CAP_CONFIG
+      );
+
+      expect(result).toEqual(typeKeyedOrchestration[0]);
+    });
+
+    it('returns empty array for blocking prompt with missing timestamps', () => {
+      expect(
+        getTimestampsForPromptFrequency(
+          {},
+          {
+            configId: 'missing',
+            type: 'TYPE_CONTRIBUTION',
+            closability: 'BLOCKING',
+          }
+        )
+      ).toEqual([]);
+    });
   });
 });
