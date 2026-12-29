@@ -2048,6 +2048,27 @@ describes.realWin('BasicConfiguredRuntime', (env) => {
       );
     });
 
+    it('handles rejected getEntitlements without unhandled rejections', async () => {
+      entitlementsStub.mockRejectedValue(new Error('entitlements failed'));
+
+      // Locked page: start() caches responsePromise_, so the second
+      // getEntitlements() promise passed to fetchClientConfig is ignored.
+      const lockedRuntime = new ConfiguredBasicRuntime(win, pageConfig);
+      await expect(
+        lockedRuntime.clientConfigManager().getClientConfig()
+      ).rejects.toThrow('entitlements failed');
+
+      // Unlocked page: fetchClientConfig still waits on the original rejecting
+      // entitlements promise rather than treating it as resolved.
+      const unlockedRuntime = new ConfiguredBasicRuntime(
+        win,
+        new PageConfig('pub1:label1', false)
+      );
+      await expect(
+        unlockedRuntime.clientConfigManager().getClientConfig()
+      ).rejects.toThrow('entitlements failed');
+    });
+
     it('should set up Audience Activity event listener and listen to events on startup', async () => {
       const startSpy = vi
         .spyOn(AudienceActivityEventListener.prototype, 'start')

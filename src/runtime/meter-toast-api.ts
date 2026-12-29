@@ -196,7 +196,7 @@ export class MeterToastApi {
           this.onConsumeCallbackHandled_ = true;
           this.onConsumeCallback_();
         }
-        // Don't throw on cancel errors since they happen when a user closes
+        // Don't log cancel errors since they happen when a user closes
         // the toast, which is expected.
         if (!isCancelError(reason)) {
           // eslint-disable-next-line no-console

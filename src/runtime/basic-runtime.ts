@@ -440,11 +440,14 @@ export class ConfiguredBasicRuntime implements Deps, BasicSubscriptions {
     this.configuredClassicRuntime_.start();
 
     // Fetch the client config.
+    const entitlementsPromise =
+      this.configuredClassicRuntime_.getEntitlements();
+    entitlementsPromise.catch(() => {});
     this.configuredClassicRuntime_
       .clientConfigManager()
       .fetchClientConfig(
         // Wait on the entitlements to resolve before accessing the clientConfig
-        this.configuredClassicRuntime_.getEntitlements()
+        entitlementsPromise
       )
       ?.catch(() => {});
 
