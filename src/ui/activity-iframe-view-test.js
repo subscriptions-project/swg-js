@@ -307,6 +307,27 @@ describes.realWin('ActivityIframeView', (env) => {
       expect(activityIframeView.getElement().ownerDocument).toBe(dialogDoc);
     });
 
+    it('resizes iframe directly when initialized without a dialog', async () => {
+      let resizeCb;
+      vi.spyOn(activityIframePort, 'onResizeRequest').mockImplementation(
+        (cb) => {
+          resizeCb = cb;
+        }
+      );
+
+      await activityIframeView.init();
+      resizeCb(240);
+
+      expect(activityIframeView.getElement().style.height).toBe('240px');
+      expect(activityIframeView.shouldAnimateFade()).toBe(true);
+    });
+
+    it('resolves whenComplete when acceptResult resolves', async () => {
+      vi.spyOn(activityIframePort, 'acceptResult').mockResolvedValue({});
+      await activityIframeView.init(dialog);
+      await expect(activityIframeView.whenComplete()).resolves.toBeUndefined();
+    });
+
     it('reloads iframe src with cache-busting param if init times out', async () => {
       let timeoutCallback;
       vi.spyOn(win, 'setTimeout').mockImplementation((cb) => {
